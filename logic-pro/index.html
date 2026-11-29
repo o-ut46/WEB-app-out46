@@ -198,12 +198,12 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
     <button class="pop-btn" id="modeBtn" aria-haspopup="listbox">ホーム</button>
     <button class="icon-btn" id="viewBtn" aria-haspopup="listbox" aria-label="文字の大きさと読み上げの設定"><span style="font-weight:700">Aa</span></button>
     <button class="pop-btn oapps-top" type="button" data-oapps aria-haspopup="dialog" aria-label="O-UTのほかのアプリへ切り替える">🔀 アプリ</button>
-    <span class="ver" title="この手引きのバージョン">v1.9</span>
+    <span class="ver" title="この手引きのバージョン">v2.0</span>
   </div>
 </header>
 <div class="player" id="player" hidden><div class="wrap gutter player-in"><span class="player-txt" id="playerTxt"></span><button id="pPause">一時停止</button><button id="pStop">停止</button></div></div>
 <main class="wrap gutter" id="view"></main>
-<footer class="wrap gutter foot">Appleの公式資料と音楽メディアの記事を要約して作った非公式の手引きです。Appleとは関係ありません。正確な仕様は各項目の出典で確認してください。内容の確認日:2026年11月6日(演奏表現とボーカルの仕上げの追加分は2026年11月25日)。</footer>
+<footer class="wrap gutter foot">Appleの公式資料と音楽メディアの記事を要約して作った非公式の手引きです。Appleとは関係ありません。正確な仕様は各項目の出典で確認してください。内容の確認日:2026年11月6日(演奏表現とボーカルの仕上げは2026年11月25日、音源の選び方は11月29日に追加)。</footer>
 
 <script>
 const G='https://support.apple.com/guide/logicpro/';
@@ -270,6 +270,13 @@ const S={
  lst:['Send Effects in Logic Pro','https://logicstudiotraining.com/send-effects-logic-pro/','解説 Logic Studio Training','ext'],
  mrht:['Logic Proでハードチューン','https://musicradar.com/how-to/hard-tune-logic-pro','解説 MusicRadar','ext'],
  spl:['Logic Pro reverb plugins','https://splice.com/blog/?p=40693','解説 Splice','ext'],
+ patchg:['パッチを使い始める','https://support.apple.com/en-is/guide/logicpro/lgcpac5affb8/mac','公式 最新'],
+ sp:['Session Playerを使い始める','https://support.apple.com/ar-qa/guide/logicpro/lgcpa4324884/mac','公式 最新'],
+ drm:['ジャンルとドラマーを選ぶ(10.4版)','https://help.apple.com/logicpro/mac/10.4/en.lproj/lgcp828916b9.html','公式 10.4版','old'],
+ dkdi:['Drummerの演奏を編集する(iPad版ガイド)','https://support.apple.com/guide/logicpro-ipad/lpip68c28378/ipados','公式 iPad版'],
+ dmd:['Drum Machine Designerのキットを作る','https://support.apple.com/en-ie/102054','公式 最新'],
+ dmdu:['Drum Machine Designerを使う(10.4版)','https://help.apple.com/logicpro/mac/10.4/en.lproj/lgsi74473405.html','公式 10.4版','old'],
+ pe:['Logic Pro 13のBrowserの記事','https://www.production-expert.com/production-expert-1/logic-pro-13-splits-drum-stems-into-kit-pieces-and-rebuilds-the-browser','報道 Production Expert','ext'],
  sbk:['Studio Bassのキースイッチ割り当て',G+'keyswitch-mapping-lgcpf59fbc55/mac','公式 最新'],
  sbo:['Studio Bassの概要',G+'studio-bass-overview-lgcp217f9887/mac','公式 最新'],
  sbd:['Studio BassのDetails画面',G+'details-view-parameters-lgcp0475fc13/mac','公式 最新'],
@@ -306,8 +313,11 @@ const CH=[
  {id:'flash',t:'録音し忘れた演奏を拾う(Flashback Capture)',p:'録音していなくても、直前の演奏をリージョンにできます。[[⇧R]]で取り込みます。',d:['再生中:オーディオとMIDIを取り込める','停止中:MIDIだけ取り込める','Smart TempoがAdaptモードなら、取り込んだ演奏にテンポが合わせられる'],ex:{q:'録音ボタンを押し忘れた演奏を拾う',n:['再生だけして、鍵盤で短いフレーズを弾く','止めずに[[⇧R]]を押す','できたリージョンを再生する'],ok:'いま弾いたフレーズがリージョンになっていればOK'},s:['flash','keys']},
  {id:'comp',t:'テイクをつなぐ(コンピング)',p:'同じ箇所を何度か録ると、テイクフォルダにまとまります。各テイクの良い部分を選んで1本にします。',n:['テイクフォルダ左上のボタンでQuick Swipe Compingをオンにする','使いたい区間を各テイク上でドラッグする(同じ区間は自動で切り替わる)','最上段のコンプで結果を確認する','Take FolderメニューのDuplicate Compで保存する'],ex:{q:'同じ4小節を3回録って、いいところだけをつなぐ',n:['サイクルを4小節にして録音し、3回分弾く','テイクフォルダを開き、Quick Swipe Compingをオンにする','1小節目は1回目、2〜3小節目は2回目…のように各テイクの上をドラッグする','Duplicate Compで保存する'],ok:'いちばん上のコンプが、選んだ部分のつながりで鳴ればOK'},s:['comp']}
 ]},
-{id:'sound',name:'音と素材',color:'--r-player',lead:'ループを探す、AIの演奏者に弾かせる、曲を分解する。',topics:[
+{id:'sound',name:'音と素材',color:'--r-player',lead:'音源やドラムセットを選ぶ、ループを探す、AIの演奏者に弾かせる、曲を分解する。',topics:[
  {id:'browser',t:'音を探す(Browser)',p:'13.0で統合された検索窓です。[[B]]で開閉し、[[⌘F]]で検索欄に移動します。Sound Library、自分のサンプル、パッチ、プラグインプリセットをまとめて探せます。',d:['欲しい音を言葉で書いて探す','Find Similarで似た音を探す(サンプルを検索欄へドラッグしても可)','自分のフォルダをLocationsに追加すると自動で解析され、同じように検索できる','[[Return]]で新規トラックに追加、[[⌘↩]]で選択中トラックにパッチを読み込む','Smart Searchで検索条件を保存できる'],tip:'言葉での検索とFind Similarは、Apple siliconのMacが必要です。Spliceの音はSpliceアプリを入れて音をダウンロードしているときだけ表示されます。',ex:{q:'言葉で音を探して、似た音も探す',n:['[[B]]でBrowserを開き、[[⌘F]]で検索欄に入る','「warm piano」のように欲しい音を書いて探す','気に入った音でFind Similarを使う'],ok:'候補を聞き比べて、1つをトラックに読み込めればOK'},s:['rel','mr']},
+ {id:'pick-patch',t:'音源(パッチ)を選ぶ',p:'Logic Proでは、音色はパッチ単位で選びます。パッチには、音源のプラグイン、エフェクト、Smart Controls、ルーティングがまとめて入っていて、選ぶとそのトラックの音がまるごと入れ替わります。13.0では、パッチもBrowserで選びます。',n:['音を変えたいソフトウェア音源トラックを選ぶ','[[B]]でBrowserを開く(検索するなら[[⌘F]])','「piano」「drum kit」など欲しい音を入れるか、フィルタータグで絞り込む','[[⌥]]を押しながらアイコンの上にポインタを動かして、次々に試聴する','気に入ったら[[⌘↩]]で選択中のトラックに読み込む。新しいトラックに入れるなら[[Return]]'],d:['Replaceをオンにすると、パッチを選んだだけでトラックに読み込まれる。聞き比べに便利','Linkをオンにすると、Browserが選んだトラックについてきて、そのトラックに関係する音から表示する','表示されるパッチは、トラックの種類(オーディオか音源か)で変わる','作った音は、Browserかトラックヘッダの[[⌃クリック]]メニューからパッチとして保存できる'],tip:'12.2以前の説明では、パッチはLibrary([[Y]]やトラックヘッダのダブルクリック)で選ぶと書かれています。13.0ではLibraryなどの置き場所がBrowserにまとめられました。古い解説を見るときは読み替えてください。',ex:{q:'ピアノの音を3つ聞き比べて、1つに決める',n:['ソフトウェア音源トラックを選ぶ','[[⌘F]]で「piano」と入れる','Replaceをオンにして、候補を3つ選んでみる(鍵盤で弾いて確かめる)','いちばん良かったものを選んだままにする'],ok:'トラック名の横の音色名が、選んだピアノになっていればOK'},s:['patchg','rel','pe']},
+ {id:'pick-drum',t:'ドラムセットを選ぶ',p:'ドラムの音を選ぶ方法は3つあります。手軽なのはDrummer(Session Player)で、ドラマーを選ぶとそのドラマーに合ったドラムセットが自動で入ります。',fig:'drumpick',d:['Drummer:ドラマー(演奏スタイル)を選ぶと、そのドラマーの既定のパッチ(セットとミックス)が読み込まれる。ドラマーを変えるとセットも入れ替わる','生ドラムのセットはDrum Kit Designer、電子ドラムのセットはDrum Machine Designerで鳴っている','ソフトウェア音源トラック:Browserで「drum kit」などと探して、パッチとして読み込む','音源スロットから直接:チャンネルストリップのInstrumentスロットを押し、Drum Kit DesignerかDrum Machine Designerを選ぶ'],tip:'ドラマーの叩き方は気に入っているがセットだけ変えたいときは、Session PlayerのChange PatchとKeep Settingsのスイッチを確認します。13.0では、このスイッチの設定がすべてのトラックとプロジェクトに共通になりました。',ex:{q:'Drummerを作って、セットだけ別のものに変える',n:['トラックを追加([[⌥⌘N]])でDrummerを選び、作成する','再生して、いまのセットの音を聞く','トラックを選んだまま[[⌘F]]で「drum kit」と探す','別のセットを[[⌘↩]]で読み込み、もう一度再生する'],ok:'叩き方は同じまま、ドラムの音色だけが変わればOK'},s:['sp','drm','dkdi','rel']},
+ {id:'pick-dmd',t:'電子ドラムを組み替える(Drum Machine Designer)',p:'Drum Machine Designerは、パッドごとに1つの音を持つ電子ドラムです。セットごと入れ替えることも、1つの音だけ差し替えることもできます。',n:['Instrumentスロットの「DMD」を押して、Drum Machine Designerの画面を開く','セットごと替える:画面上部のキット名を押し、Browserでキットを選ぶ','1つだけ替える:替えたいパッドを押してから、Browserで音(パッチ)を選ぶ','自分の音を使う:WAVやAIFFなどのファイルを、Finderからパッドへドラッグする'],d:['各パッドの音は、ミキサーでそれぞれ別のチャンネルとして調整できる','13.0では、Browserのパッチをパッドへ直接ドラッグして読み込める','空のセットから作るなら、アクションメニューの「Clear All Pads」','作ったセットは保存して、ほかの曲でも使える'],ex:{q:'キックの音だけを別の音に差し替える',n:['電子ドラムのセット(DMD)を読み込む','画面でキックのパッドを押す','Browserで別のキックを探して選ぶ','パッドを押して音を確かめる'],ok:'キックだけが新しい音に変わり、ほかのパッドはそのままならOK'},s:['dmd','dmdu','rel']},
  {id:'player',t:'AIの演奏者に弾かせる(Session Player)',p:'コードやスタイルに合わせて演奏を生成するトラックです。Drummer、Bass Player、Keyboard Player、Synth Playerがあります。',n:['[[⌥⌘P]]で新規Session Playerトラックを作る','プレイヤーとスタイルを選ぶ','リージョンを選び、Session Playerエディタでプリセットやパターンを調整する','コードトラックにコードを入れて、複数のプレイヤーを同じ進行で弾かせる'],d:['長さはアレンジメントマーカー、サイクル、マーキー選択で決まり、どれもなければ8小節','既存リージョンの後ろの「+」ボタンで続きを追加できる','トラック上で[[⌃クリック]]して「Session Playerリージョンを作成」でも追加できる'],ex:{q:'Session Playerにベースを弾かせる',n:['[[⌥⌘P]]などでBass Playerのトラックを作る','コードトラックに C → Am → F → G を入れる','スタイルを2〜3種類切り替えて聞き比べる'],ok:'コードに合ったベースが8小節分できればOK'},s:['player']},
  {id:'assistant',t:'Assistant(beta)に頼む',p:'13.0で追加された、自然な言葉で操作を頼める機能です。コントロールバーのボタンか[[⌥⌘/]]で開きます。[[⌘↩]]で送信できます。',d:['英語のみ。指示例:Add a compressor to the vocal track','指示例:Create a track for recording acoustic guitar','指示例:Add a Chorus marker at bar 17','使い方の質問もできる。音声入力にも対応','Appleの説明では、プロジェクトと指示はモデルの学習に使われない'],tip:'Creator Studioの契約、Apple silicon、macOS 27以降、iCloud設定済みのApple Accountが必要で、使用量の上限がかかる場合があります。',ex:{q:'Assistantに英語で1つ頼んでみる',n:['[[⌥⌘/]]でAssistantを開く','「Add a Chorus marker at bar 17」と入れて[[⌘↩]]で送る','17小節目にマーカーができたか確かめる'],ok:'頼んだ操作が実行されればOK(英語のみ対応)'},s:['rel']},
  {id:'stepseq',t:'パターンを打ち込む(ステップシーケンサー)',p:'行ごとに音を割り当て、ステップをオンにしてパターンを作ります。[[⌘3]]で開きます。',n:['行を追加する(ラーンモードで演奏から追加することも可)','ステップをクリックしてリズムを作る','編集モードをベロシティやピッチなどに切り替えて調整する','パターンブラウザで保存や読み込みをする'],tip:'作ったパターンは、トラック領域のパターンリージョンかLive Loopsのパターンセルとして使います。',ex:{q:'8ビートのドラムパターンを打ち込む',n:['[[⌘3]]でステップシーケンサーを開く','キックの行で1拍目と3拍目、スネアで2拍目と4拍目をオンにする','ハイハットの行で8分音符ごとにオンにする','ベロシティの編集モードで、ハイハットの裏拍を少し弱くする'],ok:'再生して、ドン・タン・ドン・タンのリズムが鳴ればOK'},s:['step','keys']},
@@ -458,7 +468,7 @@ function srcHtml(ids){return '<div class="src">'+ids.map(i=>{const s=S[i];return
 function topicHtml(t){
  const on=favs.includes(t.id);
  return `<section class="topic" id="t-${t.id}"><div class="topic-h"><h2>${fmt(t.t)}</h2><span class="t-btns"><button class="say" data-say="${t.id}" aria-pressed="false" aria-label="この項目を読み上げ" title="読み上げ">${SPK}</button><button class="star" data-star="${t.id}" aria-pressed="${on}" aria-label="お気に入り">${on?'★':'☆'}</button></span></div><p>${fmt(t.p)}</p>
- ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig}[t.fig])():''}
+ ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig,drumpick:drumPickFig}[t.fig])():''}
  ${t.rows?'<ol class="strip">'+t.rows.map(r=>`<li><b>${esc(r[0])}</b><span>${fmt(r[1])}</span></li>`).join('')+'</ol>':''}
  ${t.n?'<ol class="steps">'+t.n.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ol>':''}
  ${t.d?'<ul class="dots">'+t.d.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ul>':''}
@@ -477,6 +487,12 @@ function hpFig(){
   s+=`<text class="jps" x="${x0+10}" y="${y0+H+22}">${up?'低い音 → 高い音(上へ)':'高い音 → 低い音(下へ)'}</text>`;
   return s};
  return `<figure class="fig" style="margin:0"><svg viewBox="0 0 640 186" role="img" aria-label="ハンマリングは上向き、プリングは下向きの図"><defs><marker id="hpArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--rec)"/></marker></defs>${pane(0,'ハンマリング','例 5h7',1,'H')}${pane(320,'プリング','例 7p5',0,'P')}</svg><p class="fig-cap">ピアノロールで見た形の模式図。上が高い音。2つ目のノートにLegatoを付け、1つ目のすぐ後ろに置きます。</p></figure>`;
+}
+/* ドラムを選ぶ3つの道 */
+function drumPickFig(){
+ const box=(x,title,sub,c)=>`<rect x="${x}" y="14" width="190" height="96" rx="8" fill="var(--surface)" stroke="var(--${c})" stroke-width="2"/><rect x="${x}" y="14" width="190" height="26" rx="8" fill="var(--${c})"/><text x="${x+95}" y="32" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:13px">${title}</text>${sub.map((t,i)=>`<text class="jps" x="${x+12}" y="${60+i*20}">${t}</text>`).join('')}`;
+ const out=(x,t)=>`<path d="M${x+95} 112 V132" stroke="var(--line)" stroke-width="2"/><rect x="${x+15}" y="134" width="160" height="34" rx="6" fill="var(--sunken)"/><text x="${x+95}" y="156" text-anchor="middle" class="jps">${t}</text>`;
+ return `<figure class="fig" style="margin:0"><svg viewBox="0 0 640 176" role="img" aria-label="ドラムセットを選ぶ3つの方法">${box(10,'1. Drummer',['ドラマーを選ぶ','→ セットも自動'],'r-player')}${box(225,'2. Browser',['「drum kit」で探す','→ ⌘↩で読み込む'],'r-audio')}${box(440,'3. 音源スロット',['Instrumentを押して','直接選ぶ'],'r-pattern')}${out(10,'叩き方もおまかせ')}${out(225,'音色だけ選ぶ')}${out(440,'生ドラム / 電子ドラム')}</svg><p class="fig-cap">生ドラムはDrum Kit Designer、電子ドラムはDrum Machine Designerで鳴ります。模式図。</p></figure>`;
 }
 /* Studio Bassのキースイッチ(C-1〜B-1)。表現に使う鍵盤を強調 */
 function ksFig(){
