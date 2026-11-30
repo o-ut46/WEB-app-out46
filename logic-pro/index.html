@@ -201,7 +201,7 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
     <button class="pop-btn" id="modeBtn" aria-haspopup="listbox">ホーム</button>
     <button class="icon-btn" id="viewBtn" aria-haspopup="listbox" aria-label="文字の大きさと読み上げの設定"><span style="font-weight:700">Aa</span></button>
     <button class="pop-btn oapps-top" type="button" data-oapps aria-haspopup="dialog" aria-label="O-UTのほかのアプリへ切り替える">🔀 アプリ</button>
-    <span class="ver" title="この手引きのバージョン">v2.5</span>
+    <span class="ver" title="この手引きのバージョン">v2.6</span>
   </div>
 </header>
 <div class="player" id="player" hidden><div class="wrap gutter player-in"><span class="player-txt" id="playerTxt"></span><button id="pPause">一時停止</button><button id="pStop">停止</button></div></div>
@@ -347,6 +347,27 @@ const S={
  sosrc2:['Logic Remoteの使い方(SOS)','https://www.soundonsound.com/node/4907923','解説 Sound On Sound','ext'],
  sidecar:['iPadをMacの2台目のディスプレイにする','https://support.apple.com/guide/mac-help/mchlf3c6f7ae','公式 最新'],
  sidecar2:['MacのSidecar','https://support.apple.com/en-gw/guide/imac-pro/apde36aa0ecf/mac','公式'],
+ sostrip:['Wonky Beats In Logic(三連符のグリッド)','https://www.soundonsound.com/techniques/wonky-beats-logic','解説 Sound On Sound','ext'],
+ q9:['クオンタイズの値(9.1版)','https://help.apple.com/logicpro/mac/9.1.6/en/logicpro/usermanual/chapter_21_section_2.html','公式 9.1版','old'],
+ qv:['Quantizeの値(10.4版)','https://help.apple.com/logicpro/mac/10.4/en.lproj/lgcp47452db8.html','公式 10.4版','old'],
+ qmac:['Quantizeの値','https://support.apple.com/en-is/guide/logicpro/lgcp47452db8/mac','公式 最新'],
+ tick9:['録音したMIDIから譜面を作る(9.1版・日本語)','https://help.apple.com/logicpro/mac/9.1.6/jp/logicpro/usermanual/chapter_31_section_20.html','公式 9.1版','old'],
+ sc10:['スコアエディタの概要(10.1版)','https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcpf755d649.html','公式 10.1版','old'],
+ sc10b:['スコアに音符を入れる(10.2版)','https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcp853619b9.html','公式 10.2版','old'],
+ pbox:['Part boxの概要(10.2版)','https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcpf755d5c3.html','公式 10.2版','old'],
+ step:['ステップ入力','https://support.apple.com/guide/logicpro/lgcpb19a8406/mac','公式 最新'],
+ pbadd:['Part boxから音符と休符を入れる','https://support.apple.com/en-al/guide/logicpro/lgcp85356d5d/mac','公式 最新'],
+ pbadd2:['Part boxから音符と休符を入れる(10.2版)','https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcp85356d5d.html','公式 10.2版','old'],
+ add10:['音符を鉛筆で入れる(10.1版)','https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcp85356d5d.html','公式 10.1版','old'],
+ tup9:['音符の編集・タイ・休符・連符(9.1版)','https://help.apple.com/logicpro/mac/9.1.6/en/logicpro/usermanual/chapter_31_section_8.html','公式 9.1版','old'],
+ dq10:['表示クオンタイズ(10.2版)','https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcp8535c422.html','公式 10.2版','old'],
+ dq9:['表示パラメータ(9.1版)','https://help.apple.com/logicpro/mac/9.1.6/en/logicpro/usermanual/chapter_31_section_23.html','公式 9.1版','old'],
+ dqx:['表示クオンタイズの固定(10.1版)','https://help.apple.com/logicpro/mac/10.1/en.lproj/lgcp8535c422.html','公式 10.1版','old'],
+ tupo:['連符で表示クオンタイズを上書きする(10.2版)','https://help.apple.com/logicpro/mac/10.2.1/en.lproj/lgcp85359792.html','公式 10.2版','old'],
+ mxl:['MusicXMLファイルを読み込む','https://support.apple.com/en-jo/guide/logicpro/lgcp67fa6594/mac','公式 最新'],
+ mxl2:['MusicXMLファイルを読み込む(10.7版)','https://support.apple.com/en-mk/guide/logicpro/lgcp67fa6594/10.7/mac/11.0','公式 10.7版','old'],
+ mxlc:['MusicXMLの読み込みメニューが出ないとき','https://discussions.apple.com/thread/8260794','Appleコミュニティ','ext'],
+ rec9:['録音したMIDIから譜面を作る(9.1版)','https://help.apple.com/logicpro/mac/9.1.6/en/logicpro/usermanual/chapter_31_section_3.html','公式 9.1版','old'],
  sbk:['Studio Bassのキースイッチ割り当て',G+'keyswitch-mapping-lgcpf59fbc55/mac','公式 最新'],
  sbo:['Studio Bassの概要',G+'studio-bass-overview-lgcp217f9887/mac','公式 最新'],
  sbd:['Studio BassのDetails画面',G+'details-view-parameters-lgcp0475fc13/mac','公式 最新'],
@@ -440,7 +461,14 @@ const CH=[
  {id:'pr-move',t:'選ぶ、動かす、複製する',p:'ノートはドラッグで動かします。移動量はスナップの設定に従います。',d:['複数選択:空白からドラッグ、または[[⇧]]を押しながらクリック','すべて選択:[[⌘A]]','同じ音程をまとめて選択:[[⇧]]を押しながら鍵盤をクリック','細かく移動:[[⌃]]を押しながらドラッグ','ティック単位で移動:[[⌃⇧]]を押しながらドラッグ','複製:[[⌥]]を押しながらドラッグ','半音ずつ移調:[[⌥↑]]/[[⌥↓]]、オクターブ:[[⌥⇧↑]]/[[⌥⇧↓]]','削除:[[⌫]]'],tip:'縦横に同時にずれて困るときは、「設定」→「一般」→「編集」の「Limit Dragging to One Direction In Piano Roll and Score」をオンにします。移調と複製のキーはRAG MusicとProMix Academyの解説によるもので、公式のキー一覧では確認していません。',ex:{q:'書いたメロディーを1オクターブ上にコピーする',n:['空白からドラッグして5つのノートを全部選ぶ','[[⌥]]を押しながら上へドラッグして複製する','[[⌥⇧↑]]でもオクターブ移動を試す'],ok:'同じメロディーが、高さを変えてもう1つできればOK'},s:['prm','prs','ragp','pma']},
  {id:'pr-len',t:'長さを変える',p:'ノートの左端か右端を横にドラッグします。短くてつかみにくいノートは、フィンガーツールならどこをつかんでも長さを変えられます。',d:['複数選択して端をドラッグ:長さの差を保ったまま変わる','[[⇧]]を押しながらドラッグ:選択ノートの終わりの位置をそろえる','[[⌥⇧]]を押しながらドラッグ:選択ノートの長さをそろえる','「Edit」→「Trim」:重なりの解消やレガートを実行','「Functions」→「Convert Sustain Pedal to Note Length」:ペダル情報をノートの長さに変換'],ex:{q:'短いノートを、まとめて同じ長さにのばす',n:['ノートを全部選ぶ','いちばん右のノートの右端をドラッグする','差を保つ動きと、[[⇧]]を使ったときの動きを比べる'],ok:'すべてのノートの長さが思いどおりにそろえばOK'},s:['prl','prs']},
  {id:'pr-vel',t:'強弱をつける(ベロシティ)',p:'ベロシティはノートを弾く強さで、0〜127の値です。全部同じ値だと機械的に聞こえやすいので、拍の強弱に合わせて変えます。',n:['ノートを選ぶ','[[⌃⌘]]を押しながらノートを上下にドラッグする(一時的にVelocityツールに切り替わる)','ヘルプタグの値を見ながら離す'],d:['ヘッダのベロシティスライダーでも変更できる。[[⇧]]で細かく調整','複数選択したままドラッグ:値の差を保って増減','Velocityツールで[[⌥⇧]]を押しながらドラッグ:同じ値にそろえる','「View」→「Set Note Color」→「By Velocity」:強さで色分け(高いほど暖色、低いほど寒色)','MIDI Inをオンにすると、鍵盤を弾いた強さを選択中のノートに適用できる'],ex:{q:'拍の頭だけ強く、あいだを弱くする',n:['4分音符のノートを8つ並べる','1拍目と3拍目のノートを選び、ベロシティを100にする','残りのノートを選び、70前後にする'],ok:'再生して、強弱のある自然なリズムに聞こえればOK'},s:['prb','prs','ragp']},
- {id:'pr-quant',t:'タイミングと音程をそろえる(クオンタイズ)',p:'タイミングのずれを音符の格子に合わせます。元の演奏データは残り、Time Quantizeを「オフ」にすれば戻せます。',n:['リージョンまたはノートを選ぶ','インスペクタのTime Quantizeで基準の音符を選ぶ(すぐ適用するキーは[[Q]])','Strengthで合わせる強さを調整する','Swingでハネの度合いを調整する'],d:['クオンタイズツール:ノートをクリックかドラッグして部分的に補正','解除:[[⌥⌘Q]]','音程をそろえる:ノートを選び、Scale Quantizeでスケールとキーを選ぶ'],tip:'Strengthを下げると、人の演奏の揺れを少し残したまま整えられます。',ex:{q:'わざとずらして弾いた演奏を、16分音符にそろえる',n:['少しずれた演奏を録音する','リージョンを選び、Time Quantizeで「1/16」を選ぶ','ずれ具合を比べたら、「オフ」に戻して元の演奏も聞く'],ok:'オンで揃い、オフで元に戻ればOK'},s:['prq','prc','keys','main']}
+ {id:'pr-quant',t:'タイミングと音程をそろえる(クオンタイズ)',p:'タイミングのずれを音符の格子に合わせます。元の演奏データは残り、Time Quantizeを「オフ」にすれば戻せます。',n:['リージョンまたはノートを選ぶ','インスペクタのTime Quantizeで基準の音符を選ぶ(すぐ適用するキーは[[Q]])','Strengthで合わせる強さを調整する','Swingでハネの度合いを調整する'],d:['クオンタイズツール:ノートをクリックかドラッグして部分的に補正','解除:[[⌥⌘Q]]','音程をそろえる:ノートを選び、Scale Quantizeでスケールとキーを選ぶ'],tip:'Strengthを下げると、人の演奏の揺れを少し残したまま整えられます。',ex:{q:'わざとずらして弾いた演奏を、16分音符にそろえる',n:['少しずれた演奏を録音する','リージョンを選び、Time Quantizeで「1/16」を選ぶ','ずれ具合を比べたら、「オフ」に戻して元の演奏も聞く'],ok:'オンで揃い、オフで元に戻ればOK'},s:['prq','prc','keys','main']},
+ {id:'pr-tuplet',t:'三連符や音符が混ざった譜面を置く',p:'1拍(4分音符)を何等分するかで、置く場所が変わります。8分音符は1拍を2つ、8分の三連符は3つ、16分音符は4つに分けます。Logicは4分音符を960ティックに分けて記録しているので、三連符も割り切れる位置にぴったり置けます。',fig:'tuplet',rows:[['8分音符','1拍に2つ。間隔480ティック。グリッド1/8、クオンタイズ「1/8 Note」'],['8分の三連符','1拍に3つ。間隔320ティック。グリッド1/12、クオンタイズ「1/12 Note」'],['16分音符','1拍に4つ。間隔240ティック。グリッド1/16、クオンタイズ「1/16 Note」'],['16分の三連符','1拍に6つ。間隔160ティック。クオンタイズ「1/24 Note」'],['4分の三連符','2拍に3つ。間隔640ティック。クオンタイズ「1/6 Note」']],n:['譜面を1拍ずつ見て、その拍が「2つ割り(8分)」「3つ割り(三連符)」「4つ割り(16分)」のどれかに印を付ける','ピアノロールを開き、コントロールバーのDivision(グリッドの細かさ)を、いま入れる拍に合わせる。三連符の拍は1/12、それ以外は1/16にしておくと、8分も16分も置ける','鉛筆ツールでノートを置く。ノートの長さもグリッド1マス分にそろえる(レガートで弾くならぴったり、歯切れよくするなら少し短く)','三連符の拍に入れたノートだけを選び、インスペクタのTime Quantizeを「1/12 Note」にして位置をそろえる','ほかの拍のノートを選び、「1/8 Note」や「1/16 Note」でそろえる','再生して、譜面どおりのリズムか耳で確かめる'],d:['リージョン全体を1つの値でクオンタイズすると、三連符が8分や16分に引っぱられてくずれる。拍ごとにノートを選んで、別の値でそろえるのがこつ','クオンタイズには「8 & 12」(8分と8分の三連符)、「16 & 12」「16 & 24」のような混ぜ合わせの値もある。演奏を録音したあと、まとめて整えるときに使う','クオンタイズは元の位置を覚えているので、「オフ」で戻せる'],tip:'三連符の拍だけDivisionを1/12に切り替えるのを忘れやすいので、譜面の三連符の場所にあらかじめ丸を付けておくと迷いません。楽譜に表示するときは、スコアエディタの表示クオンタイズを「8,12」にします(「譜面をLogicのスコアにする」の項目)。',ex:{q:'1小節に「8分2つ・三連符3つ・16分4つ・4分1つ」を置く',n:['新しいMIDIリージョンを1小節分作ってダブルクリック','Divisionを1/16にして、1拍目に8分音符2つ、3拍目に16分音符4つ、4拍目に4分音符1つを置く','Divisionを1/12に変えて、2拍目に三連符を3つ置く','2拍目の3つを選んでTime Quantizeを「1/12 Note」、ほかを「1/16 Note」にする','再生して聞く'],ok:'2拍目だけ3つに均等に割れて聞こえればOK'},s:['sostrip','q9','qv','tick9','qmac'],go:[['クオンタイズの基本','pr-quant'],['ノートを書く','proll']]}
+]},
+{id:'score',name:'スコア(楽譜)',color:'--r-midi',lead:'Logic ProのスコアエディタでMIDIを楽譜として見たり、楽譜から入力したりします。紙やPDFの譜面をLogicのスコアにする方法もまとめました。',topics:[
+ {id:'sc-open',t:'スコアエディタの開き方と見方',p:'スコアエディタは、MIDIリージョンの中身を五線譜で表示する画面です。楽譜で入力したノートは、そのままMIDIとして鳴ります。',n:['MIDIリージョンを選ぶ','コントロールバーのエディタボタンを押し、「Score」を選ぶ(または[[N]])','ページ全体で見たいときは、表示メニューで「Page View」にする'],rows:[['メニューバー','Layout・編集・機能・表示のメニュー、MIDI In・MIDI Out・キャッチのボタン、ツールメニュー、拡大縮小'],['インスペクタ(左)','リージョンの表示設定(表示クオンタイズなど)と、Part box(音符や記号の部品箱)'],['Part box','音符・休符・調号・拍子・音部記号などの部品。「完全な機能」をオンにすると全部の部品が出る']],tip:'Part boxが見えないときは、「Logic Pro」→「設定」→「詳細」で完全な機能(Advanced Score Optionsを含む)をオンにします。',ex:{q:'ピアノロールで入れたリージョンを楽譜で見る',n:['MIDIリージョンを選ぶ','[[N]]でスコアエディタを開く','ピアノロールと同じ音が五線に並ぶのを確かめる'],ok:'音符が五線に表示されればOK'},s:['sc10','sc10b','pbox']},
+ {id:'sc-input',t:'スコアに音符を入力する(3つのやり方)',p:'楽譜を見ながら入れるなら、マウスで置く方法と、ステップ入力が便利です。どちらも入れた音符はMIDIのノートになります。',rows:[['マウスで置く','Part boxで音符の長さを選び、五線上をドラッグするか、鉛筆ツールでクリック。押している間、位置(小節・拍)が小さく表示される'],['⌘クリックで置く','Part boxやInsertメニューで音符を選び、[[⌘]]を押しながら置きたい場所をクリック'],['ステップ入力キーボード','「ウインドウ」→「ステップ入力キーボードを表示」。長さボタンを選んで鍵盤をクリックすると、再生ヘッドの位置に入って次へ進む']],n:['先に、表示クオンタイズを入れる中でいちばん細かい音符の値にしておく(例:16分音符まで使うなら16)','再生ヘッドを入れ始める位置に置く','ステップ入力キーボードで長さ(4分・8分など)を選び、鍵盤をクリックして1音ずつ入れる','付点はDot、休符はSustainの横の休符の入れ方(下の説明)、和音はChordボタンで入れる'],d:['三連符:ステップ入力キーボードのTripletボタンを押すと、次の3音が三連符になる','休符:前のノートを選んでいない状態でSustain Inserted Notesを押す。Musical Typingなら[[Tab]]','タイ:直接は入れられない。長い音符として入れると、小節をまたぐところに自動でタイが付く','強さ:ppp〜fffの8つのボタンで、ベロシティ16〜127を選べる','スコアエディタで入れるときは、そのリージョンのInterpretationをオフにしておく'],tip:'ステップ入力キーボードには最初からキーが割り当てられていないので、よく使うなら[[⌥K]]で自分のキーを割り当てます。',ex:{q:'「ドレミファ」を4分音符で入れて、最後に三連符を足す',n:['空のMIDIリージョンを作り、スコアエディタを開く','ステップ入力キーボードを出し、4分音符を選ぶ','C・D・E・Fの鍵盤を順にクリック','8分音符を選んでTripletを押し、G・A・Bを入れる'],ok:'4分音符4つのあとに三連符が並べばOK'},s:['step','pbadd','pbadd2','add10','tup9'],go:[['三連符をピアノロールに置く','pr-tuplet']]},
+ {id:'sc-tuplet',t:'三連符や連符を楽譜に正しく出す',p:'ピアノロールで正しく置いても、楽譜の表示設定が合っていないと、三連符が変な音符で表示されます。表示だけを決める「表示クオンタイズ」を合わせます。',rows:[['8,12','8分音符と8分の三連符が混ざる曲。スウィングで2つの音を普通の8分音符に見せたいときも'],['16,24','16分音符と16分の三連符が混ざる曲。シャッフルのファンクやヒップホップ'],['16,12','16分音符と8分の三連符'],['8 や 16','三連符を使わない曲。この値だと三連符は自動では表示されない']],n:['スコアエディタでリージョンを選ぶ','左のインスペクタのQuantize(表示クオンタイズ)を、上の表から選ぶ','それでも崩れる所は、Part boxのN-tupletの記号を、三連符の最初の音符にドラッグする','出てきた画面で「3つで2つ分」などを決めてOK'],d:['表示クオンタイズは見た目だけを変える。音の鳴り方は変わらない','三連符を休符から始めたいときは、先にPart boxから休符を入れて、その休符にN-tupletをドラッグする','表示を確定させたいときは、機能メニューの「表示されているノート位置を固定」などのコマンドを使う'],tip:'三連符が自動で出るのは、表示クオンタイズが「8,12」のような三連符を含む値のときだけです。',ex:{q:'三連符が混ざった1小節を正しい楽譜にする',n:['「三連符や音符が混ざった譜面を置く」の例題で作ったリージョンをスコアで開く','表示クオンタイズを「16,12」にする','2拍目に「3」の付いた三連符が出るか見る'],ok:'2拍目が三連符の形で表示されればOK'},s:['dq10','dq9','dqx','tupo','tup9']},
+ {id:'sc-convert',t:'紙やPDFの譜面をLogicのスコアにする',p:'手元の楽譜をLogicに入れる方法は3つあります。量と楽譜の種類で選びます。',fig:'scoreflow',rows:[['① 手で入力する','数小節〜短い曲向き。ステップ入力キーボードかマウスで、楽譜を見ながら入れる。いちばん確実'],['② 弾いて録音して整える','鍵盤が弾けるなら速い。メトロノームに合わせて録音し、クオンタイズで位置をそろえ、表示クオンタイズで楽譜を整える'],['③ 楽譜を読み取るアプリを使う','長い曲・ピアノ譜向き。楽譜の写真やPDFを読み取るアプリ(音楽OCR)や楽譜作成ソフトで「MusicXML」に書き出し、Logicで読み込む']],n:['(③の場合)楽譜を読み取るアプリや楽譜作成ソフトで、MusicXML形式(.musicxml/.xml/.mxl)に書き出す','Logicで「ファイル」→「読み込む」→「MusicXML」を選び、ファイルを選ぶ','トラックとリージョンができるので、スコアエディタで開いて確かめる','読み取りの間違い(臨時記号、三連符、タイ)を楽譜と見比べて直す','音源を選んで再生し、耳でも確かめる'],d:['MusicXMLは楽譜のための共通の形式。音符だけでなく、記号や譜表の設定もある程度引き継げる','MusicXMLの読み込みメニューが見えないときは、「設定」→「詳細」で完全な機能をオンにする','MIDIファイル(.mid)でも読み込めるが、楽譜の記号は引き継がれず、音符の位置と長さだけになる','①②で、手で弾いた演奏は、そのまま楽譜にすると細かくずれて読みにくい。必ずクオンタイズしてから表示を整える'],tip:'著作権のある楽譜を読み取ったり共有したりするときは、個人の練習の範囲にとどめます。',ex:{q:'MusicXMLのファイルをLogicで開く',n:['楽譜作成ソフトやOCRアプリでMusicXMLに書き出す','Logicで新しいプロジェクトを作る','「ファイル」→「読み込む」→「MusicXML」で読み込む','スコアエディタで表示を確かめる'],ok:'楽譜と同じ音符がスコアに出て、再生で鳴ればOK'},s:['mxl','mxl2','mxlc','rec9','step'],go:[['スコアに音符を入力する','sc-input'],['三連符や連符を楽譜に正しく出す','sc-tuplet']]}
 ]},
 {id:'expr',name:'演奏表現',color:'--rec',lead:'ハンマリング、プリング、スライド、チョーキングなど、弦楽器らしい表現をピアノロールで付けます。',topics:[
  {id:'ex-map',t:'3つのやり方と使い分け',p:'表現を付ける方法は、音源の種類によって3つに分かれます。',d:['奏法を切り替える:Studio Bassのように奏法の録音を持つ音源で使う。ハンマリング、プリング、スライド、デッドノート、ハーモニクスを本物の音で鳴らせる','ピッチベンドを描く:チョーキングやビブラートのような、音程がなめらかに動く表現。ほとんどの音源で使える','ノートを重ねてレガートにする:Alchemy、Sampler、Retro Synthなどのシンセで、弾き直さずに次の音へつなぐ'],tip:'録音済みのオーディオ(ギターの生演奏など)の音程を直すときは、ピアノロールではなくFlex Pitchを使います。',ex:{q:'同じ2音の動きを、3つのやり方で作り比べる',n:['Studio Bassで、2つ目のノートにLegatoを付ける','同じフレーズをピッチベンドで描く','シンセ(Alchemyなど)で、ノートを少し重ねてレガートにする'],ok:'3つの違いを耳で説明できればOK'},s:['sbo','pram','alc','flex']},
@@ -608,7 +636,7 @@ function srcHtml(ids){return '<div class="src">'+ids.map(i=>{const s=S[i];return
 function topicHtml(t){
  const on=favs.includes(t.id);
  return `<section class="topic" id="t-${t.id}"><div class="topic-h"><h2>${fmt(t.t)}</h2><span class="t-btns"><button class="say" data-say="${t.id}" aria-pressed="false" aria-label="この項目を読み上げ" title="読み上げ">${SPK}</button><button class="star" data-star="${t.id}" aria-pressed="${on}" aria-label="お気に入り">${on?'★':'☆'}</button></span></div><p>${fmt(t.p)}</p>
- ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig,drumpick:drumPickFig,lpmap:lpMapFig,midicon:midiConFig,midiport:midiPortFig,remote:remoteFig,winmap:winMapFig}[t.fig])():''}
+ ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig,drumpick:drumPickFig,lpmap:lpMapFig,midicon:midiConFig,midiport:midiPortFig,remote:remoteFig,winmap:winMapFig,tuplet:tupletFig,scoreflow:scoreFlowFig}[t.fig])():''}
  ${t.rows?'<ol class="strip">'+t.rows.map(r=>`<li><b>${fmt(r[0])}</b><span>${fmt(r[1])}</span></li>`).join('')+'</ol>':''}
  ${t.n?'<ol class="steps">'+t.n.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ol>':''}
  ${t.d?'<ul class="dots">'+t.d.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ul>':''}
@@ -655,6 +683,30 @@ function midiPortFig(){
  <path d="M172 120C260 120 270 140 380 140" stroke="var(--r-pattern)" stroke-width="4" fill="none" marker-end="url(#mpA)"/><text class="jps" x="270" y="160" text-anchor="middle">DAWポート(操作)</text>
  <rect x="384" y="22" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-audio)" stroke-width="2"/><text class="jp" x="507" y="46" text-anchor="middle">ソフトウェア音源トラック</text><text class="jps" x="507" y="64" text-anchor="middle">鍵盤を弾くと音が鳴る</text>
  <rect x="384" y="112" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-pattern)" stroke-width="2"/><text class="jp" x="507" y="136" text-anchor="middle">コントロールサーフェス設定</text><text class="jps" x="507" y="154" text-anchor="middle">再生・録音・フェーダー・パッドの光</text></svg><p class="fig-cap">多くの機種で、パソコンからは2つのポートに見えます。操作用の設定には「DAW」のポートを選びます。模式図。</p></figure>`;
+}
+/* 三連符の置き方・スコア化の流れ(模式図) */
+function tupletFig(){
+ const X0=110,BW=120,W=X0+BW*4+20;let s=`<svg viewBox="0 0 ${W} 300" role="img" aria-label="1小節の中で8分音符・三連符・16分音符・4分音符を置く位置の模式図">`;
+ const lab=(y,t,sub)=>`<text class="jp" x="8" y="${y}" style="font-size:12px">${t}</text><text class="jps" x="8" y="${y+15}" style="font-size:10px">${sub}</text>`;
+ for(let b=0;b<4;b++){s+=`<rect x="${X0+b*BW}" y="20" width="${BW}" height="230" fill="${b%2?'var(--sunken)':'var(--surface)'}" stroke="var(--line)"/><text class="jps" x="${X0+b*BW+BW/2}" y="14" text-anchor="middle">${b+1}拍目</text>`}
+ const rows=[[40,'8分音符','2つ割り・480',2,'r-audio'],[95,'8分の三連符','3つ割り・320',3,'r-pattern'],[150,'16分音符','4つ割り・240',4,'r-midi']];
+ rows.forEach(([y,n,sub,d,c])=>{s+=lab(y+12,n,sub);for(let b=0;b<4;b++)for(let i=0;i<d;i++){const x=X0+b*BW+i*BW/d;s+=`<line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+34}" stroke="var(--line)" stroke-dasharray="2 3"/>`}});
+ const note=(x,y,w,c)=>`<rect x="${x+1}" y="${y}" width="${w-3}" height="16" rx="3" fill="var(--${c})"/>`;
+ s+=note(X0,46,BW/2,'r-audio')+note(X0+BW/2,46,BW/2,'r-audio');
+ for(let i=0;i<3;i++)s+=note(X0+BW+i*BW/3,101,BW/3,'r-pattern');
+ for(let i=0;i<4;i++)s+=note(X0+2*BW+i*BW/4,156,BW/4,'r-midi');
+ s+=lab(212,'4分音符','1拍まるごと')+note(X0+3*BW,200,BW,'r-player');
+ s+=`<text class="jps" x="${X0+BW*0.5}" y="282" text-anchor="middle">グリッド1/16</text><text class="jps" x="${X0+BW*1.5}" y="282" text-anchor="middle" style="font-weight:700">グリッド1/12</text><text class="jps" x="${X0+BW*2.5}" y="282" text-anchor="middle">グリッド1/16</text><text class="jps" x="${X0+BW*3.5}" y="282" text-anchor="middle">グリッド1/16</text></svg>`;
+ return `<figure class="fig" style="margin:0"><div class="wm-scroll">${s}</div><p class="fig-cap">手引きで描いた模式図。数字は1拍(960ティック)の中の間隔。2拍目の三連符だけ、グリッドを1/12にして置きます。</p></figure>`;
+}
+function scoreFlowFig(){
+ const box=(x,y,w,h,t,s,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="var(--surface)" stroke="var(--${c})" stroke-width="2"/><text class="jp" x="${x+w/2}" y="${y+h/2-3}" text-anchor="middle">${t}</text><text class="jps" x="${x+w/2}" y="${y+h/2+15}" text-anchor="middle">${s}</text>`;
+ const ar=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="var(--ink)" stroke-width="2" marker-end="url(#sfA)"/>`;
+ return `<figure class="fig" style="margin:0"><svg viewBox="0 0 640 230" role="img" aria-label="紙やPDFの譜面をLogicのスコアにする3つの道の模式図"><defs><marker id="sfA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+ ${box(8,85,110,60,'紙・PDFの譜面','手元の楽譜','r-player')}
+ ${box(180,10,200,56,'① 手で入力','ステップ入力・マウス','r-audio')}${box(180,87,200,56,'② 弾いて録音','クオンタイズで整える','r-pattern')}${box(180,164,200,56,'③ 読み取りアプリ','MusicXMLに書き出し→読み込む','r-midi')}
+ ${box(450,70,180,90,'Logicのスコア','表示クオンタイズで整える→確認','lcd')}
+ ${ar(120,105,178,40)}${ar(120,115,178,115)}${ar(120,125,178,190)}${ar(382,38,448,98)}${ar(382,115,448,115)}${ar(382,192,448,132)}</svg><p class="fig-cap">手引きで描いた模式図。どの道でも、最後に楽譜と見比べて直します。</p></figure>`;
 }
 /* 用語の色付けとポップアップ */
 const TERM_AKA={'オーディオとMIDI':['MIDI'],'インサートとセンド':['センド','インサート'],'Aux(バス)':['Aux'],'テイクとコンプ':['テイク','コンピング'],'サイクル':['サイクル','ロケータ'],'I/Oバッファサイズ':['I/Oバッファサイズ','バッファサイズ'],'EQ(イコライザー)':['イコライザー','EQ'],'グライド(ポルタメント)':['グライド','ポルタメント'],'ステム':['ステム','Stem Splitter'],'ソフトウェア音源':['ソフトウェア音源','ソフト音源'],'Smart Tempo':['Smart Tempo'],'トラック':['トラック']};
