@@ -1378,25 +1378,118 @@ function csvDays(){
       w.length?w.rainH:"",w.map(x=>x.band+":"+x.t).join(" / ")]); });
   return out.map(r=>r.map(csvCell).join(",")).join("\n");
 }
+/* ---------- ファイルとして保存（iPhone・iPad・Macのどれでも） ----------
+   Claudeの中：Claudeの保存の確認画面から保存（iPhone・iPadでは共有シートが開き「"ファイル"に保存」やAirDropでMacへ）
+   ホーム画面のアプリ・ブラウザ：共有シート（ファイルに保存・AirDrop・メールなど）、使えなければダウンロード */
+let DL=null;
+try{ if(window.claude && window.claude.use) window.claude.use("downloads").then(d=>{ DL=d; }).catch(()=>{}); }catch(e){}
+const MIME={csv:"text/csv",json:"application/json",zip:"application/zip"};
+function fileStamp(){ const t=new Date(); return `${iso(t)}_${String(t.getHours()).padStart(2,"0")}${String(t.getMinutes()).padStart(2,"0")}`; }
+async function saveFile(name, data){
+  const ext=name.split(".").pop(), type=MIME[ext]||"application/octet-stream";
+  if(DL){
+    try{ await DL.save({filename:name, data}); toast("保存しました"); return true; }
+    catch(e){ const c=e&&e.code;
+      if(c==="declined"){ toast("保存をやめました"); return false; }
+      if(c==="rate_limited"){ toast("少し待ってからもう一度押してください"); return false; }
+      if(c==="too_large"){ toast("ファイルが大きすぎて保存できません"); return false; }
+      /* それ以外は下の方法で */ }
+  }
+  const blob = data instanceof Blob ? data : new Blob([data],{type});
+  try{
+    const file=new File([blob], name, {type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title:name});
+      return true;
+    }
+  }catch(e){ if(e && e.name==="AbortError"){ toast("保存をやめました"); return false; } }
+  try{
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000);
+    toast("保存しました（ダウンロードフォルダ）"); return true;
+  }catch(e){ toast("この画面ではファイルに保存できません。コピーを使ってください"); return false; }
+}
+// 表計算アプリ（Excel・Numbers・Googleスプレッドシート）で文字化けしないよう、CSVは先頭にBOMを付けたUTF-8
+const csvFile = text => "﻿"+text;
+// ZIP（無圧縮）：複数のファイルを1つにまとめる
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRC_T[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files){
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
+  const t=new Date(), dtime=(t.getHours()<<11)|(t.getMinutes()<<5)|(t.getSeconds()>>1), ddate=((t.getFullYear()-1980)<<9)|((t.getMonth()+1)<<5)|t.getDate();
+  for(const f of files){
+    const name=enc.encode(f.name), data=typeof f.data==="string"?enc.encode(f.data):f.data, crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+    h.setUint16(10,dtime,true); h.setUint16(12,ddate,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true);
+    h.setUint16(26,name.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),name,data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true);
+    c.setUint16(12,dtime,true); c.setUint16(14,ddate,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true);
+    c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),name);
+    off+=30+name.length+data.length;
+  }
+  const csize=cen.reduce((n,a)=>n+a.length,0), e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:"application/zip"});
+}
+function backupText(){ return JSON.stringify({app:"out-nippo", v:2, exported:new Date().toISOString(), reports, geo}, null, 1); }
+const SAVE_NOTE=`<div class="muted" style="margin-bottom:8px;line-height:1.6">「📥 ファイルに保存」を押すと、iPhone・iPadでは共有の画面が開きます。「"ファイル"に保存」でiPhone・iPadやiCloud Driveに、「AirDrop」でMacに送れます。Macではダウンロードフォルダに保存されます。</div>`;
 function exportCsv(kind){
   const text = kind==="rides" ? csvRides() : csvDays();
+  const name = `O-UT日報_${kind==="rides"?"乗車明細":"日別集計"}_${fileStamp()}.csv`;
   openSheet(kind==="rides"?"乗車明細（CSV）":"日別集計（CSV）",
-    `<div class="muted" style="margin-bottom:8px">「コピー」を押すと、表計算アプリ（Numbers・Excelなど）に貼り付けられます。</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
-    [{label:"コピー",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
+    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px">CSVは、Excel・Numbers・Googleスプレッドシートなどの表計算アプリで開けます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
+    [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, csvFile(text))},
+     {label:"コピー",cls:"sub",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
      {label:"閉じる",cls:"ghost"}]);
 }
 async function exportJson(){
   if(!geoLoaded) await loadGeo();
   // 日報に加えて、住所の位置（Claudeが調べた結果）も入れる。Claudeが使えない画面へ移しても地図が出せるように
-  const text = JSON.stringify({app:"out-nippo", v:2, exported:new Date().toISOString(), reports, geo}, null, 1);
-  const fname=`O-UT日報-${iso(new Date())}.json`;
+  const text = backupText();
+  const name=`O-UT日報_全データ_${fileStamp()}.json`;
   openSheet("全データ（JSON・バックアップ用）",
-    `<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべてJSONで書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「一覧」タブの「読み込み」で取り込みます。</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
-    [...((ON_PAGES||location.protocol==="file:")?[{label:"ファイルに保存",keep:true,fn:()=>{ try{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); toast("保存しました（保存できないときはコピーを使ってください）"); }catch(e){ toast("この画面ではファイルに保存できません。コピーを使ってください"); } }}]:[]),
+    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべて書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「一覧」→「📄 日報」の「読み込み」で、このファイルを選んで取り込みます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
+    [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, text)},
      {label:"コピー",cls:"sub",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
      {label:"閉じる",cls:"ghost"}]);
+}
+async function exportAll(){
+  if(!geoLoaded) await loadGeo();
+  const st=fileStamp(), name=`O-UT日報_${st}.zip`;
+  const blob=makeZip([
+    {name:`O-UT日報_乗車明細_${st}.csv`, data:csvFile(csvRides())},
+    {name:`O-UT日報_日別集計_${st}.csv`, data:csvFile(csvDays())},
+    {name:`O-UT日報_全データ_${st}.json`, data:backupText()}]);
+  openSheet("まとめて保存（ZIP）",
+    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">乗車明細（CSV）・日別集計（CSV）・全データ（JSON）の3つを、1つのZIPファイルにまとめます。iPhone・iPadの「ファイル」アプリやMacでタップ（ダブルクリック）すると、3つのファイルに戻ります。ファイル名：${esc(name)}（${Math.ceil(blob.size/1024)}KB）</div>`,
+    [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, blob)},{label:"閉じる",cls:"ghost"}]);
+}
+// まとめて保存したZIPの中から全データ（JSON）を取り出す
+async function jsonFromZip(buf){
+  const u=new Uint8Array(buf), v=new DataView(buf), dec=new TextDecoder();
+  for(let i=0;i+30<=u.length;){
+    if(v.getUint32(i,true)!==0x04034b50) break;
+    const flag=v.getUint16(i+6,true), method=v.getUint16(i+8,true), csz=v.getUint32(i+18,true), nl=v.getUint16(i+26,true), xl=v.getUint16(i+28,true);
+    const name=dec.decode(u.subarray(i+30,i+30+nl)), st=i+30+nl+xl;
+    if(flag&8) throw "このZIPは読めません。中のJSONファイルを選んでください";
+    const data=u.subarray(st,st+csz);
+    if(/\.json$/i.test(name) && !name.startsWith("__MACOSX")){
+      if(method===0) return dec.decode(data);
+      if(method===8 && typeof DecompressionStream!=="undefined"){
+        const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+        return dec.decode(out);
+      }
+      throw "このZIPは読めません。中のJSONファイルを選んでください";
+    }
+    i=st+csz;
+  }
+  throw "ZIPの中に全データ（JSON）が見つかりませんでした";
 }
 // 読み込み：書き出したJSON（新しい形・日報だけの古い形のどちらでも）
 function parseBackup(text){
@@ -1428,13 +1521,18 @@ async function importBackup(text, mode){
 }
 function openImport(){
   openSheet("データの読み込み",
-    `<div class="muted" style="margin-bottom:8px;line-height:1.6">「書き出し」→「全データ（JSON）」で保存・コピーしたものを読み込みます。ファイルを選ぶか、下に貼り付けてください。住所の位置のデータも一緒に入ります。</div>
-     <input type="file" id="impFile" accept="application/json,.json,text/plain" style="margin-bottom:8px">
+    `<div class="muted" style="margin-bottom:8px;line-height:1.6">「書き出し」で保存した全データ（JSON）か、まとめて保存したZIPを読み込みます。ファイルを選ぶか、コピーしたものを下に貼り付けてください。住所の位置のデータも一緒に入ります。</div>
+     <input type="file" id="impFile" accept="application/json,.json,text/plain,application/zip,.zip" style="margin-bottom:8px">
      <textarea class="csv" id="impText" placeholder="ここに貼り付け"></textarea>`,
     [{label:"足りない日だけ追加する",keep:true,fn:()=>runImport("keep")},
      {label:"同じ日は読み込んだ内容で上書き",cls:"sub",keep:true,fn:()=>runImport("over")},
      {label:"やめる",cls:"ghost"}]);
-  $("#impFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; try{ $("#impText").value=await f.text(); toast("ファイルを読みました。下のボタンで取り込んでください"); }catch(_){ toast("ファイルを読めませんでした"); } };
+  $("#impFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return;
+    try{
+      const isZip=/\.zip$/i.test(f.name) || (new Uint8Array(await f.slice(0,2).arrayBuffer())).join()==="80,75";
+      $("#impText").value = isZip ? await jsonFromZip(await f.arrayBuffer()) : await f.text();
+      toast("ファイルを読みました。下のボタンで取り込んでください");
+    }catch(err){ toast(typeof err==="string"?err:"ファイルを読めませんでした"); } };
 }
 async function runImport(mode){
   const t=($("#impText")?.value||"").trim(); if(!t){ toast("ファイルを選ぶか、貼り付けてください"); return; }
@@ -1447,10 +1545,11 @@ async function runImport(mode){
 $("#btnImport").onclick=()=>openImport();
 $("#btnExport").onclick=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
-  openSheet("書き出す内容を選んでください","",[
+  openSheet("書き出す内容を選んでください",`<div class="muted" style="line-height:1.6;margin-bottom:8px">どれもファイルとしてiPhone・iPad・Macに保存したり、コピーしたりできます。表計算アプリで使うならCSV、別の端末に移すならJSONを選んでください。</div>`,[
     {label:"乗車明細（1乗車1行）",fn:()=>exportCsv("rides")},
     {label:"日別集計（1乗務1行）",cls:"sub",fn:()=>exportCsv("days")},
     {label:"全データ（JSON・バックアップ用）",cls:"sub",fn:()=>exportJson()},
+    {label:"3つをまとめて（ZIP）",cls:"sub",fn:()=>exportAll()},
     {label:"やめる",cls:"ghost"}]);
 };
 
