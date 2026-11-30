@@ -13,17 +13,13 @@ def req(u, data=None, h=None):
     except Exception as e:
         return f"{e}", "", u
 idx = []
-st, h, _ = req(B + "/app/keisen"); open("probe/keisen.html", "w").write(h)
-forms = re.findall(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>', h, flags=re.S)
-# 地図の area と a タグからラベルを推定
-labels = re.findall(r'<a[^>]*href="JavaScript:document\.forms\[(\d+)\]\.submit\(\);"[^>]*>(.*?)</a>', h, flags=re.S)
-lab = {int(i): re.sub(r"<[^>]+>|\s+", "", t) for i, t in labels}
-idx.append("labels " + json.dumps(lab, ensure_ascii=False))
-for i, (act, body) in enumerate(forms):
-    fields = dict(re.findall(r'name="([^"]+)"\s+value="([^"]*)"', body))
-    idx.append(f"form{i} {act} {fields} {lab.get(i,'')}")
-    if "keisen_search" not in act: continue
-    st, r, fu = req(urllib.parse.urljoin(B + "/app/", act), urllib.parse.urlencode(fields).encode(), {"Referer": B + "/app/keisen"})
-    open(f"probe/search_{i}_{fields.get('FuKbn','')}.html", "w").write(r); idx.append(f"   -> {st} {len(r)} {fu}")
+import datetime as dt
+T=dt.date.today(); E=T+dt.timedelta(days=45)
+req(B + "/app/keisen")
+for fk, name in [("H","晴海"),("A","青海"),("D","竹芝"),("C","日の出"),("S","品川"),("all","全て")]:
+    req(B + "/app/keisen_search", urllib.parse.urlencode({"FuKbn": fk, "KeiCd": "1"}).encode(), {"Referer": B + "/app/keisen"})
+    body = {"Sty": T.year, "Stm": T.month, "Std": T.day, "Ety": E.year, "Etm": E.month, "Etd": E.day, "FuKbn": fk, "KeiCd": "1"}
+    st, r, fu = req(B + "/app/keisen_result", urllib.parse.urlencode(body).encode(), {"Referer": B + "/app/keisen_search"})
+    open(f"probe/result_{fk}.html", "w").write(r); idx.append(f"{name} {fk} -> {st} {len(r)} {fu}")
     time.sleep(1.5)
 open("probe/_index.txt", "w").write("\n".join(idx)); print("\n".join(idx))
