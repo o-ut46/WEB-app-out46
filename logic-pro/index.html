@@ -180,6 +180,7 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
 .fig .on{fill:var(--accent-ink);font-weight:700}
 .go{margin:8px 0 0;font-size:.88rem}.go a{margin-right:10px;white-space:nowrap}
 .wm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.winmap{display:block;min-width:640px;width:100%;height:auto}.winmap .hs{fill:rgba(255,214,90,.10);stroke:#ffd65a;stroke-width:1.4;stroke-dasharray:3 2;cursor:pointer}.winmap .hs:hover,.winmap .hs:focus{fill:rgba(255,214,90,.35);outline:none}.hs-list summary{cursor:pointer;padding:8px 12px;font-weight:700}.hs-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 10px}.hs-chip{font:inherit;font-size:.8rem;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}.hs-pop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}.hs-pop[hidden]{display:none}.hs-card{position:relative;background:var(--surface);color:var(--ink);border-radius:14px;max-width:420px;width:100%;padding:18px 18px 16px;box-shadow:0 10px 40px rgba(0,0,0,.35)}.hs-card h3{margin:0 30px 8px 0;font-size:1.1rem}.hs-card p{margin:0 0 12px;line-height:1.7}.hs-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:50%;background:var(--sunken);color:var(--ink);font-size:20px;cursor:pointer}.hs-go{display:block;padding:10px 12px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
+.term{font:inherit;display:inline;vertical-align:baseline;line-height:1.25;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border:0;border-bottom:1.5px dotted var(--accent);border-radius:3px;padding:0 2px;margin:0;cursor:pointer;line-height:inherit;font-weight:600}.term:hover,.term:focus-visible{background:color-mix(in srgb,var(--accent) 22%,transparent);outline:none}.term-k{margin:0 0 2px!important;font-size:.75rem;color:var(--muted);font-weight:700}.term-all{display:block;margin-top:10px;text-align:center;font-size:.9rem}
 .fig-cap{font-size:.8rem;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);margin:0}
 /* ポップアップ */
 .pop-back{position:fixed;inset:0;z-index:40;background:rgba(10,16,14,.45)}
@@ -200,7 +201,7 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
     <button class="pop-btn" id="modeBtn" aria-haspopup="listbox">ホーム</button>
     <button class="icon-btn" id="viewBtn" aria-haspopup="listbox" aria-label="文字の大きさと読み上げの設定"><span style="font-weight:700">Aa</span></button>
     <button class="pop-btn oapps-top" type="button" data-oapps aria-haspopup="dialog" aria-label="O-UTのほかのアプリへ切り替える">🔀 アプリ</button>
-    <span class="ver" title="この手引きのバージョン">v2.4</span>
+    <span class="ver" title="この手引きのバージョン">v2.5</span>
   </div>
 </header>
 <div class="player" id="player" hidden><div class="wrap gutter player-in"><span class="player-txt" id="playerTxt"></span><button id="pPause">一時停止</button><button id="pStop">停止</button></div></div>
@@ -521,7 +522,41 @@ const TERMS=[
 ['キースイッチ','音域外の鍵盤を押して奏法を切り替える仕組み。'],
 ['ピッチベンド','音程をなめらかに上げ下げするMIDIデータ。0〜127で、64が変化なし。'],
 ['レガート','音を切らずにつなぐ弾き方。シンセでは、重なったノートを弾き直さずにつなぐモード。'],
-['グライド(ポルタメント)','前の音から次の音へ、音程が滑るように移る効果。']
+['グライド(ポルタメント)','前の音から次の音へ、音程が滑るように移る効果。'],
+['オーディオリージョン','録音した音や読み込んだ音声ファイルを表す四角。波形が見える。元の音声ファイルの「どこを鳴らすか」を指しているので、切ったり短くしたりしても元のファイルは消えない。'],
+['MIDIリージョン','MIDIの演奏情報(ノート)が入った四角。ダブルクリックするとピアノロールが開き、1音ずつ直せる。'],
+['ノート','ピアノロールに並ぶ1つ1つの音。音の高さ・始まり・長さ・強さ(ベロシティ)を持つ。'],
+['インスペクタ','画面の左に開くパネル([[I]])。選んだリージョンやトラックの設定と、チャンネルストリップが出る。'],
+['コントロールバー','画面いちばん上の帯。パネルを出すボタン、再生・録音ボタン、LCD、モードボタンが並ぶ。'],
+['トラック領域','画面の真ん中。トラックを縦、時間を横に並べ、リージョンを置いて曲を組み立てる場所。'],
+['トラックヘッダ','トラック領域の左端。トラック名と、M(ミュート)・S(ソロ)・R(録音可能)・I(入力モニタ)などのボタンがある。'],
+['再生ヘッド','いま再生している位置を示す白い縦線。'],
+['LCD','コントロールバー中央の表示窓。再生位置・テンポ・拍子・キーを表示し、その場で変更もできる。'],
+['ミキサー','全トラックのチャンネルストリップが横に並ぶ画面([[X]])。音量やエフェクトをまとめて整える。'],
+['フェーダー','音量を上下に動かすスライダー。'],
+['パン','音を左右のどこから鳴らすかの設定。'],
+['プラグイン','チャンネルストリップに差し込んで使うエフェクトや音源。EQ、コンプレッサー、リバーブなど。'],
+['EQ(イコライザー)','高い音・低い音など、周波数ごとに音量を上げ下げして音色を整えるエフェクト。'],
+['コンプレッサー','大きすぎる音を抑えて、音量のばらつきをそろえるエフェクト。'],
+['リバーブ','部屋やホールのような響きを足すエフェクト。センドで共有して使うことが多い。'],
+['ピアノロール','MIDIのノートを、横が時間・縦が音の高さのマス目で編集するエディタ。'],
+['Smart Controls','いまの音色を変えるつまみがまとまった画面([[Y]])。'],
+['Browser','音色、ループ、パッチ、プリセットを1か所で探す画面([[B]]、13.0)。12までのライブラリとループブラウザの役目をまとめたもの。'],
+['コントロールサーフェス','Logicを手で操作するための機材(つまみ・フェーダー付きの鍵盤やコントローラー)。'],
+['キーコマンド','キーボードの操作の割り当て(ショートカット)。[[⌥K]]で確認・変更できる。'],
+['Live Loops','ループを升目に並べ、タップで鳴らしたり止めたりしながら曲を組み立てる画面。'],
+['ステップシーケンサー','升目をオン・オフして、ドラムやフレーズを打ち込む仕組み。'],
+['Session Player','AIの演奏者がドラム・ベース・鍵盤などを自動で演奏してくれる機能。'],
+['マーカー','曲の中の位置に付ける印。「サビ」など名前を付けて、すぐに移動できる。'],
+['入力モニタ','いま入ってくる音を、録音しないでも聞ける状態にするボタン(I)。'],
+['カウントイン','録音前に数える小節。拍を数えてから演奏を始められる。'],
+['メトロノーム','拍に合わせて鳴るクリック音([[K]])。'],
+['オーディオインターフェイス','マイクや楽器の音をMacに入れ、Macの音をスピーカーやヘッドフォンに出す機器。'],
+['サンプルレート','1秒の音を何回に分けて記録するか。44.1kHzや48kHzなど。'],
+['DAW','音楽を録音・編集・ミックスするソフトの呼び名(Digital Audio Workstation)。Logic ProもDAW。'],
+['Logic Remote','iPhoneやiPadからLogic Proを操作する無料アプリ。'],
+['Mastering Assistant','曲全体の音量や音色の仕上げ(マスタリング)を自動で提案する機能。'],
+['Drum Machine Designer','パッドごとに音を割り当てて、電子ドラムのキットを組む音源。']
 ];
 const TROUBLE=[
 ['弾いた音が遅れて聞こえる','I/Oバッファサイズを小さくし、Low Latency Modeを試します。Bluetoothヘッドフォンは録音に使いません。','buffer',['lat']],
@@ -621,6 +656,30 @@ function midiPortFig(){
  <rect x="384" y="22" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-audio)" stroke-width="2"/><text class="jp" x="507" y="46" text-anchor="middle">ソフトウェア音源トラック</text><text class="jps" x="507" y="64" text-anchor="middle">鍵盤を弾くと音が鳴る</text>
  <rect x="384" y="112" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-pattern)" stroke-width="2"/><text class="jp" x="507" y="136" text-anchor="middle">コントロールサーフェス設定</text><text class="jps" x="507" y="154" text-anchor="middle">再生・録音・フェーダー・パッドの光</text></svg><p class="fig-cap">多くの機種で、パソコンからは2つのポートに見えます。操作用の設定には「DAW」のポートを選びます。模式図。</p></figure>`;
 }
+/* 用語の色付けとポップアップ */
+const TERM_AKA={'オーディオとMIDI':['MIDI'],'インサートとセンド':['センド','インサート'],'Aux(バス)':['Aux'],'テイクとコンプ':['テイク','コンピング'],'サイクル':['サイクル','ロケータ'],'I/Oバッファサイズ':['I/Oバッファサイズ','バッファサイズ'],'EQ(イコライザー)':['イコライザー','EQ'],'グライド(ポルタメント)':['グライド','ポルタメント'],'ステム':['ステム','Stem Splitter'],'ソフトウェア音源':['ソフトウェア音源','ソフト音源'],'Smart Tempo':['Smart Tempo'],'トラック':['トラック']};
+const TERM_GO={'リージョン':'region','オーディオリージョン':'region','MIDIリージョン':'proll','ノート':'proll','インスペクタ':'ic-insp','コントロールバー':'ic-view','トラック領域':'ic-map','トラックヘッダ':'ic-head','再生ヘッド':'ic-trans','LCD':'ic-lcd','ミキサー':'mx-view','フェーダー':'balance','パン':'balance','プラグイン':'mx-plug','EQ(イコライザー)':'vo-eq','コンプレッサー':'vo-comp','リバーブ':'sends','インサートとセンド':'sends','Aux(バス)':'sends','ピアノロール':'pr-view','Smart Controls':'ic-sc','Browser':'browser','コントロールサーフェス':'kb-port','キーコマンド':'#keys','Live Loops':'livel','ステップシーケンサー':'stepseq','Session Player':'player','入力モニタ':'ic-head','カウントイン':'ic-mode','メトロノーム':'ic-mode','Logic Remote':'kb-remote','Mastering Assistant':'mastering','Drum Machine Designer':'pick-dmd','オートメーション':'autom','クオンタイズ':'pr-quant','サイクル':'comp','テイクとコンプ':'comp','バウンス':'bounce','レイテンシー':'buffer','I/Oバッファサイズ':'buffer','Flex':'flexx','Smart Tempo':'smart','Apple Loops':'browser','ステム':'stem','ベロシティ':'pr-vel','VCA':'mx-group','スナップ':'ic-bar','アーティキュレーション':'ex-artic','キースイッチ':'ex-keysw','ピッチベンド':'ex-bend','レガート':'ex-legato','グライド(ポルタメント)':'ex-legato','ソフトウェア音源':'pick-patch','パッチ':'pick-patch','チャンネルストリップ':'mx-strip','Track Stack':'mx-group','トラック':'addt'};
+const TERM_IX=(()=>{const m=new Map();TERMS.forEach(([n])=>{(TERM_AKA[n]||[n]).forEach(a=>m.set(a,n))});return m})();
+const TERM_RE=new RegExp('('+[...TERM_IX.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+({'パン':'(?!チ|ニ)','ノート':'(?!パッド|PC)','トラック':'(?!パッド)'}[s]||'')).join('|')+')','g');
+const TERM_SKIP='a,button,kbd,h1,h2,h3,dt,svg,figure,.src,.term,script,style,input,textarea,select,summary,.ch-head,.hs-pop,.pop,.result';
+let termBusy=false;
+function markTerms(root){if(termBusy||!root||(location.hash||'')==='#terms')return;termBusy=true;
+ try{const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>!n.nodeValue.trim()||n.parentElement.closest(TERM_SKIP)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(tw.nextNode())nodes.push(tw.currentNode);const seen=new WeakMap();
+  nodes.forEach(n=>{const sec=n.parentElement.closest('section.topic,article,.card,main')||root;let got=seen.get(sec);if(!got){got=new Set();seen.set(sec,got)}
+   const s=n.nodeValue;TERM_RE.lastIndex=0;let m,last=0,frag=null;
+   while((m=TERM_RE.exec(s))){const name=TERM_IX.get(m[1]);if(got.has(name))continue;got.add(name);frag=frag||document.createDocumentFragment();
+    frag.append(s.slice(last,m.index));const b=document.createElement('button');b.type='button';b.className='term';b.dataset.term=name;b.textContent=m[1];b.setAttribute('aria-haspopup','dialog');frag.append(b);last=m.index+m[1].length}
+   if(frag){frag.append(s.slice(last));n.replaceWith(frag)}})}finally{termBusy=false}}
+function termOpen(name){const d=TERMS.find(x=>x[0]===name);if(!d)return;let p=document.getElementById('termPop');
+ if(!p){p=document.createElement('div');p.id='termPop';p.className='hs-pop';p.setAttribute('role','dialog');p.setAttribute('aria-modal','true');document.body.append(p);
+  p.addEventListener('click',e=>{if(e.target===p||e.target.closest('.hs-x')||e.target.closest('a'))p.hidden=true})}
+ const go=TERM_GO[name],href=go?(go[0]==='#'?go:'#t-'+go):'',T=go&&go[0]!=='#'?CH.flatMap(c=>c.topics).find(t=>t.id===go):null;
+ p.innerHTML=`<div class="hs-card"><button type="button" class="hs-x" aria-label="閉じる">×</button><p class="term-k">用語</p><h3>${esc(name)}</h3><p>${fmt(d[1])}</p>${href&&(T||go[0]==='#')?`<a class="hs-go" href="${href}">使い方を見る:${esc(T?T.t:'ショートカット')} →</a>`:''}<a class="term-all" href="#terms">用語集をすべて見る</a></div>`;
+ p.hidden=false;p.querySelector('.hs-x').focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('.term[data-term]');if(b){e.preventDefault();termOpen(b.dataset.term)}});
+document.addEventListener('keydown',e=>{const p=document.getElementById('termPop');if(e.key==='Escape'&&p&&!p.hidden)p.hidden=true});
+new MutationObserver(()=>{if(!termBusy)requestAnimationFrame(()=>markTerms(view))}).observe(view,{childList:true});
 /* さわれる画面図 */
 const HS=[
  ['vbrw',8,10,34,30,'Browser','B','音色・ループ・パッチ・プリセットを探す画面を右に開く(13.0)','browser'],
