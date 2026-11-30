@@ -371,14 +371,14 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="card biz-only" style="padding:10px 12px">
       <div class="row" style="align-items:center;justify-content:space-between">
         <div><div class="muted" style="font-size:calc(12px*var(--fs,1))">見ている時刻</div><b id="bizSee" style="font-size:calc(18px*var(--fs,1))">--:--</b></div>
-        <button class="btn ghost" id="bizNow">今に戻す</button>
+        <div class="row" style="gap:6px"><button class="btn ghost" id="bizEv"></button><button class="btn ghost" id="bizNow">今に戻す</button></div>
       </div>
-      <input type="range" id="bizSlider" min="0" max="360" step="5" value="0" style="width:100%;margin-top:10px">
+      <input type="range" id="bizSlider" class="sl" min="0" max="360" step="5" value="0" style="width:100%;margin-top:10px">
       <div class="row muted" style="justify-content:space-between;font-size:calc(12px*var(--fs,1))"><span>今</span><span>+6時間先</span></div>
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">右の縦のバーか、上のスライダーを左右にずらすと、6時間先まで見られます。</div>
     </div>
     <div class="card day" id="mapInfo"></div>
-    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。終了予定まで1時間を切った今日のイベントは、会場のある区の位置にイベント名の吹き出し（ピックアップイベント）で出ます。吹き出しをタップすると内容が出ます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
+    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から1時間以内に終わる今日のイベントは、会場のある区の位置に緑の札（🎫）で出ます。札をタップすると内容が出ます。札は「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
     <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む形で示したものです（例：神宮前2丁目で乗せたら神宮前1〜6丁目全体）。色は回数で分けています（〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色）。数字は回数です。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
     <div class="muted play-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は区の名前と主な駅だけの簡易図です。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</div>
   </section>
@@ -392,6 +392,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
           <div class="muted" id="listNote"></div>
           <input type="text" id="listSearch" class="t" placeholder="場所・日付で絞り込む" inputmode="search" style="flex:1;min-width:140px">
           <button class="btn sub" id="btnExport">書き出し</button>
+          <button class="btn sub" id="btnImport">読み込み</button>
         </div>
         <div id="list"></div>
       </div>
@@ -794,7 +795,7 @@ function addSlider(input, cfg, onInput, onRelease){
   const sl=document.createElement("input");
   sl.type="range"; sl.className="sl";
   sl.min=cfg.min; sl.max=cfg.max; sl.step=cfg.step; sl.setAttribute("aria-label","スライダーで調整");
-  sl._sync=()=>{ const v=cfg.val(); sl.value=(v==null||isNaN(v))?cfg.def:v; };
+  sl._sync=()=>{ const v=cfg.val(); if(v!=null && !isNaN(v) && +v>+sl.max) sl.max=Math.ceil(+v*1.2/ (+cfg.step) )*(+cfg.step); sl.value=(v==null||isNaN(v))?cfg.def:v; };
   sl._sync();
   sl.addEventListener("input", ()=>{ onInput(+sl.value); });
   if(onRelease) sl.addEventListener("change", onRelease);
@@ -917,8 +918,8 @@ function renderRides(){
       tSl("on"); tSl("off");
       const nSl=(f,cfg)=>{ const inp=q(f); if(inp) addSlider(inp, cfg, v2=>{ r[f]=v2; inp.value=(r[f]==null?"":r[f]); renderSum(); }); };
       nSl("no",{min:0,max:60,step:1,val:()=>r.no??0,def:0});
-      nSl("km",{min:0,max:60,step:0.1,val:()=>r.km??0,def:0});
-      nSl("fare",{min:0,max:50000,step:100,val:()=>r.fare??0,def:0});
+      nSl("km",{min:0,max:100,step:0.1,val:()=>r.km??0,def:0});
+      nSl("fare",{min:0,max:60000,step:100,val:()=>r.fare??0,def:0});
     }
     el.querySelector("[data-pk]").onclick=()=>{ r.pickup=!r.pickup; renderRides(); renderSum(); };
     el.querySelector("[data-del]").onclick=()=>openSheet(`乗車 No.${r.no??"?"} を削除しますか？`,"",[
@@ -1385,14 +1386,65 @@ function exportCsv(kind){
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
      {label:"閉じる",cls:"ghost"}]);
 }
-function exportJson(){
-  const text = JSON.stringify(reports, null, 2);
+async function exportJson(){
+  if(!geoLoaded) await loadGeo();
+  // 日報に加えて、住所の位置（Claudeが調べた結果）も入れる。Claudeが使えない画面へ移しても地図が出せるように
+  const text = JSON.stringify({app:"out-nippo", v:2, exported:new Date().toISOString(), reports, geo}, null, 1);
+  const fname=`O-UT日報-${iso(new Date())}.json`;
   openSheet("全データ（JSON・バックアップ用）",
-    `<div class="muted" style="margin-bottom:8px">日報をすべてJSONで書き出します。バックアップや、別の端末への移行に使えます。</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
-    [{label:"コピー",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
+    `<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべてJSONで書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「一覧」タブの「読み込み」で取り込みます。</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
+    [{label:"ファイルに保存",keep:true,fn:()=>{ try{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); toast("保存しました（保存できないときはコピーを使ってください）"); }catch(e){ toast("この画面ではファイルに保存できません。コピーを使ってください"); } }},
+     {label:"コピー",cls:"sub",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
      {label:"閉じる",cls:"ghost"}]);
 }
+// 読み込み：書き出したJSON（新しい形・日報だけの古い形のどちらでも）
+function parseBackup(text){
+  let o; try{ o=JSON.parse(text); }catch(e){ throw "JSONとして読めませんでした。書き出したものをそのまま貼り付けてください。"; }
+  const src = o && o.reports && typeof o.reports==="object" ? o.reports : o;
+  const reps={};
+  for(const [k,v] of Object.entries(src||{})){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(k) && v && typeof v==="object" && Array.isArray(v.rides)) reps[k]={...v, date:v.date||k};
+  }
+  const g={};
+  if(o && o.geo && typeof o.geo==="object") for(const [k,v] of Object.entries(o.geo)){
+    if(k.startsWith("T|") ? Array.isArray(v) : (Array.isArray(v) && v.length>=2 && isFinite(v[0]) && isFinite(v[1])) || v===null) g[k]=v;
+  }
+  if(!Object.keys(reps).length && !Object.keys(g).length) throw "日報が見つかりませんでした。";
+  return {reps, g};
+}
+async function importBackup(text, mode){
+  const {reps,g}=parseBackup(text);
+  let add=0, upd=0, skip=0;
+  for(const [d,r] of Object.entries(reps).sort()){
+    if(reports[d] && mode==="keep"){ skip++; continue; }
+    reports[d] ? upd++ : add++;
+    await saveReport(r);
+  }
+  if(!geoLoaded) await loadGeo();
+  let gn=0; for(const [k,v] of Object.entries(g)) if(!(k in geo) || (geo[k]==null && v!=null)){ geo[k]=v; gn++; }
+  if(gn) await saveGeo();
+  return {add,upd,skip,gn};
+}
+function openImport(){
+  openSheet("データの読み込み",
+    `<div class="muted" style="margin-bottom:8px;line-height:1.6">「書き出し」→「全データ（JSON）」で保存・コピーしたものを読み込みます。ファイルを選ぶか、下に貼り付けてください。住所の位置のデータも一緒に入ります。</div>
+     <input type="file" id="impFile" accept="application/json,.json,text/plain" style="margin-bottom:8px">
+     <textarea class="csv" id="impText" placeholder="ここに貼り付け"></textarea>`,
+    [{label:"足りない日だけ追加する",keep:true,fn:()=>runImport("keep")},
+     {label:"同じ日は読み込んだ内容で上書き",cls:"sub",keep:true,fn:()=>runImport("over")},
+     {label:"やめる",cls:"ghost"}]);
+  $("#impFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; try{ $("#impText").value=await f.text(); toast("ファイルを読みました。下のボタンで取り込んでください"); }catch(_){ toast("ファイルを読めませんでした"); } };
+}
+async function runImport(mode){
+  const t=($("#impText")?.value||"").trim(); if(!t){ toast("ファイルを選ぶか、貼り付けてください"); return; }
+  try{
+    const r=await importBackup(t, mode);
+    closeSheet(); renderList();
+    toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件`);
+  }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
+}
+$("#btnImport").onclick=()=>openImport();
 $("#btnExport").onclick=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
   openSheet("書き出す内容を選んでください","",[
@@ -1783,9 +1835,13 @@ async function updateMapLink(){
   a.href=mapUrl()+"#"+h; a.style.pointerEvents=""; a.style.opacity="";
   a.textContent = mp.mode==="ana" ? "🗺 解析を詳しい地図で開く（道路・町名つき）" : mp.mode==="biz" ? "🗺 営業モードを詳しい地図で開く（道路・町名つき）" : "🗺 詳しい地図で開く（道路・町名つき）";
   // 解析モードでは詳しい地図をアプリ内に埋め込んで表示する（同じデータを渡す）
-  if(mp.mode==="ana" && mp.anaDetail!==false){
-    const fr=$("#anaFrame"), url=mapUrl()+"#"+h;
-    if(fr && fr.dataset.u!==url){ fr.dataset.u=url; fr.src=url; }
+  if(mp.mode==="ana" && mp.anaDetail!==false && !mp.anaFrameFail){
+    const fr=$("#anaFrame"), base=mapUrl(), url=base+(base.includes("?")?"&":"?")+"embed=1#"+h;
+    if(fr && fr.dataset.u!==url){
+      const first=!fr.dataset.u; fr.dataset.u=url; fr.src=url;
+      // 8秒たっても地図から合図が来なければ（Claudeの中などで外のページを出せないとき）簡易地図に戻す
+      if(first || !mp.anaFrameOk){ clearTimeout(mp.anaFrameT); mp.anaFrameT=setTimeout(()=>{ if(!mp.anaFrameOk){ mp.anaFrameFail=true; try{ localStorage.setItem("out-nippo-framefail","1"); }catch(e){} fr.removeAttribute("src"); delete fr.dataset.u; applyMapMode(); drawMap(); $("#mapNote").textContent="この画面では詳しい地図を表示できないため、簡易地図で表示しています。"; } },8000); }
+    }
   }
 }
 
@@ -1972,6 +2028,9 @@ mp.mode = "play"; mp.anaKind="pick"; mp.anaSel=null; mp.ana=null; mp.anaDetail=t
 try{ Object.assign(mp, JSON.parse(localStorage.getItem("out-nippo-ana")||"{}")); }catch(e){}
 if(mp.anaDetail===undefined) mp.anaDetail=true;
 mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
+mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
+// 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
+mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
 const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
@@ -2142,7 +2201,8 @@ function anaInfo(){
   h+=`<table class="cmp" style="margin-top:6px"><tr><th style="text-align:left">町</th><th>回数</th><th>売上</th><th>平均</th></tr>${raw.slice(0,20).map((o,i)=>`<tr data-tw="${esc(o.town)}" style="cursor:pointer${o.town===mp.anaSel?";font-weight:700":""}"><td>${i+1}. ${esc(o.town)}</td><td class="n">${o.n}</td><td class="n">${man(o.fare)}</td><td class="n">${yen(Math.round(o.fare/o.n))}</td></tr>`).join("")}</table>`;
   if(!raw.length) h=`<div class="muted">この条件（${esc(fLabel())}）の日報がありません。</div>`;
   box.innerHTML=h;
-  box.querySelectorAll("[data-tw]").forEach(tr=>tr.onclick=()=>{ mp.anaSel=tr.dataset.tw; anaFocus(); drawMap(); anaInfo(); });
+  box.querySelectorAll("[data-tw]").forEach(tr=>tr.onclick=()=>{ mp.anaSel=tr.dataset.tw; anaFocus(); drawMap(); anaInfo();
+    const fr=$("#anaFrame"); if(fr && !fr.hidden && fr.contentWindow) try{ fr.contentWindow.postMessage({src:"nippo-app",type:"ana-sel",town:mp.anaSel},"*"); }catch(e){} });
 }
 function anaFocus(){
   const o=(mp.ana||[]).find(s=>s.town===mp.anaSel); if(!o||!mp.vb) return;
@@ -2175,7 +2235,7 @@ function applyMapMode(){
   document.querySelectorAll("#v-map .ana-only").forEach(e=>e.hidden=!ana);
   document.querySelectorAll("#v-map .biz-only").forEach(e=>e.hidden=!biz);
   document.querySelectorAll("#v-map .not-biz").forEach(e=>e.hidden=mp.mode!=="play");
-  const detail=ana && mp.anaDetail!==false;
+  const detail=ana && mp.anaDetail!==false && !mp.anaFrameFail;
   const mw=$("#mapWrap"); if(mw) mw.hidden=detail;
   const fr=$("#anaFrame"); if(fr) fr.hidden=!detail;
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
@@ -2195,7 +2255,7 @@ $("#anaKind").onclick=()=>openSheet("色付けする場所",
   "",[...Object.entries(ANA_KIND).map(([k,v])=>({label:v,cls:k===mp.anaKind?"":"sub",fn:()=>{ mp.anaKind=k; mp.anaSel=null; saveAna(); applyMapMode(); anaBuild(); }})),{label:"やめる",cls:"ghost"}]);
 $("#anaMap").onclick=()=>openSheet("解析の地図の表示",
   `<div class='muted' style='line-height:1.6;margin-bottom:8px'>詳しい地図は道路と町名が入った地図です。表示には通信が必要です。表示できないときは簡易地図に戻してください。</div>`,
-  [{label:"🗺 詳しい地図で表示",cls:mp.anaDetail!==false?"":"sub",fn:()=>{ mp.anaDetail=true; saveAna(); applyMapMode(); updateMapLink(); }},
+  [{label:"🗺 詳しい地図で表示",cls:mp.anaDetail!==false?"":"sub",fn:()=>{ mp.anaDetail=true; mp.anaFrameFail=false; mp.anaFrameOk=false; try{ localStorage.removeItem("out-nippo-framefail"); }catch(e){} saveAna(); applyMapMode(); updateMapLink(); }},
    {label:"簡易地図で表示",cls:mp.anaDetail===false?"":"sub",fn:()=>{ mp.anaDetail=false; saveAna(); applyMapMode(); }},
    {label:"やめる",cls:"ghost"}]);
 
@@ -2248,6 +2308,18 @@ function bizPickups(T){
 }
 function drawBiz(g,u){
   const all=bizHits(); mp.bizHit=all;
+  // ピックアップイベント：区ごとに1つの小さな札（乗車の丸より下に描き、丸を隠さない）。タップで一覧
+  const pk=bizPickups(); mp.bizPk=pk;
+  if(mp.bizEvOn!==false){
+    const byW={}; for(const s of pk) (byW[s.w] ||= []).push(s);
+    for(const [w,L] of Object.entries(byW)){
+      const p=L[0].p, key="pk:"+w, sel=mp.bizEvSel===key, fs=u*1.9;
+      const name = L.length>1 ? `🎫${L.length}件` : `🎫${[...L[0].e.t].slice(0,7).join("")}${[...L[0].e.t].length>7?"…":""}`;
+      const bw=[...name].length*fs*1.0+u*1.6, bh=u*3.2, bx=p[0]-bw/2, by=p[1]+u*1.2;
+      g+=`<g data-ev="${key}" style="cursor:pointer"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${u*1.2}" fill="#0f6e5c" fill-opacity=".9" stroke="${sel?"var(--ink)":"#fff"}" stroke-width="${u*(sel?0.5:0.25)}" data-ev="${key}"/>
+        <text x="${p[0]}" y="${by+bh/2+fs*0.36}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#fff" pointer-events="none">${esc(name)}</text></g>`;
+    }
+  }
   for(const s of all) if(!s.h.length) g+=`<circle cx="${s.p[0]}" cy="${s.p[1]}" r="${u*0.55}" fill="var(--mapward)" opacity=".7" pointer-events="none"/>`;
   const on=all.filter(s=>s.h.length).sort((a,b)=>a.r-b.r||a.h.length-b.h.length);
   for(const s of on){
@@ -2255,20 +2327,6 @@ function drawBiz(g,u){
     g+=`<g data-spot="${esc(s.a)}"><circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R*1.9}" fill="transparent" data-spot="${esc(s.a)}"/>
       <circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R}" fill="${col}" fill-opacity="${0.55+0.45*s.r}" stroke="${sel?"var(--ink)":"var(--mapbg)"}" stroke-width="${u*(sel?0.6:0.35)}" data-spot="${esc(s.a)}"/>
       <text x="${s.p[0]}" y="${s.p[1]+R*0.38}" font-size="${R*1.05}" font-weight="800" text-anchor="middle" fill="${s.r>0.45?"#fff":"#7a1410"}" pointer-events="none">${n}</text></g>`;
-  }
-  // ピックアップイベントの吹き出し（イベント名入り、タップで内容が開く）
-  const pk=bizPickups(); mp.bizPk=pk;
-  const seen={};
-  for(const s of pk){
-    const k=seen[s.w]=(seen[s.w]||0)+1, st=k-1;
-    const fs=u*2.6, name=s.e.t.length>12?s.e.t.slice(0,12)+"…":s.e.t;
-    const bw=[...name].length*fs*1.02+u*2.6, bh=u*4.6;
-    const bx=s.p[0]-bw/2+(st===1?u*4:st===2?-u*4:0), by=s.p[1]-u*3.4-bh-st*(bh+u*1.4);
-    const sel=mp.bizEvSel===s.key;
-    g+=`<g data-ev="${s.key}" style="cursor:pointer"><circle cx="${s.p[0]}" cy="${s.p[1]}" r="${u*0.9}" fill="#0f6e5c" stroke="#fff" stroke-width="${u*0.3}"/>`
-      +(st===0?`<polygon points="${s.p[0]-u*1.1},${by+bh} ${s.p[0]+u*1.1},${by+bh} ${s.p[0]},${s.p[1]-u*1.3}" fill="#0f6e5c"/>`:"")
-      +`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${u*1.8}" fill="#0f6e5c" stroke="${sel?"var(--ink)":"#ffffff"}" stroke-width="${u*(sel?0.55:0.3)}"/>`
-      +`<text x="${bx+bw/2}" y="${by+bh/2+fs*0.36}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#fff" pointer-events="none">${esc(name)}</text></g>`;
   }
   return g;
 }
@@ -2286,9 +2344,13 @@ function bizInfo(){
     h+=`<div class="card" style="margin:6px 0;padding:8px 10px;background:var(--chip)"><b>${esc(sel.a)}</b>　${sel.h.length}回
      <div style="font-size:calc(12px*var(--fs,1));margin-top:6px;line-height:1.6">${sel.h.map(({d,x})=>`${md(d)}(${WD[wday(d)]}${holiday(d)?"・祝":""}) ${esc(x.on)}${x.pickup?MUKAE:""} → ${esc(x.to||"")}　${x.fare!=null?yen(x.fare)+"円":""}`).join("<br>")}</div></div>`;
   }
-  const pkSel=(mp.bizPk||[]).find(s=>s.key===mp.bizEvSel);
-  if(pkSel){
-    h+=`<div class="sec" style="margin-top:10px">🎫 ピックアップイベント（終了 ${esc(pkSel.x)}・あと${pkSel.dl}分）</div>`+evCard(pkSel.e,pkSel.d);
+  const pkW=(mp.bizEvSel||"").startsWith("pk:") ? mp.bizEvSel.slice(3) : null;
+  const pkL=(mp.bizPk||[]).filter(s=>s.w===pkW);
+  if(pkL.length){
+    h+=`<div class="sec" style="margin-top:10px">🎫 ${esc(pkW)}のピックアップイベント（${pkL.length}件・終了予定が近い順）</div>`+pkL.map(s=>`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">終了 ${esc(s.x)}・あと${s.dl}分</div>`+evCard(s.e,s.d)).join("");
+  } else if((mp.bizPk||[]).length && mp.bizEvOn!==false){
+    const ws=[...new Set(mp.bizPk.map(s=>s.w))];
+    h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 1時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の札をタップすると内容が出ます。</div>`;
   }
   if(hits.length){
     h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th><th style="text-align:left">乗せた時刻</th></tr>
@@ -2317,6 +2379,7 @@ function bizFit(){
 function bizButtons(){
   if(window.__bizVs) __bizVs.set(mp.bizS||0);
   const bs=$("#bizSlider"); if(bs) bs.value=mp.bizS||0;
+  const be=$("#bizEv"); if(be) be.textContent=`🎫 ${mp.bizEvOn!==false?"表示":"非表示"} ▼`;
 }
 function bizRefresh(){ const bs=$("#bizSlider"); if(bs) bs.value=mp.bizS||0; bizClock(); drawMap(); bizInfo(); }
 async function bizBuild(){
@@ -2360,6 +2423,10 @@ function vSlider(el, max, step, onInput, onChange){
   return {set, get:()=>val};
 }
 window.__bizVs=vSlider($("#bizVs"),360,5,v=>{ mp.bizS=v; mp.bizSel=null; mp.bizEvSel=null; bizRefresh(); });
+$("#bizEv").onclick=()=>openSheet("イベントの札",`<div class="muted" style="line-height:1.6;margin-bottom:8px">見ている時刻から1時間以内に終わる今日のイベントを、会場のある区の位置に緑の札で出します（位置は区の中心の概算）。</div>`,
+  [{label:"表示する",cls:mp.bizEvOn!==false?"":"sub",fn:()=>{ mp.bizEvOn=true; try{localStorage.setItem("out-nippo-bizev","on");}catch(e){} bizButtons(); bizRefresh(); }},
+   {label:"表示しない",cls:mp.bizEvOn===false?"":"sub",fn:()=>{ mp.bizEvOn=false; mp.bizEvSel=null; try{localStorage.setItem("out-nippo-bizev","off");}catch(e){} bizButtons(); bizRefresh(); }},
+   {label:"やめる",cls:"ghost"}]);
 $("#bizNow").onclick=()=>{ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null; bizButtons(); bizRefresh(); };
 const _bizSl=$("#bizSlider"); if(_bizSl) _bizSl.addEventListener("input", e=>{ mp.bizS=+e.target.value; mp.bizSel=null; mp.bizEvSel=null; if(window.__bizVs) __bizVs.set(mp.bizS); bizRefresh(); });
 // 端末の時計に合わせて動かす（毎秒時計、分が変わったら地図を描き直す）
@@ -2389,8 +2456,32 @@ async function init(){
   } else setStatus("");
   renderQueue();
 }
+// 埋め込んだ詳しい地図からの合図（表示できた／町をタップした）
+window.addEventListener("message", e=>{
+  const m=e.data; if(!m || typeof m!=="object" || m.src!=="nippo-map") return;
+  const fr=$("#anaFrame"); if(!fr || e.source!==fr.contentWindow) return;
+  if(m.type==="ready"){ mp.anaFrameOk=true; clearTimeout(mp.anaFrameT); }
+  if(m.type==="ana-pick" && mp.mode==="ana"){ mp.anaSel=m.town||null; anaInfo(); const box=$("#mapInfo"); if(box&&mp.anaSel) box.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+});
+/* ---------- GitHub Pages で開いたときは、毎日自動で更新される祝日・天気・イベントを読む ---------- */
+const ON_PAGES = /\.github\.io$/.test(location.hostname);
+async function loadLiveData(){
+  if(!ON_PAGES) return;
+  const base=new URL("../../data/", location.href);
+  const get=async n=>{ const r=await fetch(new URL(n,base),{cache:"no-cache"}); if(!r.ok) throw r.status; return r.json(); };
+  let changed=false;
+  try{ const c=await get("nippo-calendar.json"); if(c && c.holidays && (c.updated||"")>=((window.NIPPO_CAL||{}).updated||"")){ window.NIPPO_CAL=c; changed=true; } }catch(e){}
+  try{ const v=await get("tokyo-events.json"); if(v && Array.isArray(v.events) && (v.updated||"")>=((window.NIPPO_EVENTS||{}).updated||"")){ delete v.cache; window.NIPPO_EVENTS=v; changed=true; } }catch(e){}
+  if(!changed) return;
+  try{
+    if(!$("#v-list").hidden) renderList();
+    else if(!$("#v-ev").hidden) evRender(0);
+    else if(!$("#v-map").hidden){ if(mp.mode==="biz") bizRefresh(); else if(typeof fButtons==="function") fButtons(); }
+  }catch(e){}
+}
+loadLiveData();
 /* ---------- ホーム画面アプリ（PWA）: httpsで開いたときだけService Workerを登録 ---------- */
-if("serviceWorker" in navigator && (location.protocol==="https:"||location.protocol==="http:")){
+if("serviceWorker" in navigator && ON_PAGES){
   window.addEventListener("load", ()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
 }
 init();

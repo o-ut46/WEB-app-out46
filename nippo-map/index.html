@@ -79,6 +79,9 @@ body.ana .chip,body.ana .panel .ctl,body.ana #sl,body.ana .ends,body.ana #bBand{
 .leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:calc(12px*var(--fs,1));margin:4px 0}.leg i,.arow i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 body.biz .chip,body.biz .panel .ctl,body.biz #sl,body.biz .ends,body.biz #bBand,body.biz #bPrev,body.biz #bNext{display:none}
 body:not(.biz) #bizCtl,body:not(.biz) .fbtn{display:none}
+/* 日報リーダーに埋め込んだとき：地図だけを出す（ボタンや一覧はアプリ側にある） */
+body.embed header,body.embed .panel{display:none!important}
+body.embed .clock{top:8px;left:8px}
 .vs{position:absolute;right:6px;top:92px;bottom:78px;width:48px;z-index:600;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;justify-content:center;cursor:pointer}
 .vs[hidden]{display:none}
 .vs-track{position:relative;width:8px;height:100%;background:rgba(40,40,48,.28);border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
@@ -390,7 +393,8 @@ function showAna(A){
   $("#clk").textContent=A.kind; $("#cdate").textContent=A.range; $("#el").textContent=""; $("#st").textContent=`${A.days}乗務`;
   anaInfo();
 }
-function anaPick(o){ anaSel=o; anaData.items.forEach(x=>x.pg&&x.pg.setStyle({weight:x===o?5:2,dashArray:x===o?"6 4":null})); anaInfo(); }
+function anaPick(o, fromApp){ anaSel=o; anaData.items.forEach(x=>x.pg&&x.pg.setStyle({weight:x===o?5:2,dashArray:x===o?"6 4":null})); anaInfo();
+  if(EMBED && !fromApp) toParent({type:"ana-pick", town:o?o.t:null}); }
 function anaInfo(){
   const A=anaData, tot=A.items.reduce((s,o)=>s+o.n,0), list=A.items.slice().sort((a,b)=>b.n-a.n);
   let h=`<div class="h"><span>${esc(A.range)}の${esc(A.kind)}</span><span>${A.days}乗務・${tot}回</span></div>
@@ -528,15 +532,24 @@ $("#fH").onclick=()=>{ if(!bizData) return;
 $("#bizNow").onclick=()=>{ bizS=0; bizVs.set(0); if(bizData){ bizClock(); bizDraw(); } };
 setInterval(()=>{ if(!bizData) return; bizClock(); const m=bizT(); if(m!==bizMin){ bizMin=m; bizDraw(); } },1000);
 /* ---------- 起動 ---------- */
+// 日報リーダーの中に埋め込まれているとき（?embed=1）
+const EMBED = /[?&]embed=1\b/.test(location.search) && window.parent!==window;
+if(EMBED) document.body.classList.add("embed");
+function toParent(m){ try{ if(window.parent!==window) window.parent.postMessage({src:"nippo-map",...m},"*"); }catch(e){} }
+window.addEventListener("message", e=>{
+  const m=e.data; if(!m || typeof m!=="object" || m.src!=="nippo-app" || e.source!==window.parent) return;
+  if(m.type==="ana-sel" && anaData){ const o=anaData.items.find(x=>x.t===m.town)||null; anaPick(o,true);
+    if(o && o.pg && o.pg.getBounds) try{ map.fitBounds(o.pg.getBounds(),{padding:[30,30],maxZoom:15}); }catch(_){} }
+});
 async function start(){
   const h=location.hash.slice(1);
   const days=loadDays();
   if(h){
     try{
       const d=await decode(h);
-      if(d && d.b){ showBiz(d); history.replaceState(null,"",location.pathname); return; }
-      if(d && d.a){ showAna(d); history.replaceState(null,"",location.pathname); return; }
-      if(d && d.d){ days[d.d]=d; saveDays(days); loadDay(d); history.replaceState(null,"",location.pathname); st.T=0; play(); return; }
+      if(d && d.b){ showBiz(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
+      if(d && d.a){ showAna(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
+      if(d && d.d){ days[d.d]=d; saveDays(days); loadDay(d); history.replaceState(null,"",location.pathname+location.search); st.T=0; play(); return; }
     }catch(e){ $("#info").innerHTML=`<div class="s" style="color:var(--red)">データを読み込めませんでした（${esc(e.message||e)}）</div>`; }
   }
   const ks=Object.keys(days).sort();

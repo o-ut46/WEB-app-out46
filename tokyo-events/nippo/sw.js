@@ -1,31 +1,27 @@
 /* O-UT 乗務日報リーダー Service Worker (PWA)
-   - アプリ本体（index.html / アイコン等）はキャッシュ優先で、オフラインでも開けるようにする
-   - 天気・イベントのデータ（cal-data.js / ev-data.js）はネットワーク優先で、更新があれば新しいものを使う
-   - データや本体を更新したら CACHE の日付を変えること（変えないと古い本体が残ることがある） */
-const CACHE = "out-nippo-v20261130d";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png", "詳しい地図/index.html"];
+   - 本体（index.html）と天気・イベントのデータは「ネットワーク優先」：つながっていれば毎回新しいものを使い、圏外のときだけ保存しておいたものを使う
+     （本体を更新しても、ここの日付を書き換えなくても新しい版が出る）
+   - アイコンなど変わらないものは「キャッシュ優先」 */
+const CACHE = "out-nippo-v20261130e";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png", "cal-data.js", "ev-data.js"];
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // 1つ取れなくても全体を失敗させない
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+const put = (req, res) => { if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; };
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return; // CDN等は対象外
-  const isData = url.pathname.endsWith("cal-data.js") || url.pathname.endsWith("ev-data.js");
-  if (isData) {
-    // データはネットワーク優先、ダメならキャッシュ
-    e.respondWith(fetch(e.request).then(res => {
-      if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
-      return res;
-    }).catch(() => caches.match(e.request)));
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;            // CDN等は対象外
+  if (!url.pathname.includes("/tokyo-events/nippo/") && !/\/data\/(nippo-calendar|tokyo-events)\.json$/.test(url.pathname)) return; // ほかのアプリは触らない
+  const fresh = req.mode === "navigate" || /\.(html|js|json)$/.test(url.pathname) || url.pathname.endsWith("/");
+  if (fresh) {
+    e.respondWith(fetch(req).then(res => put(req, res)).catch(() => caches.match(req, {ignoreSearch: true}).then(h => h || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
     return;
   }
-  // 本体はキャッシュ優先、無ければネットワーク（成功したらキャッシュへ）
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
-    return res;
-  })));
+  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
 });
