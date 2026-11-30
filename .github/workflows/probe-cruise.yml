@@ -1,0 +1,16 @@
+name: Probe cruise sites (temporary)
+on:
+  workflow_dispatch:
+  push:
+    branches: [probe-cruise]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python scripts/probe_cruise.py
+      - uses: actions/upload-artifact@v4
+        with: {name: probe, path: probe/}
