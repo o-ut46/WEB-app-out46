@@ -1,27 +1,34 @@
-"""一時的な調査用：クルーズ関係サイトのHTMLを保存する"""
-import os, re, time, urllib.request, urllib.parse
-UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1", "Accept-Language": "ja"}
-URLS = ["https://www.tptc.co.jp/terminal/guide", "https://www.tptc.co.jp/terminal/guide/arrival",
- "https://www.yakatabune-tsurishin.com/schedule/index/202612", "https://www.yakatabune-tsurishin.com/schedule/index/202701",
- "https://www.suijobus.co.jp/event_cru/2021-sumida-river-winter-illuminations-2/",
- "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_18.html",
- "https://www.urbanlaunch.net/wp-content/uploads/2026/11/schedule_daily_view.html"]
+"""一時的な調査用：港湾局の客船入港予定（Power BI 公開レポート）の中身と竹芝の係留予定を取得する"""
+import os, re, json, time, urllib.request
+UA = {"User-Agent": "Mozilla/5.0", "Accept-Language": "ja"}
 os.makedirs("probe", exist_ok=True)
-def get(u, data=None, extra=None):
-    h = dict(UA); h.update(extra or {})
+def req(u, data=None, h=None):
+    hh = dict(UA); hh.update(h or {})
     try:
-        with urllib.request.urlopen(urllib.request.Request(u, data=data, headers=h), timeout=30) as r:
+        with urllib.request.urlopen(urllib.request.Request(u, data=data, headers=hh), timeout=40) as r:
             return r.status, r.read().decode("utf-8", "replace")
     except Exception as e:
-        return str(e), ""
+        body = ""
+        try: body = e.read().decode("utf-8", "replace")[:2000]
+        except Exception: pass
+        return f"{e} {body}", ""
 idx = []
-for u in URLS:
-    st, h = get(u); fn = re.sub(r"[^A-Za-z0-9]+", "_", u)[:140] + ".html"
-    open(os.path.join("probe", fn), "w").write(h); idx.append(f"{st}\t{len(h)}\t{u}"); time.sleep(1)
-# 晴海屋の乗合カレンダー（WordPressのXO Event Calendar）
-for ym in ["2026-12", "2027-01"]:
-    y, m = ym.split("-")
-    for body in [{"action": "xo_event_calendar_month", "id": "xo-event-calendar-1", "month": f"{y}-{int(m)}", "event": "true", "categories": "", "holidays": "", "prev": "-1", "next": "-1", "start_of_week": "0", "months": "1", "navigation": "true", "title_format": "", "is_locale": "true", "columns": "1", "base_month": ""}]:
-        st, h = get("https://www.harumiya.co.jp/wp/wp-admin/admin-ajax.php", urllib.parse.urlencode(body).encode(), {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "Referer": "https://www.harumiya.co.jp/yakatafune/passenger/schedule/"})
-        open(f"probe/harumiya_{ym}.html", "w").write(h); idx.append(f"{st}\t{len(h)}\tharumiya ajax {ym}")
+KEY = "2dbe2395-035d-4768-9248-9942b106efb0"; TEN = "d0302fcc-3e81-49c3-8235-d311a3684cfc"
+st, s = req(f"https://api.powerbi.com/public/routing/cluster/{TEN}"); idx.append(f"cluster {st} {s[:300]}")
+cl = ""
+try: cl = json.loads(s)["FixedClusterUri"].rstrip("/")
+except Exception: cl = "https://wabi-japan-east-a-primary-redirect.analysis.windows.net"
+api = re.sub(r"^https://([^.]+)-redirect", r"https://\1-api", cl).replace("-redirect", "-api")
+if "-api" not in api: api = cl
+idx.append("api " + api)
+H = {"X-PowerBI-ResourceKey": KEY, "Accept": "application/json"}
+st, s = req(f"{api}/public/reports/{KEY}/modelsAndExploration?preferReadOnlySession=true", h=H); idx.append(f"models {st} {len(s)}")
+open("probe/pbi_models.json", "w").write(s)
+try:
+    m = json.loads(s); mid = m["models"][0]["id"]; idx.append(f"modelId {mid}")
+    st, s2 = req(f"{api}/public/reports/conceptualschema", json.dumps({"modelIds": [mid]}).encode(), dict(H, **{"Content-Type": "application/json"}))
+    idx.append(f"schema {st} {len(s2)}"); open("probe/pbi_schema.json", "w").write(s2)
+except Exception as e: idx.append(f"err {e}")
+for u in ["https://www.tptc.co.jp/terminal/guide/takeshiba/waiting", "https://www.tptc.co.jp/terminal/guide/harumi", "https://www.tptc.co.jp/terminal/guide/harumi/arrival"]:
+    st, h = req(u); open("probe/" + re.sub(r"[^A-Za-z0-9]+", "_", u)[:140] + ".html", "w").write(h); idx.append(f"{st}\t{len(h)}\t{u}")
 open("probe/_index.txt", "w").write("\n".join(idx)); print("\n".join(idx))
