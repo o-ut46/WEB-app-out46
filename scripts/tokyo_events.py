@@ -354,6 +354,7 @@ def port_calls():
         d1, d2 = _pbi_date(d1), _pbi_date(d2) or _pbi_date(d1)
         if not d1 or not name: continue
         term = term or ("晴海客船ターミナル" if area == "晴海" else "東京国際クルーズターミナル")
+        prev, nxt = [x if x and x != "未定" else "" for x in (prev, nxt)]
         route = f"（{prev or '?'}→{nxt or '?'}）" if (prev or nxt) else ""
         out.append(ev(d1, f"客船寄港：{name}{route}" + (f"【{note}】" if note else ""), term,
                       "中央区晴海" if "晴海" in term else "江東区青海", _pbi_time(t1), _pbi_time(t2), "クルーズ",
