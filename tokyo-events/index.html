@@ -98,10 +98,14 @@ const md=s=>{const[,m,d]=s.split("-").map(Number);return `${m}/${d}`;};
 const TODAY=iso(new Date()), MIN=add(TODAY,-7);
 let events=[], hol={}, updated="", cur=TODAY, MAX=add(TODAY,180), kind="all";
 try{ kind=localStorage.getItem("out-tev-kind")||"all"; }catch(e){}
+// クルーズの仲間：客船ターミナルのお知らせ(cruise)・港湾局の入港予定(port)・係船状況(keisen)・乗合屋形船(yakata)・イベントクルーズ(boat)
+const CRUISE_K=["cruise","port","keisen","yakata","boat"];
+const isCr=e=>CRUISE_K.includes(e.k);
+const isPort=e=>e.k==="cruise"||e.k==="port"||(e.k==="keisen"&&!/レストラン/.test(e.t));
 const KINDS={all:"すべて",live:"ライブ・コンサート",stage:"舞台",dinner:"ディナーショー",sports:"スポーツ",expo:"展示会",art:"美術・体験",cruise:"クルーズ",other:"その他"};
 function kindOf(e){
   const c=(e.c||"")+" "+e.t;
-  if(e.k==="cruise") return "cruise";
+  if(isCr(e)) return "cruise";
   if(e.k==="dinner"||/ディナーショー|ディナー\s*(&|＆|・)?\s*(コンサート|ショー|ライブ)|Dinner Show|Dinner Concert/i.test(c)) return "dinner";
   if(e.k==="zepp") return "live";
   if(e.k==="sports") return "sports";
@@ -157,8 +161,8 @@ let hour=null;
 try{ const v=localStorage.getItem("out-tev-hour"); hour=v===null||v===""?null:+v; }catch(e){}
 const hh=t=>t?parseInt(t.slice(0,2),10):null;
 // その日に有効な開始・終了の時刻（クルーズは入港日・出港日だけ）
-function startOn(e,d){ return e.k==="cruise"&&d!==e.d?"":e.s; }
-function endOn(e,d){ return e.k==="cruise"&&d!==e.e?"":e.x; }
+function startOn(e,d){ return isCr(e)&&d!==e.d?"":e.s; }
+function endOn(e,d){ return isCr(e)&&d!==e.e?"":e.x; }
 function hitStart(e,d){ return hour!==null && hh(startOn(e,d))===hour; }
 function hitEnd(e,d){ return hour!==null && hh(endOn(e,d))===hour; }
 function forDay(d,k){ return events.filter(e=>e.d<=d && e.e>=d && (k==="all"||kindOf(e)===k) && (hour===null||hitStart(e,d)||hitEnd(e,d))); }
@@ -173,9 +177,10 @@ function setHour(h){ hour=h; try{ localStorage.setItem("out-tev-hour", h===null?
 function timeHtml(e,d){
   const out=[];
   const multi=e.d!==e.e;
-  if(e.k==="cruise"){
-    if(d===e.d && e.s) out.push(`<span class="s">入港 ${e.s}</span>`);
-    if(d===e.e && e.x) out.push(`<span class="s">出港 ${e.x}</span>`);
+  if(isCr(e)){
+    const [a,b]=isPort(e)?["入港","出港"]:["出航","帰着予定"];
+    if(d===e.d && e.s) out.push(`<span class="s">${a} ${e.s}</span>`);
+    if(d===e.e && e.x) out.push(`<span class="s">${b} ${e.x}</span>`);
     if(multi) out.push(`<span>${md(e.d)}〜${md(e.e)} 停泊</span>`);
     return out.join("");
   }
@@ -205,7 +210,7 @@ function pageHtml(d){
     return (st.length?`<div class="sec">▶ ${hour}時台に始まる（${st.length}件）</div>${st.map(e=>card(e,d)).join("")}`:"")+
       (en.length?`<div class="sec">■ ${hour}時台に終わる（${en.length}件）</div>${en.map(e=>card(e,d)).join("")}`:"")+foot();
   }
-  const sameDay=list.filter(e=>e.d===e.e||e.k==="cruise"), long=list.filter(e=>!(e.d===e.e||e.k==="cruise"));
+  const sameDay=list.filter(e=>e.d===e.e||isCr(e)), long=list.filter(e=>!(e.d===e.e||isCr(e)));
   const byT=(a,b)=>(a.s||"99").localeCompare(b.s||"99")||a.t.localeCompare(b.t);
   sameDay.sort(byT); long.sort(byT);
   return (sameDay.length?`<div class="sec">この日の公演・催し（${sameDay.length}件）</div>${sameDay.map(e=>card(e,d)).join("")}`:"")+

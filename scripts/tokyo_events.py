@@ -281,6 +281,287 @@ def cruise(cache):
     return out
 
 
+# ---------- 客船の入港予定（東京都港湾局「東京港客船入港予定」Power BI 公開レポート） ----------
+PBI_KEY = "2dbe2395-035d-4768-9248-9942b106efb0"
+PBI_API = "https://wabi-japan-east-b-primary-api.analysis.windows.net"
+PBI_VIEW = "https://app.powerbi.com/view?r=eyJrIjoiMmRiZTIzOTUtMDM1ZC00NzY4LTkyNDgtOTk0MmIxMDZlZmIwIiwidCI6ImQwMzAyZmNjLTNlODEtNDljMy04MjM1LWQzMTFhMzY4NGNmYyJ9"
+PORT_PAGE = "https://www.kouwan.metro.tokyo.lg.jp/kanko/cruise/nyukou"
+
+def http(u, data=None, headers=None, enc="utf-8", tries=3):
+    import gzip
+    h = dict(UA); h.update(headers or {})
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, data=data, headers=h), timeout=60) as r:
+                b = r.read()
+                if b[:2] == b"\x1f\x8b": b = gzip.decompress(b)
+                return b.decode(enc, "replace")
+        except Exception as e:
+            log("  retry", u, e); time.sleep(3 + i * 3)
+    return ""
+
+def dsr_rows(resp):
+    """Power BI の圧縮された結果（DSR）を行のリストに戻す"""
+    d = resp["results"][0]["result"]["data"]["dsr"]
+    ds = d["DS"][0]; dicts = ds.get("ValueDicts", {})
+    out, schema, prev = [], None, []
+    for row in ds["PH"][0].get("DM0", []):
+        if "S" in row: schema = row["S"]
+        n = len(schema); C = row.get("C"); R = row.get("R", 0); N = row.get("Ø", 0)
+        if C is None:  # {"G0": 値} の形
+            vals = [row.get(sc["N"]) for sc in schema]
+        else:
+            vals, ci = [], 0
+            for i in range(n):
+                if R >> i & 1: v = prev[i] if i < len(prev) else None
+                elif N >> i & 1: v = None
+                else: v = C[ci]; ci += 1
+                vals.append(v)
+        for i, sc in enumerate(schema):
+            if "DN" in sc and isinstance(vals[i], int) and not (R >> i & 1 if C is not None else 0):
+                vals[i] = dicts.get(sc["DN"], [])[vals[i]]
+        prev = vals; out.append(vals)
+    return out
+
+def _pbi_date(v):
+    if v is None: return ""
+    if isinstance(v, (int, float)): return dt.datetime.fromtimestamp(v / 1000, dt.timezone.utc).date().isoformat()
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(v)); return m and m.group(0) or ""
+def _pbi_time(v):
+    if v is None: return ""
+    if isinstance(v, (int, float)): x = int(v // 1000) % 86400; return f"{x // 3600:02d}:{x // 60 % 60:02d}"
+    m = re.search(r"T(\d{2}):(\d{2})", str(v)) or re.search(r"(\d{1,2}):(\d{2})", str(v))
+    return hhmm(m[1], m[2]) if m else ""
+
+def port_calls():
+    H = {"X-PowerBI-ResourceKey": PBI_KEY, "Accept": "application/json", "Accept-Encoding": "gzip"}
+    m = json.loads(http(f"{PBI_API}/public/reports/{PBI_KEY}/modelsAndExploration?preferReadOnlySession=true", headers=H) or "{}")
+    model = m["models"][0]; rid = m["exploration"]["report"]["objectId"]
+    col = lambda src, prop: {"Column": {"Expression": {"SourceRef": {"Source": src}}, "Property": prop}}
+    cols = [("t", "到着日"), ("t", "到着時刻"), ("t", "出発日"), ("t", "出発時刻"), ("t", "港名"), ("t", "港名_島名"), ("t", "前港"), ("t", "次港"), ("t", "備考１"), ("s", "客船名_日本語")]
+    since = (TODAY - dt.timedelta(days=7)).isoformat()
+    q = {"Version": 2, "From": [{"Name": "t", "Entity": "T03_入港スケジュール", "Type": 0}, {"Name": "s", "Entity": "T02_船マスタ", "Type": 0}],
+         "Select": [dict(col(a, b), Name=f"{a}.{b}") for a, b in cols],
+         "Where": [{"Condition": {"Comparison": {"ComparisonKind": 2, "Left": col("t", "到着日"), "Right": {"Literal": {"Value": f"datetime'{since}T00:00:00'"}}}}},
+                   {"Condition": {"In": {"Expressions": [col("t", "港名_島名")], "Values": [[{"Literal": {"Value": "'東京国際'"}}], [{"Literal": {"Value": "'晴海'"}}]]}}}]}
+    body = {"version": "1.0.0", "queries": [{"Query": {"Commands": [{"SemanticQueryDataShapeCommand": {"Query": q,
+             "Binding": {"Primary": {"Groupings": [{"Projections": list(range(len(cols)))}]}, "DataReduction": {"DataVolume": 3, "Primary": {"Window": {"Count": 3000}}}, "Version": 1}}}]},
+             "QueryId": "", "ApplicationContext": {"DatasetId": model.get("dbName"), "Sources": [{"ReportId": rid}]}}], "cancelQueries": [], "modelId": model["id"]}
+    r = json.loads(http(f"{PBI_API}/public/reports/querydata?synchronous=true", json.dumps(body).encode(), dict(H, **{"Content-Type": "application/json;charset=UTF-8"})))
+    out = []
+    for v in dsr_rows(r):
+        d1, t1, d2, t2, term, area, prev, nxt, note, name = v
+        d1, d2 = _pbi_date(d1), _pbi_date(d2) or _pbi_date(d1)
+        if not d1 or not name: continue
+        term = term or ("晴海客船ターミナル" if area == "晴海" else "東京国際クルーズターミナル")
+        prev, nxt = [x if x and x != "未定" else "" for x in (prev, nxt)]
+        route = f"（{prev or '?'}→{nxt or '?'}）" if (prev or nxt) else ""
+        out.append(ev(d1, f"客船寄港：{name}{route}" + (f"【{note}】" if note else ""), term,
+                      "中央区晴海" if "晴海" in term else "江東区青海", _pbi_time(t1), _pbi_time(t2), "クルーズ",
+                      "東京都港湾局（東京港客船入港予定）", PORT_PAGE, e=d2))
+    return out
+
+# ---------- 東京港港湾情報システム（東京都港湾局）の係船施設使用希望状況：日の出（レストラン船）・竹芝（島しょ航路の客船） ----------
+KEISEN = "https://www.kouwan2.metro.tokyo.jp/app/"
+def keisen():
+    import http.cookiejar, urllib.parse
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    def req(u, data=None):
+        h = dict(UA); h["Referer"] = KEISEN + "keisen"
+        if data is not None: h["Content-Type"] = "application/x-www-form-urlencoded"
+        for i in range(3):
+            try:
+                with op.open(urllib.request.Request(u, data=urllib.parse.urlencode(data).encode() if data else None, headers=h), timeout=50) as r:
+                    return r.read().decode("cp932", "replace")
+            except Exception as e:
+                log("  retry", u, e); time.sleep(3 + i * 3)
+        return ""
+    req(KEISEN + "keisen")
+    end = TODAY + dt.timedelta(days=60)
+    rows = []
+    for fk in ("C", "D"):   # C=日の出, D=竹芝
+        req(KEISEN + "keisen_search", {"FuKbn": fk, "KeiCd": "1"})
+        s = req(KEISEN + "keisen_result", {"Sty": TODAY.year, "Stm": TODAY.month, "Std": TODAY.day, "Ety": end.year, "Etm": end.month, "Etd": end.day, "FuKbn": fk, "KeiCd": "1"})
+        for tr in re.findall(r"<tr.*?</tr>", s, flags=re.S):
+            c = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip() for x in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", tr, flags=re.S)]
+            if len(c) >= 11 and c[0] != "ふ頭": rows.append(c)
+        time.sleep(1.5)
+    return keisen_events(rows)
+
+def _kdt(s):
+    m = re.match(r"(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})", s or "")
+    if not m: return None
+    y = TODAY.year + (1 if int(m[1]) < TODAY.month - 6 else 0)
+    return dt.datetime(y, int(m[1]), int(m[2]), int(m[3]), int(m[4]))
+
+def keisen_events(rows):
+    out = []
+    by = {}
+    for c in rows:
+        pier, berth, a, b, name, kind, gt, flag, agent, prev, nxt = c[:11]
+        if "客" not in kind: continue
+        A, B = _kdt(a), _kdt(b)
+        if not A: continue
+        try: gt = float(gt.replace(",", ""))
+        except ValueError: gt = 0
+        by.setdefault((pier, name), []).append((A, B, prev, nxt, gt, agent))
+    for (pier, name), L in by.items():
+        L.sort()
+        if pier == "日の出" and "シンフォニー" in name:
+            # 着岸している間の記録から、クルーズ（離岸→次の着岸）を作る
+            for (A, B, *_), (A2, *_r) in zip(L, L[1:]):
+                if B and A2 and dt.timedelta(minutes=20) <= A2 - B <= dt.timedelta(hours=5):
+                    out.append(ev(B.date().isoformat(), f"東京湾レストランクルーズ：{name}", "日の出ふ頭（シンフォニー乗り場）", "港区海岸",
+                                  B.strftime("%H:%M"), A2.strftime("%H:%M"), "クルーズ", "東京都港湾局（東京港港湾情報システム）", KEISEN + "keisen"))
+        elif pier == "竹芝":
+            for A, B, prev, nxt, gt, agent in L:
+                if gt < 1000: continue   # ジェットフォイルなど小型の高速船は省く
+                out.append(ev(A.date().isoformat(), f"島しょ航路の客船 着岸：{name}" + (f"（{prev}から）" if prev else ""), "竹芝客船ターミナル", "港区海岸",
+                              A.strftime("%H:%M"), B.strftime("%H:%M") if B else "", "クルーズ", "東京都港湾局（東京港港湾情報システム）", KEISEN + "keisen",
+                              e=B.date().isoformat() if B else None))
+    return out
+
+# ---------- 乗合屋形船（各船宿の公式サイトの乗合スケジュール） ----------
+def _add(t, mins):
+    h, m = map(int, t.split(":")); x = h * 60 + m + mins
+    return f"{x // 60 % 24:02d}:{x % 60:02d}"
+def _mins(s):
+    m = re.search(r"(\d+)時間(?:(\d+)分)?", s or ""); n = re.findall(r"(\d+)分", s or "")
+    return int(m[1]) * 60 + int(m[2] or 0) if m else (int(n[-1]) if n else 0)
+
+def tsurishin():
+    out = []
+    for k in range(3):
+        y, mo = TODAY.year, TODAY.month + k
+        y += (mo - 1) // 12; mo = (mo - 1) % 12 + 1
+        u = f"https://www.yakatabune-tsurishin.com/schedule/index/{y}{mo:02d}"
+        L = lines(get(u)); seen = set()
+        for i, l in enumerate(L):
+            m = re.match(r"^(\d{1,2})月(\d{1,2})日\((.)\)$", l)
+            if not m or i + 3 >= len(L): continue
+            t = L[i + 1]
+            if not re.match(r"^\d{1,2}:\d{2}$", t): continue
+            st = L[i + 3] if L[i + 2] in ("募集", "満席", "なし") else L[i + 2]
+            if "取りやめ" in st or "予定なし" in st or int(m[1]) != mo: continue
+            st = "満席" if "満席" in st else "出航決定・空席あり" if "空席" in st else "募集中"
+            dur = 150
+            for j in range(i, min(i + 12, len(L))):
+                if L[j] == "所要時間" and j + 1 < len(L): dur = _mins(L[j + 1]) or dur; break
+            yy = y + 1 if (mo == 12 and int(m[1]) == 1) else (y - 1 if (mo == 1 and int(m[1]) == 12) else y)
+            d = iso(yy, m[1], m[2]); key = (d, t)
+            if key in seen: continue
+            seen.add(key)
+            out.append(ev(d, f"乗合屋形船：船宿釣新（{st}）", "船宿釣新 乗船場（蔵前）", "台東区蔵前",
+                          hhmm(*t.split(":")), _add(t, dur), "クルーズ", "船宿釣新（公式サイト）", "https://www.yakatabune-tsurishin.com/schedule.html"))
+        if not LOCAL: time.sleep(1.2)
+    return out
+
+def funasei():
+    out = []
+    L = lines(get("https://www.funasei.com/cal/"))
+    y = mo = None; day = None
+    for i, l in enumerate(L):
+        m = re.match(r"^(\d{4})年(\d{1,2})月$", l)
+        if m and i + 1 < len(L) and "横スクロール" in L[i + 1]:
+            y, mo, day = int(m[1]), int(m[2]), None; continue
+        if y is None: continue
+        if re.match(r"^\d{1,2}$", l): day = int(l); continue
+        m = re.match(r"^\[(夜|昼)\]\s*(\d{1,2}):(\d{2})$", l)
+        if m and day and i + 1 < len(L):
+            st = L[i + 1]
+            if st not in ("予定", "決定", "満席"): continue
+            t = hhmm(m[2], m[3])
+            out.append(ev(iso(y, mo, day), f"乗合屋形船：船清（{ {'予定': '募集中', '決定': '出船決定', '満席': '満席'}[st] }）", "船清 乗船場（北品川）", "品川区北品川",
+                          t, _add(t, 165), "クルーズ", "屋形船 船清（公式サイト）", "https://www.funasei.com/cal/"))
+    return out
+
+def yakata():
+    r = []
+    for fn in (tsurishin, funasei):
+        try: x = fn(); log("  ", fn.__name__, len(x)); r += x
+        except Exception as e: log("  ", fn.__name__, "FAILED", e)
+    return r
+
+# ---------- イベントクルーズ（東京水辺ライン・東京クルーズ（水上バス）の公式サイト） ----------
+def _dates_in(s, y0, m0):
+    out = []; y, m = y0, m0
+    for a in re.finditer(r"(?:(\d{4})[年/])?(?:(\d{1,2})[月/])?(\d{1,2})日?\s*[（(]", s):
+        if a[1]: y = int(a[1])
+        if a[2]: m = int(a[2])
+        try: out.append(iso(y, m, a[3]))
+        except ValueError: pass
+    return out
+
+def waterbus():
+    out = []; base = "https://www.tokyo-park.or.jp"
+    s = get(base + "/water/waterbus/event/")
+    links = list(dict.fromkeys(re.findall(r'href="(/water/waterbus/event/waterbus_event_\d+\.html)"', s)))
+    for h in links[:12]:
+        u = base + h; L = lines(get(u))
+        if not L: continue
+        title = next((l for l in L if "クルーズ" in l and ("【" in l or "～" in l)), "") or next((l for l in L if "クルーズ" in l), "")
+        if "募集中" not in L[:200] and "募集中" not in " ".join(L): pass
+        def after(k):
+            for i, l in enumerate(L):
+                if l == k and i + 1 < len(L): return L[i + 1]
+            return ""
+        ds = _dates_in(after("運航日"), TODAY.year, TODAY.month)
+        times = []
+        for l in L:
+            m = re.search(r"(\d{1,2}):(\d{2})\s*[～〜~-]\s*(\d{1,2}):(\d{2})", l)
+            if m and "便" in l: times.append((hhmm(m[1], m[2]), hhmm(m[3], m[4])))
+        place = after("のりば") or after("乗船場")
+        nb = f"・1日{len(times)}便" if len(times) > 1 else ""
+        for d in ds:
+            if any(o["d"] == d and o["u"] == u for o in out): continue
+            out.append(ev(d, f"{title}（東京水辺ライン{nb}）", place or "東京水辺ライン", wardof(place), times[0][0] if times else "", times[-1][1] if times else "",
+                          "クルーズ", "東京水辺ライン（東京都公園協会）", u))
+        if not LOCAL: time.sleep(1)
+    return out
+
+def suijobus():
+    out = []; base = "https://www.suijobus.co.jp"
+    s = get(base + "/event_cru/")
+    links = list(dict.fromkeys(u for u in re.findall(r'href="(https://www\.suijobus\.co\.jp/event_cru/[^"#?]+/)"', s)))
+    for u in links[:10]:
+        raw = get(u); L = lines(raw)
+        if not L: continue
+        st0 = next((i for i, l in enumerate(L) if "イベント詳細" in l), 0)
+        def after(k):
+            for i in range(st0, len(L) - 1):
+                if L[i] == k: return L[i + 1]
+            return ""
+        m = re.search(r"<title>(.*?)</title>", raw, flags=re.S)
+        title = re.split(r"\s*[|｜]\s*", html.unescape(m[1]).strip())[0] if m else ""
+        if not title or "TOKYO CRUISE" in title:
+            title = next((l for l in L if l.startswith("【") or ("クルーズ" in l and 6 < len(l) < 60 and l not in ("イベントクルーズ", "チャータークルーズ", "パーティークルーズ"))), "イベントクルーズ")
+        ds = _dates_in(after("運航日"), TODAY.year, TODAY.month)
+        tl = after("出航時間"); tm = re.findall(r"(\d{1,2})[:：](\d{2})", tl)
+        place = after("乗船場")
+        s0 = hhmm(*tm[0]) if tm else ""
+        du = after("所要時間"); dur = _mins(du.split("～")[-1] if "～" in du else du)
+        for d in ds:
+            if d < KEEP_FROM.isoformat() or any(o["d"] == d and o["u"] == u for o in out): continue
+            out.append(ev(d, f"{title}（東京クルーズ）", f"{place}発" if place else "東京クルーズ", wardof(place), s0, _add(s0, dur) if s0 and dur else "",
+                          "クルーズ", "東京クルーズ（水上バス）", u))
+        if not LOCAL: time.sleep(1)
+    return out
+
+def wardof(p):
+    p = p or ""
+    for k, w in [("浅草", "台東区浅草"), ("両国", "墨田区両国"), ("日の出", "港区海岸"), ("お台場", "港区台場"), ("豊洲", "江東区豊洲"), ("竹芝", "港区海岸"),
+                 ("越中島", "江東区越中島"), ("明石町", "中央区明石町"), ("浜離宮", "中央区浜離宮庭園"), ("葛西", "江戸川区臨海町"), ("墨田区", "墨田区"), ("台東区", "台東区"), ("江東区", "江東区")]:
+        if k in p: return w
+    return ""
+
+def boats():
+    r = []
+    for fn in (waterbus, suijobus):
+        try: x = fn(); log("  ", fn.__name__, len(x)); r += x
+        except Exception as e: log("  ", fn.__name__, "FAILED", e)
+    return r
+
+
 # ---------- Zepp（羽田・ダイバーシティ・新宿） ----------
 def zepp():
     out = []
@@ -358,7 +639,8 @@ def main():
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
                      ("zepp", zepp), ("dinner", dinner), ("stage", stage), ("sports", sports),
-                     ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache))]:
+                     ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
+                     ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
         try:
             r = fn(); src[name] = r; log(name, len(r), r[:2])
         except Exception as e:
@@ -367,7 +649,9 @@ def main():
     old = {}
     for e in prev.get("events", []): old.setdefault(e.get("k"), []).append(e)
     events = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "walker", "cruise"]:
+    # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
+    if src.get("port"): src["cruise"] = []; old["cruise"] = []
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if not r: r = old.get(name, [])
         elif name in ("walker", "cruise", "dinner", "stage", "sports"):
@@ -400,4 +684,15 @@ def main():
     log("total", len(events), {k: len(v) for k, v in src.items()})
 
 if __name__ == "__main__":
-    main()
+    if os.environ.get("ONLY"):   # 動作確認用：指定した情報源だけを取得して表示する
+        res = {}
+        for n in os.environ["ONLY"].split(","):
+            fn = {"port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+            try: res[n] = fn()
+            except Exception as e:
+                import traceback; traceback.print_exc(); res[n] = str(e)
+            log(n, len(res[n]) if isinstance(res[n], list) else res[n])
+        os.makedirs("probe", exist_ok=True)
+        json.dump(res, open("probe/only.json", "w"), ensure_ascii=False, indent=1)
+    else:
+        main()
