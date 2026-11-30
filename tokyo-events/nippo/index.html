@@ -1847,10 +1847,13 @@ async function updateMapLink(){
 
 /* ---------- イベント（東京イベント＆クルーズの取り込み） ---------- */
 const EVD = () => window.NIPPO_EVENTS || {events:[]};
+const CRUISE_K=["cruise","port","keisen","yakata","boat"];
+const isCr=e=>CRUISE_K.includes(e.k);
+const isPort=e=>e.k==="cruise"||e.k==="port"||(e.k==="keisen"&&!/レストラン/.test(e.t));
 const EV_KINDS={all:"すべて",live:"ライブ",stage:"舞台",dinner:"ディナーショー",sports:"スポーツ",expo:"展示会",art:"美術・体験",cruise:"クルーズ",other:"その他",nippo:"📄 日報と重ねる"};
 function evKind(e){
   const c=(e.c||"")+" "+e.t;
-  if(e.k==="cruise") return "cruise";
+  if(isCr(e)) return "cruise";
   if(e.k==="dinner"||/ディナーショー|Dinner Show|Dinner Concert/i.test(c)) return "dinner";
   if(e.k==="zepp") return "live";
   if(e.k==="sports") return "sports";
@@ -1875,8 +1878,8 @@ function evWard(e){
 }
 const wardOf = a => { const m=String(a||"").match(/(\S+?区|\S+?市)/); return m?m[1]:""; };
 // その日の開始・終了（クルーズは入港日・出港日だけ）
-const evStart=(e,d)=> e.k==="cruise"&&d!==e.d?"":e.s;
-const evEnd=(e,d)=> e.k==="cruise"&&d!==e.e?"":e.x;
+const evStart=(e,d)=> isCr(e)&&d!==e.d?"":e.s;
+const evEnd=(e,d)=> isCr(e)&&d!==e.e?"":e.x;
 let ev={cur:null, kind:"all", hour:null};
 try{ Object.assign(ev, JSON.parse(localStorage.getItem("out-nippo-ev")||"{}")); }catch(e){}
 const saveEv=()=>{ try{ localStorage.setItem("out-nippo-ev", JSON.stringify({kind:ev.kind,hour:ev.hour})); }catch(e){} };
@@ -1916,7 +1919,7 @@ function ridesNear(r){
 }
 function evCard(e,d,extra){
   const k=evKind(e), s=evStart(e,d), x=evEnd(e,d), t=[];
-  if(e.k==="cruise"){ if(s) t.push(`<span class="s">入港 ${s}</span>`); if(x) t.push(`<span class="s">出港 ${x}</span>`); }
+  if(isCr(e)){ const [a,b]=isPort(e)?["入港","出港"]:["出航","帰着予定"]; if(s) t.push(`<span class="s">${a} ${s}</span>`); if(x) t.push(`<span class="s">${b} ${x}</span>`); }
   else{
     if(e.o) t.push(`<span>${esc(e.ol||"開場")} ${e.o}</span>`);
     t.push(s?`<span class="s">${esc(e.sl||"開始")} ${s}</span>`:`<span class="n">開始 未発表</span>`);
@@ -1964,12 +1967,12 @@ function evPage(d){
       +(ne.length?`<div class="sec">終了予定が未発表のイベント（${ne.length}件）</div>${ne.map(e=>evCard(e,d)).join("")}`:"")
       +(done.length?`<div class="sec">終了済み（${done.length}件・終わったばかりの順）</div>${done.map(({e})=>evCard(e,d)).join("")}`:"")+evNote();
   }
-  const one=list.filter(e=>e.d===e.e||e.k==="cruise"), long=list.filter(e=>!(e.d===e.e||e.k==="cruise"));
+  const one=list.filter(e=>e.d===e.e||isCr(e)), long=list.filter(e=>!(e.d===e.e||isCr(e)));
   const by=(a,b)=>(evStart(a,d)||"99").localeCompare(evStart(b,d)||"99")||a.t.localeCompare(b.t);
   one.sort(by); long.sort(by);
   return head+(one.length?`<div class="sec">この日の公演・催し（${one.length}件）</div>${one.map(e=>evCard(e,d)).join("")}`:"")+(long.length?`<div class="sec">期間中の展示・イベント（${long.length}件）</div>${long.map(e=>evCard(e,d)).join("")}`:"")+evNote();
 }
-function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・ウォーカープラス・東京港客船ターミナル）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/" target="_blank" rel="noopener" style="color:var(--acc)">最新の一覧を開く</a></div>`; }
+function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/" target="_blank" rel="noopener" style="color:var(--acc)">最新の一覧を開く</a></div>`; }
 function evRender(dir){
   const d=ev.cur, t=new Date(d+"T00:00"), w=t.getDay(), h=holiday(d);
   const [mn,mx]=evRange();
