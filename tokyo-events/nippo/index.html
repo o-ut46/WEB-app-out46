@@ -1393,7 +1393,7 @@ async function exportJson(){
   const fname=`O-UT日報-${iso(new Date())}.json`;
   openSheet("全データ（JSON・バックアップ用）",
     `<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべてJSONで書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「一覧」タブの「読み込み」で取り込みます。</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
-    [{label:"ファイルに保存",keep:true,fn:()=>{ try{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); toast("保存しました（保存できないときはコピーを使ってください）"); }catch(e){ toast("この画面ではファイルに保存できません。コピーを使ってください"); } }},
+    [...((ON_PAGES||location.protocol==="file:")?[{label:"ファイルに保存",keep:true,fn:()=>{ try{ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"application/json"})); a.download=fname; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); toast("保存しました（保存できないときはコピーを使ってください）"); }catch(e){ toast("この画面ではファイルに保存できません。コピーを使ってください"); } }}]:[]),
      {label:"コピー",cls:"sub",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
      {label:"閉じる",cls:"ghost"}]);
