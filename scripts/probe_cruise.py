@@ -1,36 +1,27 @@
-"""一時的な調査用：クルーズ関係サイトのHTMLを保存する（結果はArtifactとして取り出す）"""
+"""一時的な調査用：クルーズ関係サイトのHTMLを保存する"""
 import os, re, time, urllib.request, urllib.parse
 UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1", "Accept-Language": "ja"}
-SEEDS = [
- "https://www.kouwan.metro.tokyo.lg.jp/kanko/cruise/nyukou/2026", "https://www.kouwan.metro.tokyo.lg.jp/kanko/cruise/nyukou/2027",
- "https://www.kouwan.metro.tokyo.lg.jp/kanko/cruise/nyukou",
- "https://www.symphony-cruise.co.jp/", "https://www.vingtetun.co.jp/", "https://nihonbashi-cruise.jp/",
- "https://www.harumiya.co.jp/", "https://www.funasei.com/", "https://www.amitatsu.jp/", "https://www.funayado-mikawaya.com/",
- "https://www.yakatabune-tsurishin.com/", "https://www.yakatabune-kumiai.jp/", "https://www.anniversary-cruise.com/",
- "https://cruise-frontier.com/", "https://www.suijobus.co.jp/", "https://www.tokyo-park.or.jp/water/waterbus/",
- "https://www.tptc.co.jp/terminal/", "https://www.tokaikisen.co.jp/", "https://www.urbanlaunch.net/", "https://cctokyo.co.jp/",
-]
-KW = re.compile(r"calendar|schedule|カレンダー|スケジュール|運航|運休|乗合|nori|event|イベント|nyukou|入港|plan|course|cruise", re.I)
+URLS = ["https://www.tptc.co.jp/terminal/guide", "https://www.tptc.co.jp/terminal/guide/arrival",
+ "https://www.yakatabune-tsurishin.com/schedule/index/202612", "https://www.yakatabune-tsurishin.com/schedule/index/202701",
+ "https://www.suijobus.co.jp/event_cru/2021-sumida-river-winter-illuminations-2/",
+ "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_18.html",
+ "https://www.urbanlaunch.net/wp-content/uploads/2026/11/schedule_daily_view.html"]
 os.makedirs("probe", exist_ok=True)
-def get(u):
+def get(u, data=None, extra=None):
+    h = dict(UA); h.update(extra or {})
     try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r:
+        with urllib.request.urlopen(urllib.request.Request(u, data=data, headers=h), timeout=30) as r:
             return r.status, r.read().decode("utf-8", "replace")
     except Exception as e:
         return str(e), ""
 idx = []
-for s in SEEDS:
-    st, h = get(s); fn = re.sub(r"[^A-Za-z0-9]+", "_", s)[:120] + ".html"
-    open(os.path.join("probe", fn), "w").write(h); idx.append(f"{st}\t{len(h)}\t{s}")
-    host = urllib.parse.urlparse(s).netloc
-    links = []
-    for href, txt in re.findall(r'<a[^>]+href="([^"#]+)"[^>]*>(.*?)</a>', h, flags=re.S | re.I):
-        u = urllib.parse.urljoin(s, href); t = re.sub(r"<[^>]+>|\s+", " ", txt).strip()
-        if urllib.parse.urlparse(u).netloc == host and (KW.search(u) or KW.search(t)) and u not in links and u != s: links.append(u)
-    for u in links[:8]:
-        time.sleep(1)
-        st2, h2 = get(u); fn2 = re.sub(r"[^A-Za-z0-9]+", "_", u)[:140] + ".html"
-        open(os.path.join("probe", fn2), "w").write(h2); idx.append(f"  {st2}\t{len(h2)}\t{u}")
-    time.sleep(1)
-open("probe/_index.txt", "w").write("\n".join(idx))
-print("\n".join(idx))
+for u in URLS:
+    st, h = get(u); fn = re.sub(r"[^A-Za-z0-9]+", "_", u)[:140] + ".html"
+    open(os.path.join("probe", fn), "w").write(h); idx.append(f"{st}\t{len(h)}\t{u}"); time.sleep(1)
+# 晴海屋の乗合カレンダー（WordPressのXO Event Calendar）
+for ym in ["2026-12", "2027-01"]:
+    y, m = ym.split("-")
+    for body in [{"action": "xo_event_calendar_month", "id": "xo-event-calendar-1", "month": f"{y}-{int(m)}", "event": "true", "categories": "", "holidays": "", "prev": "-1", "next": "-1", "start_of_week": "0", "months": "1", "navigation": "true", "title_format": "", "is_locale": "true", "columns": "1", "base_month": ""}]:
+        st, h = get("https://www.harumiya.co.jp/wp/wp-admin/admin-ajax.php", urllib.parse.urlencode(body).encode(), {"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest", "Referer": "https://www.harumiya.co.jp/yakatafune/passenger/schedule/"})
+        open(f"probe/harumiya_{ym}.html", "w").write(h); idx.append(f"{st}\t{len(h)}\tharumiya ajax {ym}")
+open("probe/_index.txt", "w").write("\n".join(idx)); print("\n".join(idx))
