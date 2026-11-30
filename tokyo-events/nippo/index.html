@@ -1949,14 +1949,20 @@ function evPage(d){
     return head+(st.length?`<div class="sec">▶ ${ev.hour}時台に始まる（${st.length}件）</div>${st.map(e=>evCard(e,d)).join("")}`:"")+(en.length?`<div class="sec">■ ${ev.hour}時台に終わる（${en.length}件）</div>${en.map(e=>evCard(e,d)).join("")}`:"")+evNote();
   }
   if(d===evToday()){
-    // 今日のイベントリストは、現時刻を基準に終了予定が近いものから順に表示する（終了予定が不明なものは別にまとめる）
+    // 今日のリストは、今の時刻から見て終了予定が近いものを上から順に並べる。
+    // 終わったものは下の「終了済み」へ（終わったばかりの順）、終了予定が未発表のものは最後にまとめる
     const nw=new Date(), nm=nw.getHours()*60+nw.getMinutes();
-    const we=[], ne=[];
-    for(const e of list){ (evEnd(e,d)?we:ne).push(e); }
-    we.sort((a,b)=>Math.abs(tmin(evEnd(a,d))-nm)-Math.abs(tmin(evEnd(b,d))-nm)||evEnd(a,d).localeCompare(evEnd(b,d))||a.t.localeCompare(b.t));
+    const up=[], done=[], ne=[];
+    for(const e of list){ const x=evEnd(e,d), m=x?tmin(x):null; if(m==null) ne.push(e); else (m>=nm?up:done).push({e,m}); }
+    up.sort((a,b)=>a.m-b.m||a.e.t.localeCompare(b.e.t));
+    done.sort((a,b)=>b.m-a.m||a.e.t.localeCompare(b.e.t));
     ne.sort((a,b)=>(evStart(a,d)||"99").localeCompare(evStart(b,d)||"99")||a.t.localeCompare(b.t));
-    return head+`<div class="sec">今日のイベント（終了予定が近い順・${we.length}件）</div>${we.length?we.map(e=>evCard(e,d)).join(""):`<div class="empty">終了予定が分かるイベントはありません。</div>`}`
-      +(ne.length?`<div class="sec">終了予定が未発表のイベント（${ne.length}件）</div>${ne.map(e=>evCard(e,d)).join("")}`:"")+evNote();
+    const left=m=>{ const r=m-nm; return r<60?`${r}分`:`${Math.floor(r/60)}時間${r%60?r%60+"分":""}`; };
+    const badge=(txt,red)=>`<div style="margin-top:6px;font-size:calc(12px*var(--fs,1));font-weight:700;color:${red?"#c81010":"var(--sub)"}">${txt}</div>`;
+    return head+`<div class="sec">これから終わるイベント（終了予定が近い順・${nw.getHours()}:${String(nw.getMinutes()).padStart(2,"0")}現在・${up.length}件）</div>`
+      +(up.length?up.map(({e,m})=>evCard(e,d,badge(`⏱ あと${left(m)}で終了`, m-nm<=60))).join(""):`<div class="empty">これから終わるイベントはありません。</div>`)
+      +(ne.length?`<div class="sec">終了予定が未発表のイベント（${ne.length}件）</div>${ne.map(e=>evCard(e,d)).join("")}`:"")
+      +(done.length?`<div class="sec">終了済み（${done.length}件・終わったばかりの順）</div>${done.map(({e})=>evCard(e,d)).join("")}`:"")+evNote();
   }
   const one=list.filter(e=>e.d===e.e||e.k==="cruise"), long=list.filter(e=>!(e.d===e.e||e.k==="cruise"));
   const by=(a,b)=>(evStart(a,d)||"99").localeCompare(evStart(b,d)||"99")||a.t.localeCompare(b.t);
@@ -1982,6 +1988,12 @@ function evRender(dir){
   if(dir) requestAnimationFrame(()=>requestAnimationFrame(()=>{ tr.style.transition="transform .25s ease"; tr.style.transform="translateX(-100%)"; }));
   else tr.style.transform="translateX(-100%)";
 }
+setInterval(()=>{
+  if($("#v-ev").hidden || ev.cur!==evToday() || ev.hour!==null || ev.kind==="nippo") return;
+  const pg=$("#evTrack")?.children?.[1]; if(!pg) return;
+  const y=pg.scrollTop; pg.innerHTML=evPage(ev.cur); pg.scrollTop=y;
+  pg.querySelectorAll("[data-nd]").forEach(b=>b.onclick=()=>openDetail(b.dataset.nd));
+},60000);
 function evGo(d,dir){ const [mn,mx]=evRange(); d=d<mn?mn:d>mx?mx:d; if(d===ev.cur&&dir) return; const o=ev.cur; ev.cur=d; evRender(dir||(d>o?1:d<o?-1:0)); }
 function evOpen(date){ document.body.classList.add("lock"); ev.cur = date || ev.cur || evToday(); evRender(0); }
 $("#evPrev").onclick=()=>evGo(addDays(ev.cur,-1),-1);
