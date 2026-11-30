@@ -179,6 +179,7 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
 .fig .jps{font-family:var(--font);font-size:11.5px;fill:var(--muted)}
 .fig .on{fill:var(--accent-ink);font-weight:700}
 .go{margin:8px 0 0;font-size:.88rem}.go a{margin-right:10px;white-space:nowrap}
+.wm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.winmap{display:block;min-width:640px;width:100%;height:auto}.winmap .hs{fill:rgba(255,214,90,.10);stroke:#ffd65a;stroke-width:1.4;stroke-dasharray:3 2;cursor:pointer}.winmap .hs:hover,.winmap .hs:focus{fill:rgba(255,214,90,.35);outline:none}.hs-list summary{cursor:pointer;padding:8px 12px;font-weight:700}.hs-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 10px}.hs-chip{font:inherit;font-size:.8rem;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}.hs-pop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}.hs-pop[hidden]{display:none}.hs-card{position:relative;background:var(--surface);color:var(--ink);border-radius:14px;max-width:420px;width:100%;padding:18px 18px 16px;box-shadow:0 10px 40px rgba(0,0,0,.35)}.hs-card h3{margin:0 30px 8px 0;font-size:1.1rem}.hs-card p{margin:0 0 12px;line-height:1.7}.hs-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:50%;background:var(--sunken);color:var(--ink);font-size:20px;cursor:pointer}.hs-go{display:block;padding:10px 12px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
 .fig-cap{font-size:.8rem;color:var(--muted);padding:6px 12px;border-top:1px solid var(--line);margin:0}
 /* ポップアップ */
 .pop-back{position:fixed;inset:0;z-index:40;background:rgba(10,16,14,.45)}
@@ -199,7 +200,7 @@ mark{background:var(--amber);color:var(--bg);border-radius:2px;padding:0 1px}
     <button class="pop-btn" id="modeBtn" aria-haspopup="listbox">ホーム</button>
     <button class="icon-btn" id="viewBtn" aria-haspopup="listbox" aria-label="文字の大きさと読み上げの設定"><span style="font-weight:700">Aa</span></button>
     <button class="pop-btn oapps-top" type="button" data-oapps aria-haspopup="dialog" aria-label="O-UTのほかのアプリへ切り替える">🔀 アプリ</button>
-    <span class="ver" title="この手引きのバージョン">v2.3</span>
+    <span class="ver" title="この手引きのバージョン">v2.4</span>
   </div>
 </header>
 <div class="player" id="player" hidden><div class="wrap gutter player-in"><span class="player-txt" id="playerTxt"></span><button id="pPause">一時停止</button><button id="pStop">停止</button></div></div>
@@ -391,6 +392,7 @@ const CH=[
  {id:'kb-trouble',t:'つながらないときのチェック表',p:'メーカーをまたいで、よく効く確認の順番です。上から順に試します。',n:['鍵盤側が「DAWモード」になっているか(ボタンの点灯を見る)','メーカーのサイトで、ファームウェアとスクリプトが最新か','Logic Proのバージョンが、機種の必要条件を満たしているか','「Logic Pro」→「コントロールサーフェス」→「設定」で、入力・出力が「DAW」のポートか','「デフォルトを再構築」を実行する','Logicを閉じ、「Audio MIDI設定」の「MIDIスタジオ」から古い登録を消して、つなぎ直す','それでもだめなら、メーカーのサポートに問い合わせる'],tip:'音符は届くのに再生ボタンだけ効かないときは、MIDIポートとDAWポートの片方しか設定されていないことが多いです。',ex:{q:'デフォルトを再構築して、設定をやり直す',n:['鍵盤をつないだままLogicを開く','「Logic Pro」→「コントロールサーフェス」→「デフォルトを再構築」','Auto Assignの確認が出たら押す'],ok:'鍵盤の操作ボタンが効くようになればOK'},s:['nvlk4','akmini4','artkle3','nifix']}
 ]},
 {id:'icons',name:'画面のアイコン辞典',color:'--r-midi',lead:'メインウインドウのボタンとアイコンを、場所ごとに「何か」「押すと何が起きるか」「開いた画面の中のボタン」の順で説明します。名前は日本語表示と英語表示の両方で探せるように書いています。',topics:[
+ {id:'ic-live',t:'さわれるプロジェクト画面(タップで説明と使い方へ)',p:'プロジェクトを開いたときのメインウインドウを、部品ごとにタップできる図にしました。光る四角をタップすると、名前・キー・働きが出て、「使い方を見る」でこの手引きの手順のページへ飛べます。',fig:'winmap',tip:'スマホでは図を左右にスクロールできます。小さくて押しにくいときは、図の下の「名前の一覧から選ぶ」を使います。',ex:{q:'画面図から録音の手順へ飛ぶ',n:['図の赤い丸(録音)をタップ','出てきた説明の「使い方を見る」をタップ','録音の手順のページが開いたら、ブラウザの戻るか左スワイプで図に戻る'],ok:'説明と手順のページを行き来できればOK'},s:['mwa','mw','rel']},
  {id:'ic-map',t:'画面の地図(どこに何があるか)',p:'メインウインドウは、上のコントロールバーのボタンで、まわりのパネルを出したり消したりする作りです。真ん中のトラック領域はいつも表示されています。',fig:'lpmap',rows:[['コントロールバー','いちばん上の帯。左に画面を出すボタン、中央に再生ボタンと表示(LCD)、右にモードボタンが並ぶ'],['トラック領域','中央。トラックを縦に、時間を横に並べ、録音したリージョン(四角い部品)を置いて曲を組み立てる'],['インスペクタ','左側。選んだリージョンやトラックの設定と、チャンネルストリップが出る'],['エディタ / ミキサー / Smart Controls','下側。どれか1つが開き、ボタンで切り替わる'],['Browser','右側。音色やループを探す(13.0で1つに統合)']],tip:'迷ったら[[⇧/]]でクイックヘルプを出し、知りたいボタンにポインタを合わせると短い説明が出ます。',ex:{q:'5つの場所を全部開いて、全部閉じる',n:['[[I]]でインスペクタを開く','[[B]]でBrowserを開く','[[X]]でミキサー、[[E]]でエディタ、[[Y]]でSmart Controlsを順に開き、下の段が入れ替わるのを見る','もう一度同じキーを押して全部閉じる'],ok:'トラック領域だけの画面に戻れればOK'},s:['mwa','mw','rel']},
  {id:'ic-view',t:'コントロールバー左:画面を出すボタン',p:'左端に並ぶボタンは「パネルを出す・消す」スイッチです。押すと青く点き、もう一度押すと消えます。',rows:[['Browser [[B]]','音色、ループ、ワンショット、パッチ、プリセットをまとめて探す画面が右に開く(13.0)。12以前の「ライブラリ」「ループブラウザ」「ブラウザ」をまとめたもの'],['インスペクタ [[I]]','左に開く。選んだリージョン・トラックの設定と、チャンネルストリップ2本が出る'],['クイックヘルプ [[⇧/]]','「?」のボタン。ポインタを合わせた場所の短い説明が出る'],['ツールバー [[⌃⌥⌘T]]','コントロールバーの下に、追加のボタン列を出す'],['Smart Controls [[Y]]','下に開く。いまの音色を変えるつまみがまとまって出る'],['ミキサー [[X]]','下に開く。全トラックのチャンネルストリップが横に並ぶ'],['エディタ [[E]]','下に開く。選んだトラックに合ったエディタ(MIDIならピアノロール、オーディオなら波形の編集画面)が出る'],['Assistant','13.0の新機能。押すと対話式のアシスタントの窓が開く。窓は動かせて、リセット用のボタンで右下に戻る']],tip:'13.0で[[B]]はBrowser、[[Y]]はSmart Controlsに変わりました。12以前の解説記事では逆(ライブラリが[[Y]]、Smart Controlsが[[B]])なので注意してください。Assistantは使える条件があります(「動作環境と入手方法」を参照)。',ex:{q:'ボタンとキーの両方で、同じ画面を開け閉めする',n:['コントロールバーのミキサーのボタンを押して開く','[[X]]を押して閉じる','インスペクタのボタンを押し、点灯して左に画面が出るのを確かめる','[[I]]で閉じる'],ok:'ボタンの点灯と画面の表示が一致していればOK'},s:['mw','mwa','pk','rel']},
  {id:'ic-trans',t:'トランスポート(再生・録音のボタン)',p:'テープレコーダーと同じ並びのボタンです。右クリックすると、ボタンごとに追加の動きを選べます。',rows:[['◀◀ 巻き戻し [[,]]','1小節戻る。押し続けると速く戻り、ドラッグで前後に動かせる。[[⌘]]を押しながらクリックで前のマーカーへ'],['▶▶ 早送り [[.]]','1小節進む。押し続けると速く進む。[[⌘]]クリックで次のマーカーへ'],['■ 停止','止める。止まっているときにもう一度押すと先頭へ(サイクル中は左ロケータへ)'],['▶ 再生 [[Space]]','再生ヘッドの位置から再生(サイクル中は左ロケータから)'],['● 録音 [[R]]','録音可能(R)にしたトラックに録音を始める・止める'],['⏮ 先頭へ [[Return]]','再生ヘッドをプロジェクトの最初へ戻す'],['直前の演奏を取り込む [[⇧R]]','録音ボタンを押していなくても、直前に弾いた演奏を録音として取り込む(Flashback Capture)']],tip:'停止ボタンを右クリックすると「停止して左ロケータへ」「停止して最後の位置へ」などを選べます。再生ボタンの右クリックにも「選択範囲から再生」などがあります。13.0では表示の見た目が新しくなりましたが、並びと働きは同じです。',ex:{q:'キーだけで再生・停止・先頭へを操作する',n:['[[Space]]で再生','[[.]]を3回押して3小節先へ','[[Space]]で止める','[[Return]]で先頭へ戻る'],ok:'画面の白い縦線(再生ヘッド)が思いどおりに動けばOK'},s:['trn','trs','gk1','rel'],go:[['直前の演奏を取り込む','flash']]},
@@ -571,7 +573,7 @@ function srcHtml(ids){return '<div class="src">'+ids.map(i=>{const s=S[i];return
 function topicHtml(t){
  const on=favs.includes(t.id);
  return `<section class="topic" id="t-${t.id}"><div class="topic-h"><h2>${fmt(t.t)}</h2><span class="t-btns"><button class="say" data-say="${t.id}" aria-pressed="false" aria-label="この項目を読み上げ" title="読み上げ">${SPK}</button><button class="star" data-star="${t.id}" aria-pressed="${on}" aria-label="お気に入り">${on?'★':'☆'}</button></span></div><p>${fmt(t.p)}</p>
- ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig,drumpick:drumPickFig,lpmap:lpMapFig,midicon:midiConFig,midiport:midiPortFig,remote:remoteFig}[t.fig])():''}
+ ${t.fig?({proll:prollFig,ks:ksFig,bend:bendFig,legato:legatoFig,hp:hpFig,drumpick:drumPickFig,lpmap:lpMapFig,midicon:midiConFig,midiport:midiPortFig,remote:remoteFig,winmap:winMapFig}[t.fig])():''}
  ${t.rows?'<ol class="strip">'+t.rows.map(r=>`<li><b>${fmt(r[0])}</b><span>${fmt(r[1])}</span></li>`).join('')+'</ol>':''}
  ${t.n?'<ol class="steps">'+t.n.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ol>':''}
  ${t.d?'<ul class="dots">'+t.d.map(x=>`<li>${fmt(x)}</li>`).join('')+'</ul>':''}
@@ -619,6 +621,83 @@ function midiPortFig(){
  <rect x="384" y="22" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-audio)" stroke-width="2"/><text class="jp" x="507" y="46" text-anchor="middle">ソフトウェア音源トラック</text><text class="jps" x="507" y="64" text-anchor="middle">鍵盤を弾くと音が鳴る</text>
  <rect x="384" y="112" width="246" height="56" rx="8" fill="var(--surface)" stroke="var(--r-pattern)" stroke-width="2"/><text class="jp" x="507" y="136" text-anchor="middle">コントロールサーフェス設定</text><text class="jps" x="507" y="154" text-anchor="middle">再生・録音・フェーダー・パッドの光</text></svg><p class="fig-cap">多くの機種で、パソコンからは2つのポートに見えます。操作用の設定には「DAW」のポートを選びます。模式図。</p></figure>`;
 }
+/* さわれる画面図 */
+const HS=[
+ ['vbrw',8,10,34,30,'Browser','B','音色・ループ・パッチ・プリセットを探す画面を右に開く(13.0)','browser'],
+ ['vins',44,10,34,30,'インスペクタ','I','選んだリージョン・トラックの設定とチャンネルストリップを左に開く','ic-insp'],
+ ['vqh',80,10,34,30,'クイックヘルプ','⇧/','ポインタを合わせた部分の説明を出す','ic-view'],
+ ['vtb',116,10,34,30,'ツールバー','⌃⌥⌘T','追加のボタン列をコントロールバーの下に出す','ic-view'],
+ ['vsc',152,10,34,30,'Smart Controls','Y','いまの音色を変えるつまみを下に開く','ic-sc'],
+ ['vmx',188,10,34,30,'ミキサー','X','全トラックのチャンネルストリップを下に開く','mx-view'],
+ ['ved',224,10,34,30,'エディタ','E','選んだトラックに合ったエディタ(ピアノロールなど)を下に開く','pr-view'],
+ ['vas',260,10,34,30,'Assistant','','13.0の対話式アシスタントの窓を開く','assistant'],
+ ['trw',310,10,64,30,'巻き戻し・早送り',', と .','1小節ずつ戻る・進む。押し続けると速く動く','ic-trans'],
+ ['tpl',376,10,64,30,'停止・再生','Space','止める・再生する。止まっているとき停止をもう一度押すと先頭へ','ic-trans'],
+ ['trc',442,10,32,30,'録音','R','Rを点けたトラックに録音を始める','rec'],
+ ['lcd',480,8,150,34,'LCD','','再生位置・テンポ・拍子・キーを表示。ドラッグやダブルクリックで変更','ic-lcd'],
+ ['mcy',636,10,32,30,'サイクル','C','黄色い帯の区間をくり返す。サイクル録音でテイクを重ねる','comp'],
+ ['mrp',670,10,32,30,'置き換え・オートパンチ','','前の録音を上書きする/決めた区間だけ録る','ic-mode'],
+ ['mme',704,10,32,30,'メトロノーム・カウントイン','K / ⇧K','クリック音と録音前のカウント','precheck'],
+ ['mtu',738,10,32,30,'チューナー','','楽器のチューニング画面を開く','ic-mode'],
+ ['mvol',776,14,116,22,'マスター音量','','全体の聞こえる音量','balance'],
+ ['bed',150,52,120,24,'編集・機能・表示メニュー','','トラック領域だけに効くメニュー(分割・結合・クオンタイズなど)','region'],
+ ['btl',274,52,60,24,'ツールメニュー','T','ポインタ・鉛筆・はさみ・のりなど、マウスの役目を切り替える','ic-tool'],
+ ['bau',338,52,34,24,'オートメーション','A','音量などの動きの線を表示','autom'],
+ ['bfx',376,52,34,24,'Flex','F','オーディオのタイミング・音程を直す表示(13.0はF)','flexx'],
+ ['bsn',414,52,110,24,'キャッチ・スナップ・ドラッグ','','再生ヘッドを追う/吸い付く単位/重なったときの動き','ic-bar'],
+ ['bzm',740,52,150,24,'拡大縮小・波形ズーム','','時間とトラックの高さ、波形の見え方','ic-bar'],
+ ['add',150,84,30,24,'トラックを追加','⌥⌘N','新しいトラックを作る(+ボタン)','addt'],
+ ['rul',290,84,600,24,'ルーラー・サイクル範囲','','小節の目盛り。上部をドラッグしてサイクル範囲を決める','comp'],
+ ['thm',236,116,22,22,'M ミュート','','そのトラックの音を消す','ic-head'],
+ ['ths',260,116,22,22,'S ソロ','','そのトラックだけを聞く','ic-head'],
+ ['thr',236,140,22,22,'R 録音可能','','録音するトラックを選ぶ','rec'],
+ ['thi',260,140,22,22,'I 入力モニタ','','いま入ってくる音を聞く(オーディオトラック)','rec'],
+ ['thn',150,116,84,46,'トラックヘッダ','','トラック名とアイコン。右クリックでヘッダの構成を変える','ic-head'],
+ ['rga',300,116,220,46,'オーディオのリージョン','','録音した音の四角。切る・動かす・くり返す','region'],
+ ['rgm',300,170,260,46,'MIDIのリージョン','','ダブルクリックでピアノロールが開く','proll'],
+ ['ply',560,108,8,120,'再生ヘッド','','いまの再生位置を示す白い縦線','ic-trans'],
+ ['pin',8,84,136,290,'インスペクタ(開いたところ)','I','リージョン・トラックの設定と、チャンネルストリップ2本','ic-insp'],
+ ['pbr',780,116,112,258,'Browser(開いたところ)','B','音色やループを探して、トラックへドラッグ','browser'],
+ ['ped',150,280,624,94,'エディタ・ミキサー・Smart Controls','E / X / Y','下の段。ボタンでどれか1つを表示','pr-view']
+];
+function winMapFig(){
+ const r=(x,y,w,h,f,s,rx=4)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${s?`stroke="${s}"`:''}/>`;
+ const tx=(x,y,t,sz=11,c='var(--ink)',a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" style="font-size:${sz}px;fill:${c};font-family:var(--font)">${t}</text>`;
+ const ic=['🔍','ⓘ','?','▭','◎','⫼','✎','✦'];
+ let s=`<svg class="winmap" viewBox="0 0 900 382" role="group" aria-label="Logic Proのプロジェクト画面の模式図。部品をタップすると説明が出ます">`;
+ s+=r(0,0,900,382,'#26282c','',10)+r(0,0,900,48,'#33363b','',10)+r(144,48,632,32,'#2d3035','')+r(144,80,756,30,'#2a2c31','');
+ ic.forEach((g,i)=>{s+=r(8+i*36,10,34,30,'#45494f','')+tx(25+i*36,30,g,14,'#e8e8e8')});
+ ['◀◀','▶▶','■','▶'].forEach((g,i)=>{s+=r(310+i*32,10,30,30,'#45494f','')+tx(325+i*32,30,g,11,'#e8e8e8')});
+ s+=r(442,10,32,30,'#45494f','')+`<circle cx="458" cy="25" r="7" fill="#e0453a"/>`;
+ s+=r(480,8,150,34,'#11161c','#4a5a6a',6)+tx(518,24,'5 . 1 . 1',11,'#9fe3ff')+tx(590,24,'120',11,'#9fe3ff')+tx(518,37,'小節',8,'#7aa')+tx(590,37,'4/4  Cmaj',8,'#7aa');
+ ['⟳','⤓','♩','♪'].forEach((g,i)=>{s+=r(636+i*34,10,32,30,i===0?'#c8a62b':'#45494f','')+tx(652+i*34,30,g,13,i===0?'#222':'#e8e8e8')});
+ s+=r(776,22,116,6,'#555','',3)+`<circle cx="860" cy="25" r="7" fill="#ddd"/>`;
+ s+=tx(210,69,'編集  機能  表示',10,'#ccc')+r(274,54,60,20,'#45494f','')+tx(304,68,'↖ ✎',10,'#eee')+r(338,54,34,20,'#45494f','')+tx(355,68,'A',10,'#eee')+r(376,54,34,20,'#45494f','')+tx(393,68,'F',10,'#eee')+tx(469,68,'キャッチ スナップ',9,'#ccc')+r(740,58,150,6,'#555','',3);
+ s+=r(150,86,26,20,'#45494f','')+tx(163,101,'+',14,'#eee');
+ for(let i=0;i<9;i++)s+=tx(300+i*64,100,i+1,9,'#aaa','start');
+ s+=r(300,84,190,6,'#c8a62b','',2);
+ s+=r(150,112,136,54,'#383b41','')+tx(160,134,'Vocal',11,'#eee','start')+r(150,168,136,54,'#383b41','')+tx(160,190,'Piano',11,'#eee','start');
+ [['M',236,116],['S',260,116],['R',236,140],['I',260,140],['M',236,172],['S',260,172],['R',236,196]].forEach(([t,x,y])=>{s+=r(x,y,22,22,t==='R'?'#7a2a2a':'#4d5158','')+tx(x+11,y+15,t,10,'#eee')});
+ s+=r(300,116,220,46,'#2f6f8f','#5ab',4)+`<path d="M305 139${Array.from({length:42},(_,i)=>` L${308+i*5} ${139+(i%2?-1:1)*(4+(i*7)%13)}`).join('')}" stroke="#bfe" fill="none" stroke-width="1"/>`;
+ s+=r(300,170,260,46,'#3f7f3a','#6b6',4);for(let i=0;i<10;i++)s+=r(310+i*24,182+(i*13)%26,16,5,'#cfc','',1);
+ s+=`<rect x="562" y="108" width="2" height="160" fill="#fff"/>`;
+ s+=r(8,84,136,290,'#30333a','#555',6)+tx(76,104,'インスペクタ',11,'#ddd')+r(18,116,116,40,'#3b3f46','')+tx(76,140,'リージョン設定',9,'#bbb');
+ for(let k=0;k<2;k++){s+=r(18+k*60,166,56,198,'#3b3f46','');s+=r(40+k*60,250,10,100,'#222','');s+=r(36+k*60,300,18,8,'#ddd','',2)}
+ s+=r(780,116,112,258,'#30333a','#555',6)+tx(836,136,'Browser',11,'#ddd');for(let i=0;i<8;i++)s+=r(790,148+i*26,92,20,'#3b3f46','',3);
+ s+=r(150,280,624,94,'#30333a','#555',6)+tx(462,300,'エディタ / ミキサー / Smart Controls',11,'#ddd');for(let i=0;i<14;i++)s+=r(170+i*42,312,36,52,'#3b3f46','',3);
+ HS.forEach(([k,x,y,w,h,n])=>{s+=`<rect class="hs" data-hs="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="4" tabindex="0" role="button" aria-label="${n}"/>`});
+ s+=`</svg>`;
+ const chips=HS.map(([k,,,,,n])=>`<button type="button" class="hs-chip" data-hs="${k}">${esc(n)}</button>`).join('');
+ return `<figure class="fig wm" style="margin:0"><div class="wm-scroll">${s}</div><p class="fig-cap">Logic Pro 13.0のプロジェクト画面を簡単にした模式図(実際の絵柄とは違います)。四角く光る部品をタップすると、説明と「使い方」へのリンクが出ます。下の「名前の一覧から選ぶ」からも開けます。</p><details class="hs-list"><summary>名前の一覧から選ぶ(${HS.length}個)</summary><div class="hs-chips">${chips}</div></details></figure>`;
+}
+function hsOpen(k){const h=HS.find(x=>x[0]===k);if(!h)return;let p=document.getElementById('hsPop');
+ if(!p){p=document.createElement('div');p.id='hsPop';p.className='hs-pop';p.setAttribute('role','dialog');p.setAttribute('aria-modal','true');document.body.append(p);
+  p.addEventListener('click',e=>{if(e.target===p||e.target.closest('.hs-x')||e.target.closest('a'))p.hidden=true})}
+ const [,,,,,n,key,d,go]=h,T=CH.flatMap(c=>c.topics).find(t=>t.id===go);
+ p.innerHTML=`<div class="hs-card"><button type="button" class="hs-x" aria-label="閉じる">×</button><h3>${esc(n)}${key?` <kbd>${esc(key)}</kbd>`:''}</h3><p>${esc(d)}</p>${T?`<a class="hs-go" href="#t-${go}">使い方を見る:${esc(T.t)} →</a>`:''}</div>`;
+ p.hidden=false;p.querySelector('.hs-x').focus()}
+document.addEventListener('click',e=>{const h=e.target.closest('[data-hs]');if(h)hsOpen(h.dataset.hs)});
+document.addEventListener('keydown',e=>{const p=document.getElementById('hsPop');if(e.key==='Escape'&&p&&!p.hidden){p.hidden=true;return}const h=e.target.closest&&e.target.closest('rect[data-hs]');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hsOpen(h.dataset.hs)}});
 /* 画面の地図 */
 function lpMapFig(){
  const z=(x,w,n,t,c)=>`<rect x="${x}" y="8" width="${w}" height="30" rx="5" fill="var(--${c})" opacity=".9"/><text x="${x+w/2}" y="27" text-anchor="middle" style="fill:#fff;font-size:11.5px;font-family:var(--font)">${n} ${t}</text>`;
