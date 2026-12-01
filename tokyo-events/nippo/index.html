@@ -385,7 +385,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">右の縦のバーか、上のスライダーを左右にずらすと、6時間先まで見られます。</div>
     </div>
     <div class="card day" id="mapInfo"></div>
-    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から1時間以内に終わる今日のイベントは、会場のある区の位置に緑の札（🎫）で出ます。札をタップすると内容が出ます。札は「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
+    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。イベント名をタップすると詳細が出ます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
     <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む形で示したものです（例：神宮前2丁目で乗せたら神宮前1〜6丁目全体）。色は回数で分けています（〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色）。数字は回数です。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
     <div class="muted play-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は区の名前と主な駅だけの簡易図です。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</div>
   </section>
@@ -2059,20 +2059,24 @@ function evPage(d){
     return head+(st.length?`<div class="sec">▶ ${ev.hour}時台に始まる（${st.length}件）</div>${st.map(e=>evCard(e,d)).join("")}`:"")+(en.length?`<div class="sec">■ ${ev.hour}時台に終わる（${en.length}件）</div>${en.map(e=>evCard(e,d)).join("")}`:"")+evNote();
   }
   if(d===evToday()){
-    // 今日のリストは、今の時刻から見て終了予定が近いものを上から順に並べる。
-    // 終わったものは下の「終了済み」へ（終わったばかりの順）、終了予定が未発表のものは最後にまとめる
+    // 今日のリスト：今から3時間以内に終わるものを最上位に（終了が近い順）。
+    // 他は「その他のイベント」として下に、今の時刻に近いもの（終了予定、未発表なら開始）から順に並べる
     const nw=new Date(), nm=nw.getHours()*60+nw.getMinutes();
-    const up=[], done=[], ne=[];
-    for(const e of list){ const x=evEnd(e,d), m=x?tmin(x):null; if(m==null) ne.push(e); else (m>=nm?up:done).push({e,m}); }
-    up.sort((a,b)=>a.m-b.m||a.e.t.localeCompare(b.e.t));
-    done.sort((a,b)=>b.m-a.m||a.e.t.localeCompare(b.e.t));
-    ne.sort((a,b)=>(evStart(a,d)||"99").localeCompare(evStart(b,d)||"99")||a.t.localeCompare(b.t));
+    const top=[], other=[];
+    for(const e of list){
+      const x=evEnd(e,d), m=x?tmin(x):null, s=evStart(e,d), sm=s?tmin(s):null;
+      if(m!=null && m>=nm && m-nm<=180) top.push({e,m});
+      else { const k=m!=null?m:sm; other.push({e,m,k,dist:k==null?99999:Math.abs(k-nm)}); }
+    }
+    top.sort((a,b)=>a.m-b.m||a.e.t.localeCompare(b.e.t));
+    other.sort((a,b)=>a.dist-b.dist||a.e.t.localeCompare(b.e.t));
     const left=m=>{ const r=m-nm; return r<60?`${r}分`:`${Math.floor(r/60)}時間${r%60?r%60+"分":""}`; };
     const badge=(txt,red)=>`<div style="margin-top:6px;font-size:calc(12px*var(--fs,1));font-weight:700;color:${red?"#c81010":"var(--sub)"}">${txt}</div>`;
-    return head+`<div class="sec">これから終わるイベント（終了予定が近い順・${nw.getHours()}:${String(nw.getMinutes()).padStart(2,"0")}現在・${up.length}件）</div>`
-      +(up.length?up.map(({e,m})=>evCard(e,d,badge(`⏱ あと${left(m)}で終了`, m-nm<=60))).join(""):`<div class="empty">これから終わるイベントはありません。</div>`)
-      +(ne.length?`<div class="sec">終了予定が未発表のイベント（${ne.length}件）</div>${ne.map(e=>evCard(e,d)).join("")}`:"")
-      +(done.length?`<div class="sec">終了済み（${done.length}件・終わったばかりの順）</div>${done.map(({e})=>evCard(e,d)).join("")}`:"")+evNote();
+    const ob=({m,k})=> m!=null ? (m>=nm?badge(`⏱ あと${left(m)}で終了`,false):badge(`終了（${Math.floor(m/60)}:${String(m%60).padStart(2,"0")}）`,false))
+      : k!=null ? badge(`終了予定は未発表・${k>=nm?"開始まであと"+left(k):"開始済み"}`,false) : badge("時刻は未発表",false);
+    return head+`<div class="sec">🔥 3時間以内に終わるイベント（終了が近い順・${nw.getHours()}:${String(nw.getMinutes()).padStart(2,"0")}現在・${top.length}件）</div>`
+      +(top.length?top.map(({e,m})=>evCard(e,d,badge(`⏱ あと${left(m)}で終了`, m-nm<=60))).join(""):`<div class="empty">3時間以内に終わるイベントはありません。</div>`)
+      +(other.length?`<div class="sec">その他のイベント（今の時刻に近い順・${other.length}件）</div>${other.map(o=>evCard(o.e,d,ob(o))).join("")}`:"")+evNote();
   }
   const one=list.filter(e=>e.d===e.e||isCr(e)), long=list.filter(e=>!(e.d===e.e||isCr(e)));
   const by=(a,b)=>(evStart(a,d)||"99").localeCompare(evStart(b,d)||"99")||a.t.localeCompare(b.t);
@@ -2412,14 +2416,14 @@ function bizColor(r){
   const A=[246,205,198], B=[200,16,16], c=A.map((a,i)=>Math.round(a+(B[i]-a)*r));
   return `rgb(${c.join(",")})`;
 }
-// ピックアップイベント：見ている時刻から1時間以内に終わる今日のイベント（位置は会場のある区の概算）
+// ピックアップイベント：見ている時刻から3時間以内に終わる今日のイベント（位置は会場のある区の概算）
 function bizPickups(T){
   T = T ?? bizT();
   const d=bizToday(), out=[];
   for(const e of EVD().events){
     if(!(e.d<=d && e.e>=d)) continue;
     const x=evEnd(e,d); if(!x) continue;
-    const dl=bizDelta(tmin(x),T); if(dl>60) continue;
+    const dl=bizDelta(tmin(x),T); if(dl>180) continue;
     const w=evWard(e); if(!w) continue;
     const wd=WARDS.find(v=>v[0]===w); if(!wd) continue;
     out.push({e,d,x,dl,w,p:prj(wd[1],wd[2])});
@@ -2430,18 +2434,7 @@ function bizPickups(T){
 }
 function drawBiz(g,u){
   const all=bizHits(); mp.bizHit=all;
-  // ピックアップイベント：区ごとに1つの小さな札（乗車の丸より下に描き、丸を隠さない）。タップで一覧
   const pk=bizPickups(); mp.bizPk=pk;
-  if(mp.bizEvOn!==false){
-    const byW={}; for(const s of pk) (byW[s.w] ||= []).push(s);
-    for(const [w,L] of Object.entries(byW)){
-      const p=L[0].p, key="pk:"+w, sel=mp.bizEvSel===key, fs=u*1.9;
-      const name = L.length>1 ? `🎫${L.length}件` : `🎫${[...L[0].e.t].slice(0,7).join("")}${[...L[0].e.t].length>7?"…":""}`;
-      const bw=[...name].length*fs*1.0+u*1.6, bh=u*3.2, bx=p[0]-bw/2, by=p[1]+u*1.2;
-      g+=`<g data-ev="${key}" style="cursor:pointer"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${u*1.2}" fill="#0f6e5c" fill-opacity=".9" stroke="${sel?"var(--ink)":"#fff"}" stroke-width="${u*(sel?0.5:0.25)}" data-ev="${key}"/>
-        <text x="${p[0]}" y="${by+bh/2+fs*0.36}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="#fff" pointer-events="none">${esc(name)}</text></g>`;
-    }
-  }
   for(const s of all) if(!s.h.length) g+=`<circle cx="${s.p[0]}" cy="${s.p[1]}" r="${u*0.55}" fill="var(--mapward)" opacity=".7" pointer-events="none"/>`;
   const on=all.filter(s=>s.h.length).sort((a,b)=>a.r-b.r||a.h.length-b.h.length);
   for(const s of on){
@@ -2449,6 +2442,25 @@ function drawBiz(g,u){
     g+=`<g data-spot="${esc(s.a)}"><circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R*1.9}" fill="transparent" data-spot="${esc(s.a)}"/>
       <circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R}" fill="${col}" fill-opacity="${0.55+0.45*s.r}" stroke="${sel?"var(--ink)":"var(--mapbg)"}" stroke-width="${u*(sel?0.6:0.35)}" data-spot="${esc(s.a)}"/>
       <text x="${s.p[0]}" y="${s.p[1]+R*0.38}" font-size="${R*1.05}" font-weight="800" text-anchor="middle" fill="${s.r>0.45?"#fff":"#7a1410"}" pointer-events="none">${n}</text></g>`;
+  }
+  // ピックアップイベント：区ごとに吹き出しでイベント名（3時間以内に終わるもの）。名前をタップで詳細
+  if(mp.bizEvOn!==false){
+    const byW={}; pk.forEach((s,i)=>{ s.i=i; (byW[s.w] ||= []).push(s); });
+    const MAXL=3, cut=t=>{ const a=[...t]; return a.length>10?a.slice(0,9).join("")+"…":t; };
+    for(const [w,L] of Object.entries(byW)){
+      const p=L[0].p, fs=u*2.0, lh=fs*1.4, pad=u*0.9;
+      const rows=L.slice(0,MAXL).map(s=>({key:"pe:"+s.i, txt:`${s.x} ${cut(s.e.t)}`, sel:mp.bizEvSel==="pe:"+s.i}));
+      if(L.length>MAXL) rows.push({key:"pk:"+w, txt:`ほか${L.length-MAXL}件 ＞`, more:true, sel:mp.bizEvSel==="pk:"+w});
+      const head=`🎫 ${w}`, wch=Math.max([...head].length, ...rows.map(r=>[...r.txt].length));
+      const bw=wch*fs*0.98+pad*2, bh=lh*(rows.length+1)+pad*1.2, bx=p[0]-bw/2, by=p[1]-u*1.6-bh, ty=by+bh;
+      const anySel=rows.some(r=>r.sel)||mp.bizEvSel==="pk:"+w;
+      g+=`<g style="cursor:pointer"><path d="M${bx+u},${by} h${bw-2*u} q${u},0 ${u},${u} v${bh-2*u} q0,${u} ${-u},${u} H${p[0]+u*0.9} L${p[0]},${p[1]-u*0.4} L${p[0]-u*0.9},${ty} H${bx+u} q${-u},0 ${-u},${-u} v${-(bh-2*u)} q0,${-u} ${u},${-u} z" fill="#0f6e5c" fill-opacity=".93" stroke="${anySel?"var(--ink)":"#fff"}" stroke-width="${u*(anySel?0.45:0.25)}" data-ev="pk:${esc(w)}"/>
+        <text x="${bx+pad}" y="${by+pad*0.6+lh*0.78}" font-size="${fs*0.92}" font-weight="800" fill="#bff0e2" pointer-events="none">${esc(head)}</text>`;
+      rows.forEach((r,j)=>{ const ry=by+pad*0.6+lh*(j+1);
+        g+=`<rect x="${bx+pad*0.4}" y="${ry+lh*0.05}" width="${bw-pad*0.8}" height="${lh*0.95}" rx="${u*0.5}" fill="${r.sel?"#fff":"transparent"}" fill-opacity="${r.sel?.22:0}" data-ev="${esc(r.key)}"/>
+          <text x="${bx+pad}" y="${ry+lh*0.78}" font-size="${fs}" font-weight="${r.more?600:700}" fill="#fff" ${r.more?'text-decoration="underline"':""} pointer-events="none">${esc(r.txt)}</text>`; });
+      g+=`</g>`;
+    }
   }
   return g;
 }
@@ -2469,11 +2481,14 @@ function bizInfo(){
   }
   const pkW=(mp.bizEvSel||"").startsWith("pk:") ? mp.bizEvSel.slice(3) : null;
   const pkL=(mp.bizPk||[]).filter(s=>s.w===pkW);
-  if(pkL.length){
+  const peS=(mp.bizEvSel||"").startsWith("pe:") ? (mp.bizPk||[])[+mp.bizEvSel.slice(3)] : null;
+  if(peS){
+    h+=`<div class="sec" style="margin-top:10px">🎫 ${esc(peS.w)}のイベント</div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">終了 ${esc(peS.x)}・あと${peS.dl}分</div>`+evCard(peS.e,peS.d);
+  } else if(pkL.length){
     h+=`<div class="sec" style="margin-top:10px">🎫 ${esc(pkW)}のピックアップイベント（${pkL.length}件・終了予定が近い順）</div>`+pkL.map(s=>`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">終了 ${esc(s.x)}・あと${s.dl}分</div>`+evCard(s.e,s.d)).join("");
   } else if((mp.bizPk||[]).length && mp.bizEvOn!==false){
     const ws=[...new Set(mp.bizPk.map(s=>s.w))];
-    h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 1時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の札をタップすると内容が出ます。</div>`;
+    h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 3時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の吹き出しのイベント名をタップすると詳細が出ます。</div>`;
   }
   if(hits.length && G.pos) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${near?"近い順（現在地から）":"回数順"} ▼</button></div>`;
   if(hits.length){
@@ -2551,7 +2566,7 @@ function vSlider(el, max, step, onInput, onChange){
   return {set, get:()=>val};
 }
 window.__bizVs=vSlider($("#bizVs"),360,5,v=>{ mp.bizS=v; mp.bizSel=null; mp.bizEvSel=null; bizRefresh(); });
-$("#bizEv").onclick=()=>openSheet("イベントの札",`<div class="muted" style="line-height:1.6;margin-bottom:8px">見ている時刻から1時間以内に終わる今日のイベントを、会場のある区の位置に緑の札で出します（位置は区の中心の概算）。</div>`,
+$("#bizEv").onclick=()=>openSheet("イベントの吹き出し",`<div class="muted" style="line-height:1.6;margin-bottom:8px">見ている時刻から3時間以内に終わる今日のイベントを、会場のある区の位置に緑の吹き出しでイベント名を出します。名前をタップすると詳細が出ます（位置は区の中心の概算）。</div>`,
   [{label:"表示する",cls:mp.bizEvOn!==false?"":"sub",fn:()=>{ mp.bizEvOn=true; try{localStorage.setItem("out-nippo-bizev","on");}catch(e){} bizButtons(); bizRefresh(); }},
    {label:"表示しない",cls:mp.bizEvOn===false?"":"sub",fn:()=>{ mp.bizEvOn=false; mp.bizEvSel=null; try{localStorage.setItem("out-nippo-bizev","off");}catch(e){} bizButtons(); bizRefresh(); }},
    {label:"やめる",cls:"ghost"}]);
