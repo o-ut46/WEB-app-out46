@@ -1,6 +1,6 @@
 {
-  "name": "O-UT 乗務日報リーダー（東京イベント＆クルーズ）",
-  "short_name": "O-UT日報",
+  "name": "かいたくマップ",
+  "short_name": "かいたくマップ",
   "description": "タクシー乗務日報の読み取り・一覧・集計・地図と、東京のイベント・クルーズ情報",
   "lang": "ja",
   "start_url": "index.html",

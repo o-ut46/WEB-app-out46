@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="O-UT日報">
+<meta name="apple-mobile-web-app-title" content="かいたくマップ">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <!-- brush-up 2026-11-27: 確認画面の再描画を減らす / JSON書き出し / 一覧検索 / 天気なし表示 / イベント範囲 -->
-<title>O-UT 乗務日報リーダー</title>
+<title>かいたくマップ</title>
 <script src="cal-data.js"></script>
 <script src="ev-data.js"></script>
 <style>
@@ -265,7 +265,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
 </head>
 <body>
 <header>
-  <div style="display:flex;justify-content:space-between;align-items:center"><h1>O-UT 乗務日報リーダー</h1><button id="btnSet" aria-label="設定" style="background:transparent;border:0;color:#fff;font-size:calc(22px*var(--fs,1));margin:-6px -4px 4px 0;padding:4px 8px">⚙︎</button></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><h1>かいたくマップ</h1><button id="btnSet" aria-label="設定" style="background:transparent;border:0;color:#fff;font-size:calc(22px*var(--fs,1));margin:-6px -4px 4px 0;padding:4px 8px">⚙︎</button></div>
   <nav>
     <button id="tab-read" class="on">読み取り</button>
     <button id="tab-list">一覧</button>
@@ -1440,7 +1440,7 @@ function backupText(){ return JSON.stringify({app:"out-nippo", v:2, exported:new
 const SAVE_NOTE=`<div class="muted" style="margin-bottom:8px;line-height:1.6">「📥 ファイルに保存」を押すと、iPhone・iPadでは共有の画面が開きます。「"ファイル"に保存」でiPhone・iPadやiCloud Driveに、「AirDrop」でMacに送れます。Macではダウンロードフォルダに保存されます。</div>`;
 function exportCsv(kind){
   const text = kind==="rides" ? csvRides() : csvDays();
-  const name = `O-UT日報_${kind==="rides"?"乗車明細":"日別集計"}_${fileStamp()}.csv`;
+  const name = `かいたくマップ_${kind==="rides"?"乗車明細":"日別集計"}_${fileStamp()}.csv`;
   openSheet(kind==="rides"?"乗車明細（CSV）":"日別集計（CSV）",
     SAVE_NOTE+`<div class="muted" style="margin-bottom:8px">CSVは、Excel・Numbers・Googleスプレッドシートなどの表計算アプリで開けます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
     [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, csvFile(text))},
@@ -1452,7 +1452,7 @@ async function exportJson(){
   if(!geoLoaded) await loadGeo();
   // 日報に加えて、住所の位置（Claudeが調べた結果）も入れる。Claudeが使えない画面へ移しても地図が出せるように
   const text = backupText();
-  const name=`O-UT日報_全データ_${fileStamp()}.json`;
+  const name=`かいたくマップ_全データ_${fileStamp()}.json`;
   openSheet("全データ（JSON・バックアップ用）",
     SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべて書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「一覧」→「📄 日報」の「読み込み」で、このファイルを選んで取り込みます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
     [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, text)},
@@ -1462,11 +1462,11 @@ async function exportJson(){
 }
 async function exportAll(){
   if(!geoLoaded) await loadGeo();
-  const st=fileStamp(), name=`O-UT日報_${st}.zip`;
+  const st=fileStamp(), name=`かいたくマップ_${st}.zip`;
   const blob=makeZip([
-    {name:`O-UT日報_乗車明細_${st}.csv`, data:csvFile(csvRides())},
-    {name:`O-UT日報_日別集計_${st}.csv`, data:csvFile(csvDays())},
-    {name:`O-UT日報_全データ_${st}.json`, data:backupText()}]);
+    {name:`かいたくマップ_乗車明細_${st}.csv`, data:csvFile(csvRides())},
+    {name:`かいたくマップ_日別集計_${st}.csv`, data:csvFile(csvDays())},
+    {name:`かいたくマップ_全データ_${st}.json`, data:backupText()}]);
   openSheet("まとめて保存（ZIP）",
     SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">乗車明細（CSV）・日別集計（CSV）・全データ（JSON）の3つを、1つのZIPファイルにまとめます。iPhone・iPadの「ファイル」アプリやMacでタップ（ダブルクリック）すると、3つのファイルに戻ります。ファイル名：${esc(name)}（${Math.ceil(blob.size/1024)}KB）</div>`,
     [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, blob)},{label:"閉じる",cls:"ghost"}]);
