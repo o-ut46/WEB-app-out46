@@ -134,6 +134,8 @@ main{padding:14px 0}
 .sg-nm span{min-width:0}.sg-nm b{white-space:nowrap}.sg-nm small{display:block;color:var(--muted);font-size:.7rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sg-b{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 10px;font-weight:800;font-size:.82rem;cursor:pointer}
 .sg-b[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sg-how{margin-top:8px;font-size:.86rem}.sg-how summary{cursor:pointer;font-weight:800;color:var(--accent)}.sg-how p{margin:8px 0}.sg-how ol{margin:4px 0;padding-left:1.3em}.sg-how li{margin:3px 0}
+.sg-tb{width:100%;border-collapse:collapse;font-size:.82rem}.sg-tb th,.sg-tb td{border:1px solid var(--line);padding:5px 7px;text-align:left}.sg-tb th{background:var(--chip)}
 .sg-help summary{cursor:pointer}.sg-help ul{margin:8px 0 0;padding-left:1.2em;font-size:.84rem}.sg-help li{margin:3px 0}
 footer{color:var(--muted);font-size:.78rem;margin:24px 0 8px}
 footer details{margin-top:8px}
@@ -146,7 +148,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4<span>2026.12.01</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.1<span>2026.12.01</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -155,6 +157,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.1（2026.12.01）パート分けに「📥 使える曲と取り込み方」を追加</li>
     <li>Ver.4（2026.12.01）「🎚️ パート分け」を追加。取り込んだ曲をAI（HTDemucs）でボーカル・ドラム・ベース・その他に分けて、消す／これだけ聴く／音量調整／WAV保存ができるように</li>
     <li>Ver.3（2026.11.23）「調号の覚え方」の要約メモと、参考ページ（かのんピアノ教室）・ギターと音楽理論のカードを「見たいところ」に追加</li>
     <li>Ver.2（2026.11.22）文字の大きさを6段階で変えられるように（右上の「Aa」）</li>
@@ -592,7 +595,22 @@ function rStem(v){
  // 1. 曲
  h+='<div class="card"><div class="sg-h"><b>① 曲を選ぶ</b></div>'+
   '<label class="add sg-file">🎵 曲のファイルを選ぶ<input type="file" id="sgFile" accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.caf" hidden></label>'+
-  (S.src?'<div class="meta" style="margin-top:6px">📄 '+esc(S.name)+'（'+fmtT(D0)+'）</div>':'<div class="meta" style="margin-top:6px">「ファイル」アプリやミュージックから書き出した曲（mp3・m4a・wav など）が使えます。著作権で保護された配信曲（Apple Musicなど）は取り込めません。</div>')+'</div>';
+  (S.src?'<div class="meta" style="margin-top:6px">📄 '+esc(S.name)+'（'+fmtT(D0)+'）</div>':'<div class="meta" style="margin-top:6px">「ファイル」アプリに入っている曲（mp3・m4a・wav など）が選べます。</div>')+
+  '<details class="sg-how"><summary>📥 使える曲と取り込み方</summary>'+
+  '<p><b>ミュージックアプリの曲は、ここから直接は選べません。</b>ミュージックの曲は「ファイル」アプリからも見えない場所にしまわれていて、覚書のようなWebアプリからは開けないためです。</p>'+
+  '<table class="sg-tb"><tr><th>曲の種類</th><th>使える？</th></tr>'+
+  '<tr><td>iTunes Storeで買った曲</td><td>⭕ 使える</td></tr>'+
+  '<tr><td>CDから取り込んだ曲</td><td>⭕ 使える</td></tr>'+
+  '<tr><td>自分で録音した音・GarageBandなどで書き出した曲</td><td>⭕ 使える</td></tr>'+
+  '<tr><td>Apple Music（サブスク）で追加した曲</td><td>❌ 使えない（コピー防止の保護つき）</td></tr></table>'+
+  '<p><b>取り込み方（パソコンを使う）</b></p><ol>'+
+  '<li>パソコンのミュージックアプリ（WindowsはiTunes）で曲を探す</li>'+
+  '<li>Macは曲をデスクトップへドラッグ、Windowsは右クリック→「Windowsエクスプローラーで表示」でファイルを出す</li>'+
+  '<li>そのファイルを<b>iCloud Drive</b>にコピーする（WindowsはiCloud for Windowsが必要）</li>'+
+  '<li>iPhoneでここの「🎵 曲のファイルを選ぶ」→「iCloud Drive」から選ぶ</li></ol>'+
+  '<p class="meta">ほかに、パソコンからAirDropやメールで送って、iPhoneで「&quot;ファイル&quot;に保存」してもOKです。</p>'+
+  '<p class="meta">出典：<a href="https://discussions.apple.com/thread/255724289" target="_blank" rel="noopener">Appleサポートコミュニティ（ミュージックの曲はファイルから見えない）</a>・<a href="https://discussions.apple.com/thread/254710459" target="_blank" rel="noopener">同（Apple Musicの曲は保護のため使えない）</a></p>'+
+  '</details></div>';
  // 2. 区間
  if(S.src){
   h+='<div class="card"><div class="sg-h"><b>② 分ける区間</b></div>'+
