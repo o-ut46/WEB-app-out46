@@ -88,6 +88,10 @@ main{padding:14px;max-width:760px;margin:0 auto 80px}
 .btn.sub{background:var(--acc2);color:var(--acc)}
 .btn.ghost{background:var(--chip);color:var(--ink)}
 .btn.danger{background:#fdecea;color:var(--red)}
+#v-map .mctl{gap:6px}
+#v-map .mctl .btn{padding:7px 10px;font-size:calc(13px*var(--fs,1));border-radius:9px;min-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-map .mfil{gap:5px;flex-wrap:nowrap}
+#v-map .mfil .btn{flex:1 1 0;min-width:0;padding:6px 2px;font-size:calc(12px*var(--fs,1));border-radius:8px;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:22px}
 .btn:disabled{opacity:.45}
 .btn.block{width:100%}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -328,23 +332,21 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div id="evVp"><div id="evTrack"></div></div>
   </section>
   <section id="v-map" hidden>
-    <div class="row" style="margin-bottom:8px">
+    <div class="row mctl" style="margin-bottom:6px">
       <button class="btn" id="mapMode" style="flex:1"></button>
       <button class="btn ghost" id="gpsBtn" hidden aria-label="現在地">📍</button>
     </div>
-    <div class="row ana-only" style="margin-bottom:8px">
+    <div class="row ana-only mctl" style="margin-bottom:6px">
       <button class="btn ghost" id="anaKind" style="flex:1"></button>
       <button class="btn ghost" id="anaMap" style="flex:1"></button>
     </div>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn ghost" id="fY" style="flex:1"></button>
-      <button class="btn ghost" id="fM" style="flex:1"></button>
+    <div class="row mfil" style="margin-bottom:6px">
+      <button class="btn ghost" id="fY"></button>
+      <button class="btn ghost" id="fM"></button>
+      <button class="btn ghost" id="fW"></button>
+      <button class="btn ghost" id="fH"></button>
     </div>
-    <div class="row" style="margin-bottom:8px">
-      <button class="btn ghost" id="fW" style="flex:1"></button>
-      <button class="btn ghost" id="fH" style="flex:1"></button>
-    </div>
-    <div class="row not-biz" style="margin-bottom:8px">
+    <div class="row not-biz mctl" style="margin-bottom:6px">
       <button class="btn ghost" id="mapPrev" aria-label="前の日報">◀</button>
       <button class="btn ghost" id="mapDate" style="flex:1"></button>
       <button class="btn ghost" id="mapNext" aria-label="次の日報">▶</button>
@@ -365,7 +367,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     </div>
     <iframe id="anaFrame" title="詳しい地図（解析）" hidden></iframe>
     <div class="muted" id="mapNote" style="margin:6px 2px"></div>
-    <a class="btn block" id="mapOpen" target="_blank" rel="noopener" style="margin-bottom:12px;pointer-events:none;opacity:.5">🗺 詳しい地図で開く（道路・町名つき）</a>
+    <a class="btn block" id="mapOpen" target="_blank" rel="noopener" style="margin-bottom:12px;padding:9px 12px;font-size:calc(14px*var(--fs,1));pointer-events:none;opacity:.5">🗺 詳しい地図で開く（道路・町名つき）</a>
     <div class="card play-only" style="padding:10px 12px">
       <div class="row" style="align-items:center">
         <button class="btn" id="mapPlay" style="min-width:96px">▶ 再生</button>
@@ -1940,7 +1942,7 @@ async function updateMapLink(){
   if(!mp.date || !reports[mp.date]){ a.style.pointerEvents="none"; a.style.opacity=".5"; return; }
   const h=mp.mode==="ana" ? await encodeAna() : mp.mode==="biz" ? await encodeBiz() : await encodeDay(mp.date);
   a.href=mapUrl()+"#"+h; a.style.pointerEvents=""; a.style.opacity="";
-  a.textContent = mp.mode==="ana" ? "🗺 解析を詳しい地図で開く（道路・町名つき）" : mp.mode==="biz" ? "🗺 営業モードを詳しい地図で開く（道路・町名つき）" : "🗺 詳しい地図で開く（道路・町名つき）";
+  a.textContent = "🗺 詳しい地図で開く（道路・町名）";
   // 解析モードでは詳しい地図をアプリ内に埋め込んで表示する（同じデータを渡す）
   if(mp.mode==="ana" && mp.anaDetail!==false && !mp.anaFrameFail){
     const fr=$("#anaFrame"), base=mapUrl(), url=base+(base.includes("?")?"&":"?")+"embed=1#"+h;
@@ -2190,10 +2192,11 @@ function fLabel(F){ F=F||curF(); const R=fNow(F), p=[];
   if(R.h!=="all") p.push(R.h==="ex"?"祝日を除く":R.h==="only"?"全ての祝日":R.h);
   return p.join("・"); }
 function fButtons(){ const F=curF(); if(!$("#fY")) return;
-  $("#fY").textContent=`年：${F.y==="all"?"全て":F.y+"年"} ▼`;
-  $("#fM").textContent=`月：${F.m==="all"?"全て":F.m+"月"} ▼`;
-  $("#fW").textContent=`曜日：${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"")} ▼`;
-  $("#fH").textContent=`祝日：${F.h==="auto"?"今日に合わせる":F.h==="all"?"区別しない":(F_H[F.h]||F.h)} ▼`; }
+  $("#fY").textContent=`年 ${F.y==="all"?"全て":F.y} ▾`;
+  $("#fM").textContent=`月 ${F.m==="all"?"全て":F.m+"月"} ▾`;
+  $("#fW").textContent=`曜 ${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"").replace(/曜日?$/,"")} ▾`;
+  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"のみ":(F_H[F.h]||F.h)} ▾`;
+  $("#fY").title="年"; $("#fM").title="月"; $("#fW").title="曜日"; $("#fH").title="祝日（自動＝今日に合わせる）"; }
 function fChanged(){ saveF(); fButtons();
   if(mp.mode==="ana"){ mp.anaSel=null; anaBuild(); return; }
   if(mp.mode==="biz"){ mp.bizSel=null; bizBuild(); return; }
@@ -2365,10 +2368,10 @@ function applyMapMode(){
   const mw=$("#mapWrap"); if(mw) mw.hidden=detail;
   const fr=$("#anaFrame"); if(fr) fr.hidden=!detail;
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
-  $("#mapMode").textContent = ana ? "📊 解析モード（町ごとの回数） ▼" : biz ? "🚕 営業モード（今の時刻に乗せた場所） ▼" : "▶ 再生モード（時間で追う） ▼";
+  $("#mapMode").textContent = ana ? "📊 解析モード ▼" : biz ? "🚕 営業モード ▼" : "▶ 再生モード ▼";
   if(typeof bizButtons==="function") bizButtons();
   if(typeof fButtons==="function") fButtons();
-  $("#anaKind").textContent = `対象：${ANA_KIND[mp.anaKind]} ▼`;
+  $("#anaKind").textContent = `対象：${ANA_KIND[mp.anaKind]} ▾`;
   $("#mapBand").hidden = ana;
 }
 $("#mapMode").onclick=()=>openSheet("地図の表示",
