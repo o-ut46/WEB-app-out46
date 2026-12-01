@@ -105,7 +105,7 @@ body.embed .clock{top:8px;left:8px}
 </head>
 <body>
 <header>
-  <div class="t"><h1 id="title">O-UT 乗務マップ</h1><div style="display:flex;gap:4px"><button class="btn" id="bPrev">◀</button><button class="btn" id="bDate">日付 ▼</button><button class="btn" id="bNext">▶</button><button class="btn" id="bView" aria-label="表示の設定">Aa</button></div></div>
+  <div class="t"><h1 id="title">かいたくマップ</h1><div style="display:flex;gap:4px"><button class="btn" id="bPrev">◀</button><button class="btn" id="bDate">日付 ▼</button><button class="btn" id="bNext">▶</button><button class="btn" id="bView" aria-label="表示の設定">Aa</button></div></div>
   <div class="row">
     <button class="btn" id="bBand">時間帯：すべて ▼</button>
     <button class="btn fbtn" id="fY">年 ▼</button>
@@ -260,7 +260,7 @@ function loadDay(d){
   st.brk=(d.b||[]).map(([s,e])=>{ const a=rel(s,base), b0=rel(e,base); return a==null||b0==null?null:{s:a,e:b0<a?b0+1440:b0}; }).filter(Boolean);
   let end=d.ret?rel(d.ret,base):0; st.ev.forEach(e=>end=Math.max(end,e.offR||0)); st.end=Math.max(60,end||0);
   $("#sl").max=st.end; $("#t0").textContent=hm(base); $("#t1").textContent=hm(base+st.end);
-  $("#title").textContent=`O-UT 乗務マップ`;
+  $("#title").textContent=`かいたくマップ`;
   $("#bDate").textContent=`${md(d.d)}(${wd(d.d)}) ▼`;
   $("#empty").hidden=true;
   const miss=st.ev.filter(e=>!e.cf||!e.ct).length;
