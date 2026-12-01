@@ -2404,7 +2404,7 @@ $('menu').onclick = () => openModal('メニュー', finish => {
     item('＋ 口座を追加','下の4口座のほかに口座をつくります',addAccount),
     item('台帳の切り替え',`いまの台帳：${book.ledgers[book.selected].title}`,openLedgers),
     item('データの保存・読み込み','バックアップ、復元、CSV書き出し',openData),
-    item('株式解析を開く ↗','o-utのなんちゃって株式解析（保有株を共有）',() => { location.href = '../'; }));
+    item('株式解析を開く ↗','o-utのなんちゃって株式解析（保有株を共有）',() => { if (!toScope('hold')) location.href = '../'; }));
   return [menu];
 }, [{label:'閉じる',value:null}]);
 const backupInput = document.createElement('input');
@@ -2629,3 +2629,17 @@ addEventListener('resize',() => { clearTimeout(resizeTimer); resizeTimer = setTi
 if (loadFailed) { $('status').textContent = '保存データを読み込めません'; alertBox('保存データを読み込めません','端末内のデータが壊れているか、形式が合いません。バックアップのJSONがあれば「データ → 読み込む」で復元してください。'); }
 restoreLinkedFile();
 cloudInit();
+
+/* 株式解析の「台帳」タブの中で開いているとき：株式解析へのリンクはタブの切り替えにする */
+function toScope(tab) {
+  if (window.parent === window) return false;
+  try { window.parent.postMessage({from:'ledger',tab},location.origin); return true; } catch { return false; }
+}
+if (window.parent !== window) {
+  document.documentElement.classList.add('embedded');
+  document.addEventListener('click',e => {
+    const a = e.target.closest('a[href^="../"]'); if (!a) return;
+    const m = /tab=(\w+)/.exec(a.getAttribute('href') || '');
+    if (toScope(m ? m[1] : 'hold')) e.preventDefault();
+  });
+}

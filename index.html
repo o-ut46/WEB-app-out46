@@ -21,7 +21,7 @@
 <body>
 <header class="top">
   <div class="brand"><img src="./logo-mark.png" alt="" width="30" height="30"><span>o-utのなんちゃって株式解析</span></div>
-  <div class="top-right"><a class="font-btn ledger-link" href="./ledger/" aria-label="投資台帳を開く">台帳</a><div class="stamp" id="stamp">読み込み中</div><button class="font-btn" id="fontBtn" data-fontpick="1" aria-label="文字の大きさを変える">Aa 中</button></div>
+  <div class="top-right"><a class="font-btn ledger-link" href="./ledger/" data-goto="ledger" aria-label="投資台帳を開く">台帳</a><div class="stamp" id="stamp">読み込み中</div><button class="font-btn" id="fontBtn" data-fontpick="1" aria-label="文字の大きさを変える">Aa 中</button></div>
 </header>
 
 <main>
@@ -50,6 +50,11 @@
     <div id="interest"></div>
   </section>
 
+  <section id="tab-ledger" class="tab" aria-labelledby="t-ledger">
+    <h1 id="t-ledger" class="sr">投資台帳</h1>
+    <div id="ledgerHost"></div>
+  </section>
+
   <section id="tab-settings" class="tab" aria-labelledby="t-settings">
     <h1 id="t-settings" class="page-title">設定</h1>
     <div id="settings"></div>
@@ -69,6 +74,7 @@
   <button data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>探す</button>
   <button data-tab="hold"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7" width="17" height="12" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12h17"/></svg>保有株</button>
   <button data-tab="interest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg>気になる</button>
+  <button data-tab="ledger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h10.5A1.5 1.5 0 0 1 18 5v15.5H7.5A1.5 1.5 0 0 1 6 19z"/><path d="M6 17.5h12M9.5 7.5h5M9.5 11h5"/></svg>台帳</button>
   <button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>設定</button>
 </nav>
 <script src="./search.js"></script>

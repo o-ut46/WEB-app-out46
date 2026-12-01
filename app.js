@@ -287,7 +287,7 @@ function holdRows() {
 function ledgerCard() {
   let book = null; try { book = JSON.parse(localStorage.getItem('out-invest-ledger-v2') || 'null'); } catch (e) {}
   const lg = book?.ledgers?.[book.selected || 0];
-  const open = '<div class="btns"><a class="btn" href="./ledger/">投資台帳を開く</a></div>';
+  const open = '<div class="btns"><a class="btn" href="./ledger/" data-goto="ledger">投資台帳を開く</a></div>';
   if (!lg) return '<article class="group" style="margin-top:16px"><h2>資産管理（o-UT 投資台帳）</h2><p class="hint">iDeCo・NISA・証券などは投資台帳で管理できます。ここの保有株は台帳の「保有株式」にも自動で表示されます。</p>' + open + '</article>';
   const tabs = lg.data?.tabs || [], by = n => tabs.find(t => t.name === n) || {};
   const latest = (t, f) => (t.evals || []).filter(e => e[f] !== undefined).sort((a, b) => (a.at || 0) - (b.at || 0) || a.date.localeCompare(b.date)).at(-1);
@@ -466,12 +466,13 @@ function openFontPicker() {
 const SAVE_KINDS = {
   hold: ['保有株（CSV）', 'Excel・Numbers・Googleスプレッドシートで開ける表。株数・取得単価に加え、今の評価額と損益も入ります。'],
   watch: ['気になる銘柄・テーマ（CSV）', '気になる銘柄（直近の株価つき）とテーマの一覧表。'],
-  backup: ['丸ごとバックアップ（JSON）', '機種変更や別の端末へ移すとき用。読み込むと、保有株・気になる・表示設定までそのまま戻ります。']
+  ledger: ['投資台帳（CSV）', 'iDeCo・NISA・保有株式の月ごとの記録、入出金、評価額、証券などを1つの表に。'],
+  backup: ['丸ごとバックアップ（JSON）', '機種変更や別の端末へ移すとき用。読み込むと、保有株・気になる・投資台帳・表示設定までそのまま戻ります。']
 };
 function openSaveSheet() {
   let box = $('#saveSheet');
   if (!box) { box = document.createElement('div'); box.id = 'saveSheet'; box.className = 'sheet-wrap'; document.body.appendChild(box); }
-  const n = { hold: Object.keys(S.hold).length, watch: S.watch.length + S.topics.length, backup: 1 };
+  const n = { hold: Object.keys(S.hold).length, watch: S.watch.length + S.topics.length, ledger: ledgerBook()?.ledgers?.length || 0, backup: 1 };
   box.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sv-h"><div class="sheet-grip"></div><h2 id="sv-h">データを保存</h2><p class="hint">保存する内容を選んでください。</p><div class="sheet-actions">' +
     Object.entries(SAVE_KINDS).map(([k, [l, d]]) => '<button class="btn save-opt" data-saveas="' + k + '"' + (n[k] ? '' : ' disabled') + '><b>' + l + '</b><small>' + (n[k] ? d : 'まだ登録がありません') + '</small></button>').join('') +
     '</div><div class="btns"><button class="btn" data-saveclose="1">閉じる</button></div></div>';
@@ -496,6 +497,29 @@ function watchCSV() {
   for (const tp of S.topics) rows.push(['テーマ', tp, tp, '', '', '', '', '']);
   return toCSV(rows);
 }
+const LEDGER_PREFIX = 'out-invest-ledger';
+function ledgerBook() { try { return JSON.parse(localStorage.getItem(LEDGER_PREFIX + '-v2') || 'null'); } catch (e) { return null; } }
+function ledgerStore() {
+  const o = {};
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LEDGER_PREFIX)) o[k] = localStorage.getItem(k); } } catch (e) {}
+  return o;
+}
+function ledgerCSV() {
+  const FL = { in: '入金', out: '出金', div: '配当' };
+  const rows = [['台帳', '口座', '種類', '日付・年月', '内容', '投資額・金額（円）', '損益（円）', '評価額（円）', '取得額（円）', 'メモ']];
+  for (const lg of ledgerBook()?.ledgers || []) {
+    const t = lg.title || '投資台帳';
+    for (const tab of lg.data?.tabs || []) {
+      const a = tab.name;
+      for (const [ym, r] of Object.entries(tab.months || {}).sort()) rows.push([t, a, '月ごとの記録', ym, '', r.amount, r.cum ?? r.profit, '', '', r.cum != null ? '損益は評価損益の累計' : '']);
+      for (const e of tab.evals || []) rows.push([t, a, '評価額の記録', e.date, '', e.total ?? '', e.value ?? '', e.worth ?? (e.total != null && e.value != null ? e.total + e.value : ''), '', '']);
+      for (const f of (tab.flows || []).slice().sort((x, y) => x.date.localeCompare(y.date))) rows.push([t, a, '入出金', f.date, FL[f.type] || f.type, f.amount, '', '', '', f.note || '']);
+      for (const it of tab.items || []) rows.push([t, a, '証券など', '', it.name + '（' + it.kind + '）', '', it.cost != null ? it.value - it.cost : '', it.value, it.cost ?? '', '']);
+      for (const sc of tab.schedule || []) rows.push([t, a, '毎月の拠出額', sc.from, 'この月から', sc.amount, '', '', '', '']);
+    }
+  }
+  return toCSV(rows);
+}
 async function saveFile(name, text, type) {
   const blob = new Blob([text], { type });
   const file = typeof File === 'function' ? new File([blob], name, { type }) : null;
@@ -512,7 +536,8 @@ async function saveData(kind) {
   const d = todayJST(), base = 'o-ut-kabu_';
   const [name, text, type] = kind === 'hold' ? [base + '保有株_' + d + '.csv', holdCSV(), 'text/csv']
     : kind === 'watch' ? [base + '気になる_' + d + '.csv', watchCSV(), 'text/csv']
-    : [base + 'バックアップ_' + d + '.json', JSON.stringify({ app: 'o-utのなんちゃって株式解析', savedAt: new Date().toISOString(), ...S }, null, 1), 'application/json'];
+    : kind === 'ledger' ? [base + '投資台帳_' + d + '.csv', ledgerCSV(), 'text/csv']
+    : [base + 'バックアップ_' + d + '.json', JSON.stringify({ app: 'o-utのなんちゃって株式解析', savedAt: new Date().toISOString(), ...S, ledgerStore: ledgerStore() }, null, 1), 'application/json'];
   if ($('#saveSheet')) $('#saveSheet').hidden = true;
   if (await saveFile(name, text, type)) toast('「' + name + '」を保存しました。');
 }
@@ -534,8 +559,13 @@ const toNum = v => parseFloat(String(v ?? '').replace(/[,，円$＄\s]/g, ''));
 function importData(fname, text) {
   if (/\.json$/i.test(fname) || /^\s*\{/.test(text)) {
     const d = JSON.parse(text); if (!Array.isArray(d.watch)) throw new Error('バックアップの形ではありません');
-    delete d.app; delete d.savedAt; S = { ...S, ...d };
-    return 'バックアップを読み込みました（保有株 ' + Object.keys(S.hold).length + '件・気になる ' + S.watch.length + '件）。';
+    const ls = d.ledgerStore; delete d.app; delete d.savedAt; delete d.ledgerStore; S = { ...S, ...d };
+    let lgMsg = '';
+    if (ls && typeof ls === 'object' && Object.keys(ls).length) {
+      for (const [k, v] of Object.entries(ls)) if (k.startsWith(LEDGER_PREFIX) && typeof v === 'string') try { localStorage.setItem(k, v); } catch (e) {}
+      $('#ledgerHost').innerHTML = ''; lgMsg = '・投資台帳';
+    }
+    return 'バックアップを読み込みました（保有株 ' + Object.keys(S.hold).length + '件・気になる ' + S.watch.length + '件' + lgMsg + '）。';
   }
   const rows = parseCSV(text); if (rows.length < 2) throw new Error('中身がありません');
   const head = rows[0].map(h => h.trim()), col = n => head.findIndex(h => h.startsWith(n));
@@ -651,7 +681,7 @@ function renderSettings() {
     '<p class="hint">iPhoneでは「ファイル」アプリから開くとボタンが動かないため、iPhoneはホーム画面に追加して使うのがおすすめです（一度開いたデータは電波がなくても表示されます）。</p></article>';
   h += '<article class="group"><h2>文字の大きさ</h2><div class="btns"><button class="btn primary" data-fontpick="1">今の大きさ：' + FONT[S.font || 'm'][0] + '（変える）</button></div></article>';
   h += '<article class="group"><h2>表示</h2><div class="btns" role="group" aria-label="配色">' + [['auto', '端末に合わせる'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => '<button class="btn' + (S.theme === v ? ' primary' : '') + '" data-theme-set="' + v + '">' + l + '</button>').join('') + '</div></article>';
-  h += '<article class="group"><h2>データ保存</h2><p>保有株・気になる銘柄・気になるテーマの記録はこの端末だけに入っています。表計算ソフトで開けるCSVか、別の端末へ移すためのバックアップとして、iPhone・iPad・パソコンに保存できます。</p>' +
+  h += '<article class="group"><h2>データ保存</h2><p>保有株・気になる銘柄・気になるテーマ・投資台帳の記録はこの端末だけに入っています。表計算ソフトで開けるCSVか、別の端末へ移すためのバックアップとして、iPhone・iPad・パソコンに保存できます。</p>' +
     '<div class="btns"><button class="btn primary" data-savesheet="1">データを保存する</button><label class="btn" for="importFile">保存したデータを読み込む</label><input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>' +
     '<p class="hint">iPhone・iPadでは共有メニューが開くので「\"ファイル\"に保存」を選びます。パソコンでは「ダウンロード」フォルダに保存されます。</p></article>';
   h += '<p class="foot">株価はYahoo Financeの日足データ（遅延・非公式取得）で、リアルタイムではありません。統計的な参考レンジやAIまとめは売買の推奨ではありません。</p>';
@@ -761,17 +791,27 @@ function closeDetail() { $('#detail').hidden = true; document.body.style.overflo
 
 /* ---------- navigation ---------- */
 let active = 'today';
-function renderActive() { ({ today: renderToday, search: runSearch, hold: renderHold, interest: renderInterest, settings: renderSettings })[active](); }
+function renderActive() { ({ today: renderToday, search: runSearch, hold: renderHold, interest: renderInterest, ledger: renderLedger, settings: renderSettings })[active](); }
+/* 台帳タブ：同じサイトの投資台帳を中に表示（記録は同じ端末の保存領域を共有） */
+function renderLedger() {
+  const host = $('#ledgerHost');
+  if (!host.querySelector('iframe')) host.innerHTML = '<iframe class="ledger-frame" src="./ledger/?embed=1" title="o-UT 投資台帳"></iframe>';
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.from !== 'ledger') return;
+  if (e.data.tab) showTab(e.data.tab);
+});
 function showTab(t) {
   active = t;
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('is-active', s.id === 'tab-' + t));
   document.querySelectorAll('.tabs button').forEach(b => { b.classList.toggle('is-active', b.dataset.tab === t); b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'); });
+  document.body.classList.toggle('ledger-on', t === 'ledger');
   renderActive(); window.scrollTo(0, 0);
   if (t === 'search') { loadMaster(); setTimeout(() => $('#q').focus(), 50); }
 }
 function route() {
   const p = new URLSearchParams(location.hash.slice(1)), k = p.get('s') || '';
-  const tb = p.get('tab'); if (tb && ['today', 'search', 'hold', 'interest', 'settings'].includes(tb)) { showTab(tb); history.replaceState(null, '', location.pathname); return; }
+  const tb = p.get('tab'); if (tb && ['today', 'search', 'hold', 'interest', 'ledger', 'settings'].includes(tb)) { showTab(tb); history.replaceState(null, '', location.pathname); return; }
   if (/^(JP|US|INDEX):[\^A-Z0-9.-]{1,12}$/.test(k)) openDetail(k, p.get('n') || ''); else if (!$('#detail').hidden) closeDetail();
 }
 document.addEventListener('click', ev => {
@@ -791,7 +831,7 @@ document.addEventListener('click', ev => {
   const ch = ev.target.closest('[data-choose]');
   if (ch) { openChooser(ch.dataset.choose, ch.dataset.name); return; }
   const gt = ev.target.closest('[data-goto]');
-  if (gt) { showTab(gt.dataset.goto); return; }
+  if (gt) { ev.preventDefault(); if (!$('#detail').hidden) history.back(); showTab(gt.dataset.goto); return; }
   if (chooseKey) {
     const st = chooseKey;
     if (ev.target.id === 'chClose' || ev.target.id === 'chooser') { closeChooser(); return; }

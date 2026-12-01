@@ -167,7 +167,7 @@ details.src small{display:block;color:var(--faint)}
 .field input,.input{width:100%;min-height:44px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:0 12px;font-size:16px}
 
 /* bottom tabs */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(6,1fr);
   background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;height:var(--tabh);justify-content:center;border:0;background:none;
@@ -270,3 +270,8 @@ button.chip{cursor:pointer;color:inherit;font-family:inherit;font-size:13px}
 .save-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;height:auto;padding:12px 14px}
 .save-opt small{font-size:12px;color:var(--sub);font-weight:400;line-height:1.5}
 .save-opt[disabled]{opacity:.5}
+/* 台帳タブ：投資台帳（./ledger/）をそのまま中に表示 */
+body.ledger-on .top{display:none}
+body.ledger-on{padding-bottom:0}
+.ledger-frame{position:fixed;left:0;right:0;top:env(safe-area-inset-top);width:100%;height:calc(100vh - var(--tabh) - env(safe-area-inset-bottom) - env(safe-area-inset-top));height:calc(100dvh - var(--tabh) - env(safe-area-inset-bottom) - env(safe-area-inset-top));border:0;background:var(--paper);z-index:4}
+@media (max-width:380px){.tabs button{font-size:10px}.tabs svg{width:22px;height:22px}}
