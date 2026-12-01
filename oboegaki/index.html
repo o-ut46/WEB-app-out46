@@ -35,8 +35,8 @@ header{position:sticky;top:0;z-index:20;background:var(--accent);color:#fff;padd
 .hbtn{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 11px;font-weight:800;font-size:13.5px;cursor:pointer;white-space:nowrap}
 .hbtn.fs{padding:6px 10px;font-family:Georgia,serif}
 /* tabs (bottom) */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-nav.tabs button{border:0;background:none;border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+nav.tabs button{border:0;background:none;border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
 nav.tabs button i{font-style:normal;font-size:21px;line-height:1.2}
 nav.tabs button[aria-selected=true]{background:var(--soft);color:var(--accent)}
 /* page */
@@ -112,6 +112,29 @@ main{padding:14px 0}
 .blk-h button{border:1px solid var(--line);background:var(--paper);border-radius:8px;width:34px;height:34px;cursor:pointer}
 .blk input{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 10px;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#2a1d17;color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;z-index:200;font-size:15px;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* stem */
+.sg-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.sg-file{display:inline-block;cursor:pointer}
+.sg-go{width:100%;padding:13px}.sg-go:disabled,.sg-file:has(input:disabled){opacity:.5}
+.sg-note{font-size:.8rem;color:var(--muted);margin:0 0 8px}
+.f input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent)}
+.sg-prog{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}
+.sg-prog div{height:100%;background:var(--accent);transition:width .3s}
+.sg-err{border-color:var(--warn)}
+.sg-tr{display:flex;gap:8px;align-items:center}
+.sg-tr .add{flex:1}
+.btn[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.sg-seek{display:flex;align-items:center;gap:8px;margin-top:10px;font:700 .8rem ui-monospace,Menlo,monospace;color:var(--muted)}
+.sg-seek input{flex:1;accent-color:var(--accent)}
+.sg-st{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;border-top:1px dashed var(--line);padding:8px 0}
+.sg-st input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.sg-st.off .sg-nm{opacity:.4}.sg-st.off input{opacity:.4}
+.sg-nm{display:flex;align-items:center;gap:6px;min-width:0}
+.sg-nm i{font-style:normal;font-size:1.3rem}
+.sg-nm span{min-width:0}.sg-nm b{white-space:nowrap}.sg-nm small{display:block;color:var(--muted);font-size:.7rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-b{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 10px;font-weight:800;font-size:.82rem;cursor:pointer}
+.sg-b[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sg-help summary{cursor:pointer}.sg-help ul{margin:8px 0 0;padding-left:1.2em;font-size:.84rem}.sg-help li{margin:3px 0}
 footer{color:var(--muted);font-size:.78rem;margin:24px 0 8px}
 footer details{margin-top:8px}
 </style>
@@ -123,7 +146,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.3<span>2026.11.23</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4<span>2026.12.01</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -132,6 +155,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4（2026.12.01）「🎚️ パート分け」を追加。取り込んだ曲をAI（HTDemucs）でボーカル・ドラム・ベース・その他に分けて、消す／これだけ聴く／音量調整／WAV保存ができるように</li>
     <li>Ver.3（2026.11.23）「調号の覚え方」の要約メモと、参考ページ（かのんピアノ教室）・ギターと音楽理論のカードを「見たいところ」に追加</li>
     <li>Ver.2（2026.11.22）文字の大きさを6段階で変えられるように（右上の「Aa」）</li>
     <li>Ver.1（2026.11.22）作成。メモ、見たいところリスト、弦の在庫管理、HX Stompのプリセットリスト。ほかのO-UTアプリと行き来できるように</li>
@@ -143,6 +167,7 @@ footer details{margin-top:8px}
   <button role="tab" data-t="link"><i>📌</i>見たいところ</button>
   <button role="tab" data-t="str"><i>🎸</i>弦の在庫</button>
   <button role="tab" data-t="hx"><i>🎛️</i>HXリスト</button>
+  <button role="tab" data-t="stem"><i>🎚️</i>パート分け</button>
 </nav>
 
 <script>
@@ -202,7 +227,7 @@ var tab=D.ui.tab||"memo";
 function setTab(t){tab=t;D.ui.tab=t;save();$$("nav.tabs button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.t===t)});render();scrollTo(0,0)}
 $$("nav.tabs button").forEach(function(b){b.addEventListener("click",function(){setTab(b.dataset.t)})});
 var q={memo:"",link:""};
-function render(){var v=$("#view");({memo:rMemo,link:rLink,str:rStr,hx:rHx}[tab]||rMemo)(v)}
+function render(){var v=$("#view");({memo:rMemo,link:rLink,str:rStr,hx:rHx,stem:rStem}[tab]||rMemo)(v)}
 
 /* ================= メモ ================= */
 function rMemo(v){
@@ -416,12 +441,218 @@ function takeAdd(){var h=location.hash;if(h.indexOf("#add?")!==0)return;var p=ne
  var u=safeUrl(p.get("u")||"");var t=(p.get("t")||"").slice(0,80);
  setTab("link");editLink(null,{app:app,u:u,t:t})}
 addEventListener("hashchange",takeAdd);
+/* ================= パート分け再生 ================= */
+/* AI: Meta HTDemucs（MIT）を demucs-web（MIT, timcsy）の ONNX 版で、ONNX Runtime Web を使ってこの端末の中だけで動かす */
+var ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.all.mjs";
+var DMX_URL="https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/processor.js";
+var DMC_URL="https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/constants.js";
+var MODEL_URL="https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx";
+var MODEL_CACHE="oboegaki-stem-model-v1";
+var SR=44100;
+var STEMS=[{k:"vocals",ic:"🎤",n:"ボーカル"},{k:"drums",ic:"🥁",n:"ドラム"},{k:"bass",ic:"🎸",n:"ベース"},{k:"other",ic:"🎹",n:"その他",s:"ギター・鍵盤など"}];
+var LENS=[{v:30,l:"30秒",s:"まず試すならこれ"},{v:60,l:"1分"},{v:120,l:"2分"},{v:180,l:"3分"},{v:0,l:"最後まで",s:"長い曲はiPhoneだと止まることがあります"}];
+var MIXES=[
+ {v:"all",ic:"🎶",l:"全部",s:"4つとも鳴らす",m:{}},
+ {v:"karaoke",ic:"🎤",l:"カラオケ",s:"ボーカルだけ消す",m:{vocals:1}},
+ {v:"novocal",ic:"🗣️",l:"ボーカルだけ",s:"歌だけ聴く",o:"vocals"},
+ {v:"guitar",ic:"🎸",l:"ギター練習用",s:"「その他」を消して自分で弾く",m:{other:1}},
+ {v:"nobass",ic:"🎸",l:"ベース練習用",s:"ベースだけ消す",m:{bass:1}},
+ {v:"nodrum",ic:"🥁",l:"ドラム練習用",s:"ドラムだけ消す",m:{drums:1}},
+ {v:"bass",ic:"🔈",l:"ベースだけ",s:"ベースラインを聴き取る",o:"bass"},
+ {v:"drums",ic:"🔈",l:"ドラムだけ",s:"リズムを聴き取る",o:"drums"},
+ {v:"other",ic:"🔈",l:"その他だけ",s:"ギター・鍵盤を聴き取る",o:"other"}];
+var S={name:"",src:null,start:0,len:60,busy:false,cancel:false,pct:0,msg:"",bufs:null,bName:"",bStart:0,
+ vol:{vocals:1,drums:1,bass:1,other:1},mute:{},solo:{},mix:"all",loop:false,playing:false,pos:0,t0:0,nodes:null,gains:null,ctx:null,raf:0,backend:"",took:0,cached:null,err:""};
+var ORT=null,DMX=null,DMC=null,SESSION=null,wakeLk=null;
+
+function fmtT(s){s=Math.max(0,s||0);var m=Math.floor(s/60),x=Math.floor(s%60);return m+":"+("0"+x).slice(-2)}
+function getCtx(){if(!S.ctx){var C=window.AudioContext||window.webkitAudioContext;S.ctx=new C();S.gains={};
+ STEMS.forEach(function(s){var g=S.ctx.createGain();g.connect(S.ctx.destination);S.gains[s.k]=g})}return S.ctx}
+function checkCached(){if(S.cached!==null||!window.caches)return;caches.open(MODEL_CACHE).then(function(c){return c.match(MODEL_URL)}).then(function(r){S.cached=!!r;if(tab==="stem"&&!S.busy)render()}).catch(function(){S.cached=false})}
+
+async function decodeFile(f){
+ var ab=await f.arrayBuffer();var ctx=getCtx();
+ var b=await new Promise(function(res,rej){var p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
+ if(b.sampleRate!==SR||b.numberOfChannels!==2){
+  var OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  var oc=new OC(2,Math.ceil(b.duration*SR),SR);var s=oc.createBufferSource();s.buffer=b;s.connect(oc.destination);s.start(0);
+  b=await oc.startRendering()}
+ return b}
+
+function setP(p,m){S.pct=p;if(m!=null)S.msg=m;var b=$("#sgBar"),t=$("#sgMsg");if(b)b.style.width=Math.round(p*100)+"%";if(t)t.textContent=S.msg}
+async function getModelBuffer(){
+ var cache=null;try{cache=await caches.open(MODEL_CACHE)}catch(e){}
+ if(cache){var hit=await cache.match(MODEL_URL);if(hit){setP(1,"保存済みのAIモデルを読み込み中…");return await hit.arrayBuffer()}}
+ setP(0,"AIモデルをダウンロード中…（初回だけ・約172MB）");
+ var r=await fetch(MODEL_URL);if(!r.ok)throw new Error("AIモデルを取得できませんでした（"+r.status+"）");
+ var total=+r.headers.get("Content-Length")||172e6;var rd=r.body.getReader(),chunks=[],got=0;
+ for(;;){var x=await rd.read();if(x.done)break;chunks.push(x.value);got+=x.value.length;
+  setP(Math.min(1,got/total),"AIモデルをダウンロード中… "+Math.round(got/1048576)+" / "+Math.round(total/1048576)+"MB（初回だけ）");
+  if(S.cancel){try{rd.cancel()}catch(e){}throw new Error("cancel")}}
+ var blob=new Blob(chunks);chunks=null;
+ if(cache){try{await cache.put(MODEL_URL,new Response(blob,{headers:{"Content-Type":"application/octet-stream"}}));S.cached=true}catch(e){}}
+ return await blob.arrayBuffer()}
+async function loadEngine(){
+ if(SESSION)return;
+ setP(0,"部品を読み込み中…");
+ ORT=ORT||await import(ORT_URL);DMX=DMX||await import(DMX_URL);DMC=DMC||await import(DMC_URL);
+ ORT.env.wasm.numThreads=self.crossOriginIsolated?Math.min(4,navigator.hardwareConcurrency||2):1;
+ var gpu=false;if(navigator.gpu){try{gpu=!!(await navigator.gpu.requestAdapter())}catch(e){}}
+ var buf=await getModelBuffer();if(S.cancel)throw new Error("cancel");
+ setP(1,"AIモデルを準備中…（1分ほどかかることがあります）");await new Promise(function(r){setTimeout(r,30)});
+ var opt={graphOptimizationLevel:"basic",enableCpuMemArena:false,enableMemPattern:false};
+ if(gpu){try{SESSION=await ORT.InferenceSession.create(buf,Object.assign({executionProviders:["webgpu"]},opt));S.backend="GPU（WebGPU）"}catch(e){SESSION=null}}
+ if(!SESSION){SESSION=await ORT.InferenceSession.create(buf,Object.assign({executionProviders:["wasm"]},opt));S.backend="CPU（WebAssembly）"}}
+
+async function separate(){
+ var C=DMC.CONSTANTS,T=C.TRAINING_SAMPLES,BINS=C.MODEL_SPEC_BINS,FR=C.MODEL_SPEC_FRAMES,ORD=C.TRACKS;
+ var src=S.src,s0=Math.min(Math.floor(S.start*SR),Math.max(0,src.length-SR));
+ var n=S.len?Math.min(S.len*SR,src.length-s0):src.length-s0;
+ var L=src.getChannelData(0).subarray(s0,s0+n),R=src.getChannelData(1).subarray(s0,s0+n);
+ var ctx=getCtx(),out={},W=new Float32Array(n);
+ ORD.forEach(function(k){out[k]=ctx.createBuffer(2,n,SR)});
+ var OL=ORD.map(function(k){return out[k].getChannelData(0)}),OR=ORD.map(function(k){return out[k].getChannelData(1)});
+ var stride=Math.floor(T*(1-C.SEGMENT_OVERLAP)),total=Math.max(1,Math.ceil((n-T)/stride)+1),seg=0,t0=Date.now();
+ for(var start=0;start<n;start+=stride){
+  if(S.cancel)throw new Error("cancel");
+  var len=Math.min(start+T,n)-start;
+  var sl=new Float32Array(T),sr=new Float32Array(T);sl.set(L.subarray(start,start+len));sr.set(R.subarray(start,start+len));
+  var inp=DMX.prepareModelInput(sl,sr);var feeds={};
+  feeds[SESSION.inputNames[0]]=new ORT.Tensor("float32",inp.waveform,[1,2,T]);
+  if(SESSION.inputNames.length>1)feeds[SESSION.inputNames[1]]=new ORT.Tensor("float32",inp.magSpec,[1,4,BINS,FR]);
+  var res=await SESSION.run(feeds),td=null,ts=null,fd=null;
+  SESSION.outputNames.forEach(function(nm){var t=res[nm];if(t.dims.length===4&&t.dims[2]===2){td=t.data;ts=t.dims}else if(t.dims.length===5&&t.dims[2]===4)fd=t.data});
+  if(!td)throw new Error("AIの出力を読み取れませんでした");
+  var nc=ts[2],sm=ts[3],specs=fd?DMX.standaloneMask(fd):null;
+  for(var t=0;t<4;t++){
+   var fo=specs?DMX.standaloneIspec(specs[t],T):null,base=t*nc*sm;
+   for(var i=0;i<len;i++){
+    var w=Math.min(Math.min(i/(stride*.5),1),Math.min((len-i)/(stride*.5),1));
+    var lv=td[base+i]+(fo?fo.left[i]||0:0),rv=td[base+sm+i]+(fo?fo.right[i]||0:0);
+    OL[t][start+i]+=lv*w;OR[t][start+i]+=rv*w}}
+  for(var j=0;j<len;j++)W[start+j]+=Math.min(Math.min(j/(stride*.5),1),Math.min((len-j)/(stride*.5),1));
+  seg++;var el=(Date.now()-t0)/1000,eta=el/seg*(total-seg);
+  setP(seg/total,"分けています… "+seg+" / "+total+"（残り約"+fmtT(eta)+"）");
+  await new Promise(function(r){setTimeout(r,0)})}
+ for(var t2=0;t2<4;t2++)for(var k=0;k<n;k++)if(W[k]>0){OL[t2][k]/=W[k];OR[t2][k]/=W[k]}
+ return out}
+
+async function runStem(){
+ if(S.busy||!S.src)return;
+ stopPlay();S.busy=true;S.cancel=false;S.err="";S.pct=0;S.msg="準備中…";render();
+ try{if(navigator.wakeLock)wakeLk=await navigator.wakeLock.request("screen")}catch(e){}
+ var t0=Date.now();
+ try{await loadEngine();setP(0,"分けています…");var out=await separate();
+  S.bufs=out;S.bName=S.name;S.bStart=S.start;S.pos=0;S.took=(Date.now()-t0)/1000;toast("分け終わりました")}
+ catch(e){if(String(e&&e.message)!=="cancel"){S.err=(e&&e.message)||String(e);console.error(e)}else toast("中止しました")}
+ S.busy=false;try{if(wakeLk)wakeLk.release()}catch(e){}wakeLk=null;render();var pl=$("#sgPlay");if(pl&&!S.err&&tab==="stem")pl.scrollIntoView({block:"center",behavior:"smooth"})}
+
+/* ---- 再生 ---- */
+function dur(){return S.bufs?S.bufs.vocals.duration:0}
+function curPos(){if(!S.playing)return S.pos;var p=getCtx().currentTime-S.t0;var d=dur();return S.loop&&d?p%d:Math.min(d,p)}
+function applyGains(){if(!S.gains)return;var anySolo=STEMS.some(function(s){return S.solo[s.k]});
+ STEMS.forEach(function(s){var on=!S.mute[s.k]&&(!anySolo||S.solo[s.k]);var g=S.gains[s.k].gain,c=getCtx();
+  try{g.setTargetAtTime(on?S.vol[s.k]:0,c.currentTime,.015)}catch(e){g.value=on?S.vol[s.k]:0}})}
+function stopNodes(){if(S.nodes)STEMS.forEach(function(s){var n=S.nodes[s.k];if(n){n.onended=null;try{n.stop()}catch(e){}try{n.disconnect()}catch(e){}}});S.nodes=null}
+function play(){if(!S.bufs)return;var ctx=getCtx();if(ctx.resume)ctx.resume();stopNodes();
+ if(S.pos>=dur()-.05)S.pos=0;var at=ctx.currentTime+.06,first=null;S.nodes={};
+ STEMS.forEach(function(s){var n=ctx.createBufferSource();n.buffer=S.bufs[s.k];n.loop=S.loop;n.connect(S.gains[s.k]);n.start(at,S.pos);S.nodes[s.k]=n;first=first||n});
+ first.onended=function(){if(S.nodes&&S.nodes.vocals===first){S.playing=false;S.pos=0;stopNodes();uiPlay()}};
+ S.t0=at-S.pos;S.playing=true;applyGains();uiPlay();tick()}
+function pause(){S.pos=curPos();stopNodes();S.playing=false;uiPlay()}
+function stopPlay(){stopNodes();S.playing=false;S.pos=0;uiPlay()}
+function seek(p){var was=S.playing;if(was){stopNodes();S.playing=false}S.pos=Math.max(0,Math.min(dur(),p));if(was)play();else uiPlay()}
+function tick(){cancelAnimationFrame(S.raf);if(!S.playing)return;var p=curPos(),sk=$("#sgSeek"),tt=$("#sgNow");
+ if(sk&&!sk._drag)sk.value=p;if(tt)tt.textContent=fmtT(p);S.raf=requestAnimationFrame(tick)}
+function uiPlay(){var b=$("#sgPlay");if(b)b.textContent=S.playing?"⏸ 一時停止":"▶ 再生";var sk=$("#sgSeek");if(sk&&!sk._drag)sk.value=curPos();var tt=$("#sgNow");if(tt)tt.textContent=fmtT(curPos())}
+function setMix(v){var m=MIXES.find(function(x){return x.v===v})||MIXES[0];S.mix=m.v;S.mute={};S.solo={};
+ if(m.o)S.solo[m.o]=true;else Object.keys(m.m||{}).forEach(function(k){S.mute[k]=true});applyGains()}
+
+/* ---- WAV で保存 ---- */
+function toWav(buf){var n=buf.length,ch=2,bl=ch*2,size=44+n*bl,ab=new ArrayBuffer(size),v=new DataView(ab);
+ function w(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
+ w(0,"RIFF");v.setUint32(4,size-8,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);
+ v.setUint32(24,SR,true);v.setUint32(28,SR*bl,true);v.setUint16(32,bl,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*bl,true);
+ var a=buf.getChannelData(0),b=buf.getChannelData(1),o=44;
+ for(var i=0;i<n;i++){var x=Math.max(-1,Math.min(1,a[i])),y=Math.max(-1,Math.min(1,b[i]));
+  v.setInt16(o,x<0?x*32768:x*32767,true);v.setInt16(o+2,y<0?y*32768:y*32767,true);o+=4}
+ return new Blob([ab],{type:"audio/wav"})}
+async function saveStem(k){var st=STEMS.find(function(s){return s.k===k});
+ var base=(S.bName||"曲").replace(/\.[^.]+$/,"").replace(/[\\/:*?"<>|]/g,"_").slice(0,40);
+ var nm=base+"_"+st.n+".wav",blob=toWav(S.bufs[k]);
+ try{var f=new File([blob],nm,{type:"audio/wav"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:nm});return}}catch(e){if(e&&e.name==="AbortError")return}
+ var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},6e4)}
+
+/* ---- 画面 ---- */
+function rStem(v){
+ checkCached();
+ var D0=S.src?S.src.duration:0,lenS=S.len?Math.min(S.len,D0-S.start):D0-S.start;
+ var h='<div class="ptitle"><h2>🎚️ パート分け再生</h2></div>'+
+ '<p class="lead">曲を取り込むと、AIが<b>ボーカル・ドラム・ベース・その他</b>の4つに分けます。分けた音は1つずつ消したり、それだけを聴いたりできます。音はこの端末の中だけで処理され、どこにも送られません。</p>';
+ // 1. 曲
+ h+='<div class="card"><div class="sg-h"><b>① 曲を選ぶ</b></div>'+
+  '<label class="add sg-file">🎵 曲のファイルを選ぶ<input type="file" id="sgFile" accept="audio/*,video/mp4,video/quicktime,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.caf" hidden></label>'+
+  (S.src?'<div class="meta" style="margin-top:6px">📄 '+esc(S.name)+'（'+fmtT(D0)+'）</div>':'<div class="meta" style="margin-top:6px">「ファイル」アプリやミュージックから書き出した曲（mp3・m4a・wav など）が使えます。著作権で保護された配信曲（Apple Musicなど）は取り込めません。</div>')+'</div>';
+ // 2. 区間
+ if(S.src){
+  h+='<div class="card"><div class="sg-h"><b>② 分ける区間</b></div>'+
+  '<label class="f"><span>どこから：<b id="sgFrom">'+fmtT(S.start)+'</b></span><input type="range" id="sgStart" min="0" max="'+Math.max(0,Math.floor(D0-1))+'" step="1" value="'+Math.floor(S.start)+'"'+(S.busy?' disabled':'')+'></label>'+
+  '<div class="f"><span>長さ</span><button type="button" class="pick" id="sgLen"'+(S.busy?' disabled':'')+'><span>'+esc((LENS.find(function(x){return x.v===S.len})||LENS[0]).l)+'（'+fmtT(S.start)+'〜'+fmtT(S.start+lenS)+'）</span></button></div>'+
+  (S.cached?'':'<p class="sg-note">⚠️ 初回だけAIモデル（約172MB）をダウンロードします。Wi-Fiでどうぞ。2回目からは端末に保存したものを使います。</p>')+
+  '<p class="sg-note">⏱ iPhoneでは1分の区間に数分かかることがあります。処理中は画面を開いたままにしてください。まずは30秒〜1分で試すのがおすすめです。</p>'+
+  '<button type="button" class="add sg-go" id="sgGo"'+(S.busy?' disabled':'')+'>✂️ 4つのパートに分ける</button></div>'}
+ // 進み具合
+ if(S.busy)h+='<div class="card"><div class="sg-prog"><div id="sgBar" style="width:'+Math.round(S.pct*100)+'%"></div></div><div class="meta" id="sgMsg" style="margin:6px 0">'+esc(S.msg)+'</div><button type="button" class="btn danger" id="sgStop">中止</button></div>';
+ if(S.err)h+='<div class="card sg-err"><b>うまく分けられませんでした</b><div class="meta">'+esc(S.err)+'</div><div class="meta">区間を短くするか、ほかのアプリを閉じてからもう一度お試しください。</div></div>';
+ // 3. 再生
+ if(S.bufs){var d=dur();
+  h+='<div class="card"><div class="sg-h"><b>③ 聴く</b><span class="meta">'+esc(S.bName)+' '+fmtT(S.bStart)+'〜'+fmtT(S.bStart+d)+'</span></div>'+
+  '<div class="sg-tr"><button type="button" class="add" id="sgPlay">'+(S.playing?"⏸ 一時停止":"▶ 再生")+'</button><button type="button" class="btn" id="sgRw" aria-label="最初に戻る">⏮</button>'+
+  '<button type="button" class="btn" id="sgLoop" aria-pressed="'+S.loop+'">🔁 くり返し</button></div>'+
+  '<div class="sg-seek"><span id="sgNow">'+fmtT(curPos())+'</span><input type="range" id="sgSeek" min="0" max="'+d.toFixed(2)+'" step="0.1" value="'+curPos().toFixed(2)+'" aria-label="再生位置"><span>'+fmtT(d)+'</span></div>'+
+  '<button type="button" class="pick" id="sgMix" style="margin:8px 0"><span>🎧 聴き方：'+esc((MIXES.find(function(x){return x.v===S.mix})||{l:"自分で調整"}).l)+'</span></button>';
+  var anySolo=STEMS.some(function(s){return S.solo[s.k]});
+  STEMS.forEach(function(s){var on=!S.mute[s.k]&&(!anySolo||S.solo[s.k]);
+   h+='<div class="sg-st'+(on?'':' off')+'"><div class="sg-nm"><i>'+s.ic+'</i><span><b>'+s.n+'</b>'+(s.s?'<small>'+s.s+'</small>':'')+'</span></div>'+
+   '<button type="button" class="sg-b" data-mute="'+s.k+'" aria-pressed="'+!!S.mute[s.k]+'">消す</button>'+
+   '<button type="button" class="sg-b" data-solo="'+s.k+'" aria-pressed="'+!!S.solo[s.k]+'">これだけ</button>'+
+   '<button type="button" class="sg-b" data-save="'+s.k+'" aria-label="'+s.n+'をWAVで保存">💾</button>'+
+   '<input type="range" min="0" max="1.5" step="0.05" value="'+S.vol[s.k]+'" data-vol="'+s.k+'" aria-label="'+s.n+'の音量"></div>'});
+  h+='<div class="meta" style="margin-top:6px">処理：'+esc(S.backend)+'・かかった時間 '+fmtT(S.took)+'。分けた音はアプリを閉じると消えます。残したいパートは 💾 で保存してください。</div></div>'}
+ h+='<details class="card sg-help"><summary><b>しくみと注意</b></summary><ul>'+
+  '<li>Meta（Facebook）が公開している音源分離AI「HTDemucs」を、ブラウザで動く形にしたもの（demucs-web）を使っています。曲が外に送られることはありません。</li>'+
+  '<li>きれいに分かれないこともあります。特に「その他」にはギター・ピアノ・シンセなどがまとめて入ります。</li>'+
+  '<li>iPhoneのメモリが足りないとページが再読み込みされることがあります。そのときは区間を短くしてください。</li>'+
+  '<li>自分の練習用に使ってください。分けた音を公開・配布すると著作権の問題になることがあります。</li>'+
+  '<li>出典：<a href="https://github.com/facebookresearch/demucs" target="_blank" rel="noopener">facebookresearch/demucs</a>（MIT）・<a href="https://github.com/timcsy/demucs-web" target="_blank" rel="noopener">timcsy/demucs-web</a>（MIT）・<a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a></li>'+
+  '</ul></details>';
+ v.innerHTML=h;
+ var fi=$("#sgFile");if(fi)fi.onchange=async function(){var f=fi.files&&fi.files[0];if(!f)return;if(S.busy){toast("処理中は選べません");return}
+  stopPlay();S.err="";S.msg="";toast("曲を読み込み中…");
+  try{S.src=null;S.src=await decodeFile(f);S.name=f.name;S.start=0;if(S.len===0&&S.src.duration>240)S.len=60}catch(e){S.err="この曲は読み込めませんでした（"+((e&&e.message)||"形式に未対応")+"）"}render()};
+ var st=$("#sgStart");if(st)st.oninput=function(){S.start=+st.value;$("#sgFrom").textContent=fmtT(S.start);var lb=$("#sgLen span");var l2=S.len?Math.min(S.len,D0-S.start):D0-S.start;if(lb)lb.textContent=(LENS.find(function(x){return x.v===S.len})||LENS[0]).l+"（"+fmtT(S.start)+"〜"+fmtT(S.start+l2)+"）"};
+ var ln=$("#sgLen");if(ln)ln.onclick=function(){choose("分ける長さ",LENS,S.len,function(x){S.len=x;render()})};
+ var go=$("#sgGo");if(go)go.onclick=runStem;
+ var sp=$("#sgStop");if(sp)sp.onclick=function(){S.cancel=true;setP(S.pct,"中止しています…（いまの区切りが終わるまで待ちます）")};
+ if(!S.bufs)return;
+ $("#sgPlay").onclick=function(){S.playing?pause():play()};
+ $("#sgRw").onclick=function(){seek(0)};
+ $("#sgLoop").onclick=function(){S.loop=!S.loop;this.setAttribute("aria-pressed",S.loop);if(S.playing){var p=curPos();stopNodes();S.playing=false;S.pos=p;play()}};
+ var sk=$("#sgSeek");sk.addEventListener("pointerdown",function(){sk._drag=true});
+ sk.addEventListener("input",function(){$("#sgNow").textContent=fmtT(+sk.value)});
+ sk.addEventListener("change",function(){sk._drag=false;seek(+sk.value)});
+ $("#sgMix").onclick=function(){choose("聴き方を選ぶ",MIXES,S.mix,function(x){setMix(x);render()})};
+ $$("[data-mute]",v).forEach(function(b){b.onclick=function(){var k=b.dataset.mute;S.mute[k]=!S.mute[k];if(S.mute[k])S.solo[k]=false;S.mix="";applyGains();render()}});
+ $$("[data-solo]",v).forEach(function(b){b.onclick=function(){var k=b.dataset.solo;S.solo[k]=!S.solo[k];if(S.solo[k])S.mute[k]=false;S.mix="";applyGains();render()}});
+ $$("[data-save]",v).forEach(function(b){b.onclick=function(){saveStem(b.dataset.save)}});
+ $$("[data-vol]",v).forEach(function(r){r.oninput=function(){S.vol[r.dataset.vol]=+r.value;applyGains()}});
+ if(S.playing)tick()}
 
 /* ---- ピンチ・ダブルタップで画面全体が拡大しないように ---- */
 ["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
 
-setTab(["memo","link","str","hx"].indexOf(tab)>=0?tab:"memo");
+setTab(["memo","link","str","hx","stem"].indexOf(tab)>=0?tab:"memo");
 takeAdd();
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 })();
