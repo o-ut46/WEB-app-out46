@@ -60,6 +60,30 @@ input[type=range]{width:100%;margin:10px 0 0}
   #bizCtl .bt .s{display:none}
   #bizCtl .bt{flex:1}
 }
+/* 携帯（縦）：上のボタンを小さく1行に（横にずらせる）、時計を小さく、下のリストを低く */
+@media (orientation:portrait){
+  header{padding:calc(6px + env(safe-area-inset-top)) 10px 6px}
+  header .t .btn{padding:6px 10px;font-size:calc(13px*var(--fs,1))}
+  header .row{flex-wrap:nowrap;overflow-x:auto;margin-top:6px;gap:5px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  header .row::-webkit-scrollbar{display:none}
+  header .row .btn,header .row .chip{white-space:nowrap;flex:none;padding:5px 9px;font-size:calc(12px*var(--fs,1));border-radius:8px}
+  header .row .chip{border-radius:999px}
+  .clock{left:6px;top:6px;padding:4px 8px;border-radius:8px;font-size:calc(10px*var(--fs,1))}
+  #cdate{font-size:calc(10px*var(--fs,1))}
+  .clock b{font-size:calc(15px*var(--fs,1))}
+  .info{height:10vh;height:10dvh;min-height:64px}
+  .panel{padding-top:6px}
+  #bizCtl .bt b{font-size:calc(15px*var(--fs,1))}
+  #bizCtl .bt .btn{padding:6px 10px}
+  #bizCtl .bt .s,#bizCtl .bt br{display:none}
+  .vs{top:64px}
+}
+/* 地図をタップで全画面（もう一度タップか「✕」で戻る） */
+body.full header,body.full .panel{display:none!important}
+.fullx{position:absolute;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));z-index:700;display:none;padding:6px 12px;font-size:calc(13px*var(--fs,1))}
+body.full .fullx{display:block}
+body.full .clock{top:calc(6px + env(safe-area-inset-top))}
+body.full .vs{top:calc(60px + env(safe-area-inset-top))}
 .info .h{display:flex;justify-content:space-between;font-weight:700}
 .info .s{color:var(--sub);font-size:calc(13px*var(--fs,1))}
 .info a{color:var(--acc);font-weight:700}
@@ -112,7 +136,7 @@ body.embed .clock{top:8px;left:8px}
     <button class="btn fbtn" id="fM">月 ▼</button>
     <button class="btn fbtn" id="fW">曜日 ▼</button>
     <button class="btn fbtn" id="fH">祝日 ▼</button>
-    <button class="btn" id="bTile">地図：地理院（淡色） ▼</button>
+    <button class="btn" id="bTile">🗺 淡色 ▾</button>
   </div>
   <div class="row">
     <button class="chip on" data-layer="pick"><span class="dot g"></span>乗車地</button>
@@ -125,6 +149,7 @@ body.embed .clock{top:8px;left:8px}
   <div id="map"></div>
   <div class="clock"><div id="cdate">--/--</div><b id="clk">--:--:--</b><div><span id="st"></span>　<span id="el"></span></div></div>
   <button class="btn l fit" id="bFit">全体</button>
+  <button class="btn l fullx" id="bFull" aria-label="全画面を閉じる">✕ 戻る</button>
   <button class="btn l gpsb" id="bGps" hidden aria-label="現在地">📍</button>
   <div class="vs" id="bizVs" hidden aria-label="何分先を見るか"></div>
   <div class="empty" id="empty" hidden>表示する日報がありません。<br>「かいたくマップ」の地図タブにある<br>「詳しい地図で開く」から開いてください。</div>
@@ -225,7 +250,7 @@ const savePref=()=>{ try{ localStorage.setItem("out-nippo-map-pref", JSON.string
 const map=L.map("map",{zoomControl:false}).setView([35.68,139.74],12);
 L.control.zoom({position:"topright"}).addTo(map);
 let tile=null;
-function setTile(k){ if(tile) map.removeLayer(tile); const t=TILES[k]||TILES.pale; tile=L.tileLayer(t[1],{attribution:t[2],maxZoom:t[3]}).addTo(map); pref.tile=k; savePref(); $("#bTile").textContent=`地図：${t[0]} ▼`; }
+function setTile(k){ if(tile) map.removeLayer(tile); const t=TILES[k]||TILES.pale; tile=L.tileLayer(t[1],{attribution:t[2],maxZoom:t[3]}).addTo(map); pref.tile=k; savePref(); $("#bTile").textContent=`🗺 ${t[0].replace(/^地理院（(.*)）$/,"$1")} ▾`; }
 setTile(pref.tile);
 
 const st={day:null, ev:[], brk:[], base:0, end:60, T:0, band:"all", layers:{pick:true,drop:true,line:true,empty:true}, playing:false, raf:0, last:0, sel:null};
@@ -382,6 +407,11 @@ $("#bGps").onclick=()=>sheet("現在地（GPS）",[
   `<div class="s" style="color:var(--sub);font-size:13px;line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を青い点で出します。位置はこの端末の中だけで使い、どこにも送りません。このページを開いている間だけ使います。${GPS.pos?`<br>いまの精度：約${Math.round(GPS.acc)}m`:""}</div>`);
 function gpsSync(){ const v=gpsPref(); if(v!==GPS.on){ GPS.on=v; if(!v){ gpsStop(); GPS.pos=null; gpsHide(); } gpsBtn(); } if(GPS.on) gpsStart(); }
 window.addEventListener("storage",e=>{ if(e.key==="out-nippo-gps"||e.key==="out-nippo-map-gps") gpsSync(); });
+
+/* ---------- 地図をタップで全画面にする（ピンや区の上は除く） ---------- */
+function setFull(on){ if(document.body.classList.contains("embed")) return; document.body.classList.toggle("full",on); setTimeout(()=>map.invalidateSize(),60); }
+map.on("click",e=>{ const t=e.originalEvent&&e.originalEvent.target; if(t&&t.closest&&t.closest(".leaflet-interactive,.leaflet-marker-icon,.leaflet-control,.bz,.anal,.pin")) return; setFull(!document.body.classList.contains("full")); });
+$("#bFull").onclick=ev=>{ ev.stopPropagation(); setFull(false); };
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") gpsSync(); else gpsStop(); });
 gpsBtn(); gpsStart();
 document.querySelectorAll("[data-layer]").forEach(b=>b.onclick=()=>{ const k=b.dataset.layer; st.layers[k]=!st.layers[k]; b.classList.toggle("on",st.layers[k]); render(); });
@@ -508,9 +538,9 @@ function bizApply(){
   bizData.days=D.filter((d,i)=>ok[i]).length;
   bizSpots=bizData.S.map(([la,ln,a,R])=>({la,ln,a,R:R.filter(r=>ok[r[1]]).map(r=>({m:r[0],d:D[r[1]],to:r[2],f:r[3],pk:r[4]}))})).filter(s=>s.R.length);
   const F=bizF;
-  $("#fY").textContent=`年：${F.y==="all"?"全て":F.y+"年"} ▼`; $("#fM").textContent=`月：${F.m==="all"?"全て":F.m+"月"} ▼`;
-  $("#fW").textContent=`曜日：${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"")} ▼`;
-  $("#fH").textContent=`祝日：${F.h==="auto"?"今日に合わせる":F.h==="all"?"区別しない":(F_H[F.h]||F.h)} ▼`;
+  $("#fY").textContent=`年 ${F.y==="all"?"全て":F.y} ▾`; $("#fM").textContent=`月 ${F.m==="all"?"全て":F.m+"月"} ▾`;
+  $("#fW").textContent=`曜 ${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"").replace(/曜日?$/,"")} ▾`;
+  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"のみ":(F_H[F.h]||F.h)} ▾`;
   bizSel=null; bizDraw();
 }
 function bizDraw(){
