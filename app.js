@@ -462,6 +462,106 @@ function openFontPicker() {
     '</div><div class="btns"><button class="btn" data-fontclose="1">閉じる</button></div></div>';
   box.hidden = false; requestAnimationFrame(() => box.classList.add('open'));
 }
+/* ---------- データ保存（CSV / JSON）と読み込み ---------- */
+const SAVE_KINDS = {
+  hold: ['保有株（CSV）', 'Excel・Numbers・Googleスプレッドシートで開ける表。株数・取得単価に加え、今の評価額と損益も入ります。'],
+  watch: ['気になる銘柄・テーマ（CSV）', '気になる銘柄（直近の株価つき）とテーマの一覧表。'],
+  backup: ['丸ごとバックアップ（JSON）', '機種変更や別の端末へ移すとき用。読み込むと、保有株・気になる・表示設定までそのまま戻ります。']
+};
+function openSaveSheet() {
+  let box = $('#saveSheet');
+  if (!box) { box = document.createElement('div'); box.id = 'saveSheet'; box.className = 'sheet-wrap'; document.body.appendChild(box); }
+  const n = { hold: Object.keys(S.hold).length, watch: S.watch.length + S.topics.length, backup: 1 };
+  box.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sv-h"><div class="sheet-grip"></div><h2 id="sv-h">データを保存</h2><p class="hint">保存する内容を選んでください。</p><div class="sheet-actions">' +
+    Object.entries(SAVE_KINDS).map(([k, [l, d]]) => '<button class="btn save-opt" data-saveas="' + k + '"' + (n[k] ? '' : ' disabled') + '><b>' + l + '</b><small>' + (n[k] ? d : 'まだ登録がありません') + '</small></button>').join('') +
+    '</div><div class="btns"><button class="btn" data-saveclose="1">閉じる</button></div></div>';
+  box.hidden = false; requestAnimationFrame(() => box.classList.add('open'));
+}
+const csvCell = v => { const t = v == null || (typeof v === 'number' && !Number.isFinite(v)) ? '' : String(v); return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) && isNaN(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const toCSV = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+const num = (v, d = 2) => Number.isFinite(v) ? +v.toFixed(d) : '';
+const todayJST = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+function holdCSV() {
+  const rows = [['銘柄コード', '銘柄名', '市場', '口座', '株数', '取得単価', '通貨', '現在値', '株価の日付', '評価額（円）', '取得額（円）', '損益（円）', '損益率（%）', '前日比（円）']];
+  for (const r of holdRows()) {
+    const st = info(r.k);
+    rows.push([st.symbol, r.h.name || st.name, mkt(r.m), r.h.account || '', r.h.qty, r.h.cost, r.m === 'US' ? 'USD' : 'JPY', num(r.t?.close), r.t?.date || '',
+      num(r.value, 0), num(r.cost, 0), num(r.pl, 0), r.cost ? num((r.value / r.cost - 1) * 100) : '', num(r.day, 0)]);
+  }
+  return toCSV(rows);
+}
+function watchCSV() {
+  const rows = [['種類', '銘柄コード・テーマ', '名前', '市場', '現在値', '株価の日付', '前日比（%）', '20日（%）']];
+  for (const w of S.watch) { const t = entry(w.key)?.tech; rows.push(['銘柄', w.symbol, w.name || info(w.key).name, mkt(w.market), num(t?.close), t?.date || '', num(t?.chg1d), num(t?.chg20d)]); }
+  for (const tp of S.topics) rows.push(['テーマ', tp, tp, '', '', '', '', '']);
+  return toCSV(rows);
+}
+async function saveFile(name, text, type) {
+  const blob = new Blob([text], { type });
+  const file = typeof File === 'function' ? new File([blob], name, { type }) : null;
+  const touch = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1;
+  if (touch && file && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }  // 共有できないときはダウンロードへ
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  return true;
+}
+async function saveData(kind) {
+  const d = todayJST(), base = 'o-ut-kabu_';
+  const [name, text, type] = kind === 'hold' ? [base + '保有株_' + d + '.csv', holdCSV(), 'text/csv']
+    : kind === 'watch' ? [base + '気になる_' + d + '.csv', watchCSV(), 'text/csv']
+    : [base + 'バックアップ_' + d + '.json', JSON.stringify({ app: 'o-utのなんちゃって株式解析', savedAt: new Date().toISOString(), ...S }, null, 1), 'application/json'];
+  if ($('#saveSheet')) $('#saveSheet').hidden = true;
+  if (await saveFile(name, text, type)) toast('「' + name + '」を保存しました。');
+}
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+const mktOf = (label, code) => /米国|US/i.test(label) ? 'US' : /指数|INDEX/i.test(label) ? 'INDEX' : /日本|JP/i.test(label) ? 'JP' : /^[0-9]{3}[0-9A-Z]$/.test(code) ? 'JP' : 'US';
+const toNum = v => parseFloat(String(v ?? '').replace(/[,，円$＄\s]/g, ''));
+function importData(fname, text) {
+  if (/\.json$/i.test(fname) || /^\s*\{/.test(text)) {
+    const d = JSON.parse(text); if (!Array.isArray(d.watch)) throw new Error('バックアップの形ではありません');
+    delete d.app; delete d.savedAt; S = { ...S, ...d };
+    return 'バックアップを読み込みました（保有株 ' + Object.keys(S.hold).length + '件・気になる ' + S.watch.length + '件）。';
+  }
+  const rows = parseCSV(text); if (rows.length < 2) throw new Error('中身がありません');
+  const head = rows[0].map(h => h.trim()), col = n => head.findIndex(h => h.startsWith(n));
+  if (col('株数') >= 0 && col('取得単価') >= 0) {
+    const ci = col('銘柄コード'), ni = col('銘柄名'), mi = col('市場'), ai = col('口座'), qi = col('株数'), pi = col('取得単価'); let n = 0;
+    for (const r of rows.slice(1)) {
+      const symbol = String(r[ci] || '').trim().toUpperCase(), qty = toNum(r[qi]), cost = toNum(r[pi]);
+      if (!symbol || !(qty > 0) || !(cost >= 0)) continue;
+      const market = mktOf(r[mi] || '', symbol), key = keyOf(market, symbol);
+      S.hold[key] = { qty, cost, account: (r[ai] || '').trim(), name: (r[ni] || '').trim() || symbol, market, symbol }; markAdded('hold', symbol); n++;
+    }
+    if (!n) throw new Error('読み込める保有株の行がありません'); return '保有株を ' + n + '件 読み込みました（同じ銘柄は上書き）。';
+  }
+  if (col('種類') >= 0) {
+    const ci = col('銘柄コード'), ni = col('名前'), mi = col('市場'), ki = col('種類'); let n = 0;
+    for (const r of rows.slice(1)) {
+      const v = String(r[ci] || '').trim(); if (!v) continue;
+      if (/テーマ/.test(r[ki])) { if (!S.topics.includes(v)) { S.topics.push(v); S.hiddenTopics = (S.hiddenTopics || []).filter(x => x !== v); n++; } continue; }
+      const symbol = v.toUpperCase(), market = mktOf(r[mi] || '', symbol), key = keyOf(market, symbol);
+      if (!S.watch.some(w => w.key === key)) { S.watch.push({ key, market, symbol, name: (r[ni] || '').trim() || symbol }); markAdded('fav', symbol); n++; }
+    }
+    return '気になる銘柄・テーマを ' + n + '件 追加しました。';
+  }
+  throw new Error('見出しの行（株数・取得単価 など）が見つかりません');
+}
+function syncAfterImport() { try { autoSyncHoldings(); autoSyncFavorites(); } catch (e) {} }
 function openTopicSheet() {
   let box = $('#topicSheet');
   if (!box) { box = document.createElement('div'); box.id = 'topicSheet'; box.className = 'sheet-wrap'; document.body.appendChild(box); }
@@ -551,7 +651,9 @@ function renderSettings() {
     '<p class="hint">iPhoneでは「ファイル」アプリから開くとボタンが動かないため、iPhoneはホーム画面に追加して使うのがおすすめです（一度開いたデータは電波がなくても表示されます）。</p></article>';
   h += '<article class="group"><h2>文字の大きさ</h2><div class="btns"><button class="btn primary" data-fontpick="1">今の大きさ：' + FONT[S.font || 'm'][0] + '（変える）</button></div></article>';
   h += '<article class="group"><h2>表示</h2><div class="btns" role="group" aria-label="配色">' + [['auto', '端末に合わせる'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => '<button class="btn' + (S.theme === v ? ' primary' : '') + '" data-theme-set="' + v + '">' + l + '</button>').join('') + '</div></article>';
-  h += '<article class="group"><h2>バックアップ</h2><p>保有株・ウォッチ・気になるテーマの記録はこの端末だけに保存されます。機種変更の前に書き出してください。</p><div class="btns"><button class="btn" id="exportBtn">書き出す</button><label class="btn" for="importFile">読み込む</label><input id="importFile" type="file" accept="application/json" hidden></div></article>';
+  h += '<article class="group"><h2>データ保存</h2><p>保有株・気になる銘柄・気になるテーマの記録はこの端末だけに入っています。表計算ソフトで開けるCSVか、別の端末へ移すためのバックアップとして、iPhone・iPad・パソコンに保存できます。</p>' +
+    '<div class="btns"><button class="btn primary" data-savesheet="1">データを保存する</button><label class="btn" for="importFile">保存したデータを読み込む</label><input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>' +
+    '<p class="hint">iPhone・iPadでは共有メニューが開くので「\"ファイル\"に保存」を選びます。パソコンでは「ダウンロード」フォルダに保存されます。</p></article>';
   h += '<p class="foot">株価はYahoo Financeの日足データ（遅延・非公式取得）で、リアルタイムではありません。統計的な参考レンジやAIまとめは売買の推奨ではありません。</p>';
   $('#settings').innerHTML = h;
 }
@@ -752,11 +854,15 @@ document.addEventListener('click', ev => {
       .catch(e => { toast('確認できませんでした：' + e.message); renderSettings(); });
     return;
   }
-  if (ev.target.id === 'exportBtn') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = 'stockscope-backup.json'; a.click(); }
+  if (ev.target.closest('[data-savesheet]')) { openSaveSheet(); return; }
+  if (ev.target.id === 'saveSheet' || ev.target.closest('[data-saveclose]')) { $('#saveSheet').hidden = true; return; }
+  const sv = ev.target.closest('[data-saveas]'); if (sv) { saveData(sv.dataset.saveas); return; }
 });
 document.addEventListener('change', async ev => {
   if (ev.target.id !== 'importFile' || !ev.target.files[0]) return;
-  try { const d = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(d.watch)) throw new Error(); S = { ...S, ...d }; save(); applyTheme(); renderSettings(); alert('読み込みました。'); } catch (e) { alert('このファイルは読み込めません。書き出したバックアップを選んでください。'); }
+  const f = ev.target.files[0]; ev.target.value = '';
+  try { const msg = importData(f.name, await f.text()); save(); applyTheme(); applyFont(); renderSettings(); syncAfterImport(); toast(msg); }
+  catch (e) { alert('このファイルは読み込めません：' + (e.message || '形式が違います') + '\nこのアプリで保存したCSVかバックアップ（.json）を選んでください。'); }
 });
 $('#back').onclick = () => { if (location.hash) history.back(); else closeDetail(); };
 $('#star').onclick = () => {
