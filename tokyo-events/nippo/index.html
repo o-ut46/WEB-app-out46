@@ -324,6 +324,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
   <section id="v-map" hidden>
     <div class="row" style="margin-bottom:8px">
       <button class="btn" id="mapMode" style="flex:1"></button>
+      <button class="btn ghost" id="gpsBtn" hidden aria-label="現在地">📍</button>
     </div>
     <div class="row ana-only" style="margin-bottom:8px">
       <button class="btn ghost" id="anaKind" style="flex:1"></button>
@@ -1737,7 +1738,8 @@ function fitView(){
   mp.vb={x:(x0+x1)/2-w/2, y:(y0+y1)/2-h/2, w, h};
 }
 function clock(T){ return hm(((mp.base+T)%1440+1440)%1440).padStart(5,"0"); }
-function drawMap(){
+function drawMap(){ drawMap0(); gpsDraw(); }
+function drawMap0(){
   const svg=$("#mapSvg"); if(!svg || !mp.vb) return;
   const {x,y,w,h}=mp.vb; svg.setAttribute("viewBox",`${x} ${y} ${w} ${h}`);
   const u=w/100;  // 画面幅の1%
@@ -2447,7 +2449,8 @@ function drawBiz(g,u){
 function bizInfo(){
   const box=$("#mapInfo"); if(!box) return;
   const T=bizT(), ds=bizDates();
-  const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).sort((a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
+  const G=gps||{}; const near = mp.bizSort==="near" && G.pos;
+  const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).map(s=>({...s, km:gpsKm(s.p)})).sort(near ? (a,b)=>a.km-b.km||b.h.length-a.h.length : (a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
   const total=hits.reduce((t,s)=>t+s.h.length,0);
   let h=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>`;
@@ -2466,11 +2469,16 @@ function bizInfo(){
     const ws=[...new Set(mp.bizPk.map(s=>s.w))];
     h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 1時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の札をタップすると内容が出ます。</div>`;
   }
+  if(hits.length && G.pos) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${near?"近い順（現在地から）":"回数順"} ▼</button></div>`;
   if(hits.length){
-    h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th><th style="text-align:left">乗せた時刻</th></tr>
-     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizColor(s.r)};margin-right:5px"></span>${esc(s.a)}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td><td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
+    h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
+     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizColor(s.r)};margin-right:5px"></span>${esc(s.a)}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
   }
   box.innerHTML=h;
+  const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順","",[
+    {label:"回数の多い順",cls:mp.bizSort!=="near"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort","count");}catch(e){} bizInfo(); }},
+    {label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort","near");}catch(e){} bizInfo(); }},
+    {label:"やめる",cls:"ghost"}]);
   box.querySelectorAll("[data-bspot]").forEach(tr=>tr.onclick=()=>{ mp.bizSel=tr.dataset.bspot; const s=(mp.bizHit||[]).find(o=>o.a===mp.bizSel); if(s&&mp.vb){ mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; } drawMap(); bizInfo(); });
 }
 function bizClock(){
@@ -2577,6 +2585,49 @@ window.addEventListener("message", e=>{
   if(m.type==="ready"){ mp.anaFrameOk=true; clearTimeout(mp.anaFrameT); }
   if(m.type==="ana-pick" && mp.mode==="ana"){ mp.anaSel=m.town||null; anaInfo(); const box=$("#mapInfo"); if(box&&mp.anaSel) box.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 });
+/* ---------- 現在地（GPS）：ホーム画面のGitHub版だけ。地図に青い点、営業モードで近い順・距離 ---------- */
+var gps={on:false, pos:null, acc:null, at:0, watch:null, follow:false};
+var GPS_OK = (/\.github\.io$/.test(location.hostname) || location.protocol==="file:" || location.hostname==="localhost") && !!navigator.geolocation;
+try{ gps.on = localStorage.getItem("out-nippo-gps")==="on"; mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
+function gpsKm(p){ if(!gps||!gps.pos||!p) return null; const q=prj(gps.pos[0],gps.pos[1]); return Math.hypot(p[0]-q[0],p[1]-q[1])/10; }
+function gpsDraw(){
+  const svg=$("#mapSvg"); if(!svg || !mp.vb || !gps || !gps.on || !gps.pos) return;
+  const [px,py]=prj(gps.pos[0],gps.pos[1]), u=mp.vb.w/100, r=Math.max(u*1.4, Math.min((gps.acc||0)/100, u*30));
+  const old=Date.now()-gps.at>120000;
+  svg.insertAdjacentHTML("beforeend",`<g pointer-events="none"><circle cx="${px}" cy="${py}" r="${r}" fill="#1f6fe0" fill-opacity=".12" stroke="#1f6fe0" stroke-opacity=".35" stroke-width="${u*0.2}"/>
+    <circle cx="${px}" cy="${py}" r="${u*1.5}" fill="${old?"#8aa6cf":"#1f6fe0"}" stroke="#fff" stroke-width="${u*0.55}"/></g>`);
+}
+function gpsCenter(){
+  if(!gps.pos || !mp.vb){ toast("現在地をさがしています…"); return; }
+  const [px,py]=prj(gps.pos[0],gps.pos[1]); mp.vb={...mp.vb, x:px-mp.vb.w/2, y:py-mp.vb.h/2}; drawMap();
+}
+function gpsErr(e){
+  const m = e && e.code===1 ? "位置情報が許可されていません。iPhone・iPadの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」を「使用中のみ」にしてください"
+          : e && e.code===3 ? "現在地を取得できませんでした（時間切れ）。空の見える場所でもう一度お試しください" : "現在地を取得できませんでした";
+  toast(m); if(e && e.code===1){ gps.on=false; gpsStop(); gpsButton(); try{localStorage.setItem("out-nippo-gps","off");}catch(_){} }
+}
+function gpsStart(){
+  if(!GPS_OK || !gps.on || gps.watch!=null) return;
+  try{
+    gps.watch=navigator.geolocation.watchPosition(p=>{
+      const first=!gps.pos;
+      gps.pos=[p.coords.latitude,p.coords.longitude]; gps.acc=p.coords.accuracy; gps.at=Date.now();
+      if((first||gps.follow) && !$("#v-map").hidden){ gps.follow=false; gpsCenter(); }
+      if(!$("#v-map").hidden){ drawMap(); if(mp.mode==="biz") bizInfo(); }
+      gpsButton();
+    }, gpsErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
+  }catch(e){ gpsErr(); }
+}
+function gpsStop(){ if(gps.watch!=null){ try{ navigator.geolocation.clearWatch(gps.watch); }catch(e){} gps.watch=null; } }
+function gpsButton(){ const b=$("#gpsBtn"); if(!b) return; b.hidden=!GPS_OK; b.textContent = gps.on ? (gps.pos?"📍 ON":"📍 …") : "📍"; b.classList.toggle("ghost", !gps.on); }
+$("#gpsBtn").onclick=()=>openSheet("現在地（GPS）",
+  `<div class="muted" style="line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を青い点で出します。営業モードでは、乗せた場所の一覧に現在地からの距離（直線）が付き、近い順にも並べられます。位置はこの端末の中だけで使い、どこにも送りません。アプリを開いて地図を見ている間だけ使います。${gps.pos?`<br>いまの精度：約${Math.round(gps.acc||0)}m`:""}</div>`,
+  [{label:gps.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",fn:()=>{ if(!gps.on){ gps.on=true; try{localStorage.setItem("out-nippo-gps","on");}catch(e){} gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); } else if(gps.pos) gpsCenter(); else { gps.follow=true; toast("現在地をさがしています…"); } }},
+   ...(gps.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ gps.on=false; gps.pos=null; gpsStop(); try{localStorage.setItem("out-nippo-gps","off");}catch(e){} gpsButton(); drawMap(); if(mp.mode==="biz") bizInfo(); }}]:[]),
+   {label:"閉じる",cls:"ghost"}]);
+gpsButton();
+// 地図タブを見ている間だけ位置を追う（電池の節約）
+setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && !$("#v-map").hidden && document.visibilityState==="visible"; if(on) gpsStart(); else gpsStop(); },2000);
 /* ---------- GitHub Pages で開いたときは、毎日自動で更新される祝日・天気・イベントを読む ---------- */
 const ON_PAGES = /\.github\.io$/.test(location.hostname);
 async function loadLiveData(){
