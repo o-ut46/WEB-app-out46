@@ -333,7 +333,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
   </section>
   <section id="v-map" hidden>
     <div class="row mctl" style="margin-bottom:6px">
-      <button class="btn" id="mapMode" style="flex:1"></button>
+      <button class="btn" id="mapMode" style="flex:1.25"></button>
+      <a class="btn sub" id="mapOpen" target="_blank" rel="noopener" style="flex:1;pointer-events:none;opacity:.5;text-decoration:none">🗺 詳しい地図</a>
       <button class="btn ghost" id="gpsBtn" hidden aria-label="現在地">📍</button>
     </div>
     <div class="row ana-only mctl" style="margin-bottom:6px">
@@ -365,9 +366,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button></div>
     </div>
-    <iframe id="anaFrame" title="詳しい地図（解析）" hidden></iframe>
+    <iframe id="anaFrame" title="詳しい地図（解析）" allow="geolocation" hidden></iframe>
     <div class="muted" id="mapNote" style="margin:6px 2px"></div>
-    <a class="btn block" id="mapOpen" target="_blank" rel="noopener" style="margin-bottom:12px;padding:9px 12px;font-size:calc(14px*var(--fs,1));pointer-events:none;opacity:.5">🗺 詳しい地図で開く（道路・町名つき）</a>
     <div class="card play-only" style="padding:10px 12px">
       <div class="row" style="align-items:center">
         <button class="btn" id="mapPlay" style="min-width:96px">▶ 再生</button>
@@ -1942,7 +1942,7 @@ async function updateMapLink(){
   if(!mp.date || !reports[mp.date]){ a.style.pointerEvents="none"; a.style.opacity=".5"; return; }
   const h=mp.mode==="ana" ? await encodeAna() : mp.mode==="biz" ? await encodeBiz() : await encodeDay(mp.date);
   a.href=mapUrl()+"#"+h; a.style.pointerEvents=""; a.style.opacity="";
-  a.textContent = "🗺 詳しい地図で開く（道路・町名）";
+  a.textContent = "🗺 詳しい地図"; a.title="詳しい地図で開く（道路・町名つき）";
   // 解析モードでは詳しい地図をアプリ内に埋め込んで表示する（同じデータを渡す）
   if(mp.mode==="ana" && mp.anaDetail!==false && !mp.anaFrameFail){
     const fr=$("#anaFrame"), base=mapUrl(), url=base+(base.includes("?")?"&":"?")+"embed=1#"+h;
@@ -2612,7 +2612,10 @@ window.addEventListener("message", e=>{
 /* ---------- 現在地（GPS）：ホーム画面のGitHub版だけ。地図に青い点、営業モードで近い順・距離 ---------- */
 var gps={on:false, pos:null, acc:null, at:0, watch:null, follow:false};
 var GPS_OK = (/\.github\.io$/.test(location.hostname) || location.protocol==="file:" || location.hostname==="localhost") && !!navigator.geolocation;
-try{ gps.on = localStorage.getItem("out-nippo-gps")==="on"; mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
+// 現在地の使う・使わないは、詳しい地図（nippo-map）と同じ設定を共有する（同じサイト内のlocalStorage）
+function gpsSave(v){ try{ localStorage.setItem("out-nippo-gps",v); localStorage.setItem("out-nippo-map-gps",v); }catch(e){} }
+function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localStorage.getItem("out-nippo-map-gps"); return a==="on"||(a==null&&b==="on"); }catch(e){ return false; } }
+try{ gps.on = gpsPref(); mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
 function gpsKm(p){ if(!gps||!gps.pos||!p) return null; const q=prj(gps.pos[0],gps.pos[1]); return Math.hypot(p[0]-q[0],p[1]-q[1])/10; }
 function gpsDraw(){
   const svg=$("#mapSvg"); if(!svg || !mp.vb || !gps || !gps.on || !gps.pos) return;
@@ -2628,7 +2631,7 @@ function gpsCenter(){
 function gpsErr(e){
   const m = e && e.code===1 ? "位置情報が許可されていません。iPhone・iPadの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」を「使用中のみ」にしてください"
           : e && e.code===3 ? "現在地を取得できませんでした（時間切れ）。空の見える場所でもう一度お試しください" : "現在地を取得できませんでした";
-  toast(m); if(e && e.code===1){ gps.on=false; gpsStop(); gpsButton(); try{localStorage.setItem("out-nippo-gps","off");}catch(_){} }
+  toast(m); if(e && e.code===1){ gps.on=false; gpsStop(); gpsButton(); gpsSave("off"); }
 }
 function gpsStart(){
   if(!GPS_OK || !gps.on || gps.watch!=null) return;
@@ -2646,11 +2649,15 @@ function gpsStop(){ if(gps.watch!=null){ try{ navigator.geolocation.clearWatch(g
 function gpsButton(){ const b=$("#gpsBtn"); if(!b) return; b.hidden=!GPS_OK; b.textContent = gps.on ? (gps.pos?"📍 ON":"📍 …") : "📍"; b.classList.toggle("ghost", !gps.on); }
 $("#gpsBtn").onclick=()=>openSheet("現在地（GPS）",
   `<div class="muted" style="line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を青い点で出します。営業モードでは、乗せた場所の一覧に現在地からの距離（直線）が付き、近い順にも並べられます。位置はこの端末の中だけで使い、どこにも送りません。アプリを開いて地図を見ている間だけ使います。${gps.pos?`<br>いまの精度：約${Math.round(gps.acc||0)}m`:""}</div>`,
-  [{label:gps.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",fn:()=>{ if(!gps.on){ gps.on=true; try{localStorage.setItem("out-nippo-gps","on");}catch(e){} gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); } else if(gps.pos) gpsCenter(); else { gps.follow=true; toast("現在地をさがしています…"); } }},
-   ...(gps.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ gps.on=false; gps.pos=null; gpsStop(); try{localStorage.setItem("out-nippo-gps","off");}catch(e){} gpsButton(); drawMap(); if(mp.mode==="biz") bizInfo(); }}]:[]),
+  [{label:gps.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",fn:()=>{ if(!gps.on){ gps.on=true; gpsSave("on"); gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); } else if(gps.pos) gpsCenter(); else { gps.follow=true; toast("現在地をさがしています…"); } }},
+   ...(gps.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ gps.on=false; gps.pos=null; gpsStop(); gpsSave("off"); gpsButton(); drawMap(); if(mp.mode==="biz") bizInfo(); }}]:[]),
    {label:"閉じる",cls:"ghost"}]);
 gpsButton();
 // 地図タブを見ている間だけ位置を追う（電池の節約）
+// 詳しい地図で「使う・使わない」を変えたら、こちらにも合わせる
+function gpsSync(){ const v=gpsPref(); if(v===gps.on) return; gps.on=v; if(!v){ gpsStop(); gps.pos=null; } gpsButton(); if(!$("#v-map").hidden){ drawMap(); if(mp.mode==="biz") bizInfo(); } }
+window.addEventListener("storage",e=>{ if(e.key==="out-nippo-gps"||e.key==="out-nippo-map-gps") gpsSync(); });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") gpsSync(); });
 setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && !$("#v-map").hidden && document.visibilityState==="visible"; if(on) gpsStart(); else gpsStop(); },2000);
 /* ---------- アドレスの #ev（旧「東京イベント＆クルーズ」から来たとき）でイベントタブを開く ---------- */
 function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} } }
