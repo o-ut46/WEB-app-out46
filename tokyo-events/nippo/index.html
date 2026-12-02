@@ -238,6 +238,7 @@ body.lock{overflow:hidden;overscroll-behavior:none}
 .lv-mid{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 10px 12px}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3{border-bottom:0;border-top:3px solid transparent;margin:0;padding:12px 0 12px;font-size:calc(13px*var(--fs,1))}
+.lv-bot .t3.nm{flex:1.4;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .lv-bot .t3.on{border-top-color:var(--c);color:var(--ink);background:var(--chip)}
 #v-ev:not([hidden]){position:fixed;top:var(--hdr,96px);bottom:0;left:0;right:0;max-width:760px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);z-index:4}
 .evtop{flex:none;background:var(--field);border-bottom:1px solid var(--line);padding:8px 10px 0}
@@ -1079,20 +1080,21 @@ function wxLine(r){
 function weekStart(date){ const [y,m,d]=date.split("-").map(Number); const t=new Date(y,m-1,d); t.setDate(t.getDate()-t.getDay()); return iso(t); }
 function jpDate(date,withW){ const [y,m,d]=date.split("-").map(Number); return `${m}月${d}日${withW?`(${WD[new Date(y,m-1,d).getDay()]})`:""}`; }
 function stats(dates){
-  const st={days:dates.length, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0,
-    band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:8},()=>({fare:0,days:0,count:0}))};
+  const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0,
+    band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:8},()=>({fare:0,days:0,count:0,dist:0,dd:0}))};
   for(const d of dates){
     const r=reports[d], s=summarize(r);
     st.fare+=s.fare; st.count+=s.count; st.km+=s.km; st.pick+=s.pickups; st.work+=Math.max(0,s.work||0); st.bind+=s.bind||0; st.brk+=s.breakMin||0; st.rideMin+=s.rideMin||0;
     const w=dayWeather(r); if(w.rainH) st.rainDays++;
     const wi = holiday(d) ? 7 : wday(d); st.wd[wi].fare+=s.fare; st.wd[wi].days++; st.wd[wi].count+=s.count;
+    if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=s.fare; st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
     for(const x of r.rides||[]){
       const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
       if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=x.fare||0; st.hr[h].count++; }
       if(CAL().wx){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; } else { st.dryRides++; st.dryFare+=x.fare||0; } }
     }
   }
-  st.km=Math.round(st.km*10)/10;
+  st.km=Math.round(st.km*10)/10; st.dist=Math.round(st.dist*10)/10;
   return st;
 }
 function metricVal(o, metric, days){
@@ -1100,10 +1102,11 @@ function metricVal(o, metric, days){
   if(metric==="count") return o.count;
   if(metric==="avg") return o.count? Math.round(o.fare/o.count):0;
   if(metric==="perShift") return days? Math.round(o.fare/days):0;
+  if(metric==="dist") return o.dd? Math.round(o.dist/o.dd*10)/10 : null;
   return o.fare;
 }
 const man=v=> v>=100000 ? `${(Math.round(v/1000)/10).toLocaleString("ja-JP")}万円` : `${yen(v)}円`;
-const fmtV=(v,metric)=> metric==="count" ? `${v}回` : `${yen(v)}円`;
+const fmtV=(v,metric)=> metric==="count" ? `${v}回` : metric==="dist" ? `${v}km` : `${yen(v)}円`;
 
 function chartSVG(groups, series, metric, wide){
   // groups: [label], series: [{label,color,vals:[]}]
@@ -1131,7 +1134,7 @@ function chartSVG(groups, series, metric, wide){
 /* ---------- 集計（集計1〜3のタブで比較） ---------- */
 const SLOT_COLORS=["#2a78d6","#eb6834","#1baf7a"];
 const UNITS={year:"年",month:"月",week:"週",day:"日"};
-const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価"};
+const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価",dist:"走行距離（1乗務平均）"};
 const AXES={band:"1時間ごと",wday:"曜日別"};
 const WD8=["日","月","火","水","木","金","土","祝"];
 const PRESETS={"3m":["直近3か月",3],"6m":["直近半年",6],"12m":["直近1年",12]};
@@ -1145,6 +1148,18 @@ let ag={metric:"fare", axis:"band", active:0, tabs:[defTab(0),defTab(1),defTab(2
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length===3) ag=v; }catch(e){}
 const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} };
 const catOf=d=> holiday(d) ? 7 : wday(d);
+/* ---------- 名前別の切り替え（一覧・集計に効く） ---------- */
+const nameKey=v=>String(v||"").replace(/[\s　]+/g," ").trim();
+let nameSel="all"; try{ nameSel=localStorage.getItem("out-nippo-name")||"all"; }catch(e){}
+function byName(d){ const r=reports[d]; if(!r||nameSel==="all") return true; const k=nameKey(r.driver); return nameSel==="__none" ? !k : k===nameSel; }
+function nameList(){ const c={}; let none=0; Object.values(reports).forEach(r=>{ const k=nameKey(r.driver); if(k) c[k]=(c[k]||0)+1; else none++; }); return {c,none}; }
+function nameLabel(){ return nameSel==="all"?"全員":nameSel==="__none"?"名前なし":nameSel; }
+function pickName(){
+  const {c,none}=nameList();
+  const list=[["all",`全員（${Object.keys(reports).length}日）`],...Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,`${k}（${n}日）`])];
+  if(none) list.push(["__none",`名前なし（${none}日）`]);
+  pickSheet("名前で切り替え",list,nameSel,k=>{ nameSel=k; try{ localStorage.setItem("out-nippo-name",k); }catch(e){} renderList(); });
+}
 function monthRange(t){
   if(t.preset && PRESETS[t.preset]){ const n=PRESETS[t.preset][1], now=ymNow(); return [ymAdd(now,-(n-1)), now]; }
   let a=t.m0||ymNow(), b=t.m1||a; if(a>b) [a,b]=[b,a]; return [a,b];
@@ -1156,7 +1171,7 @@ function tabDates(t){
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>d.slice(0,7)>=a && d.slice(0,7)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
   else { const day=t.day||ds[ds.length-1]; f=d=>d===day; }
-  return ds.filter(d=>f(d) && t.wd[catOf(d)]);
+  return ds.filter(d=>f(d) && t.wd[catOf(d)] && byName(d));
 }
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
@@ -1191,7 +1206,9 @@ function statRows(){
   return [
     ["乗務日数",s=>`${s.days}日`],["売上合計",s=>man(s.fare)],["1乗務あたり",s=>man(s.days?Math.round(s.fare/s.days):0)],
     ["営業回数",s=>`${s.count}回`],["平均単価",s=>`${yen(s.count?Math.round(s.fare/s.count):0)}円`],
-    ["1時間あたり",s=>s.work?`${yen(Math.round(s.fare/(s.work/60)))}円`:"—"],["営業km",s=>`${s.km}km`],
+    ["1時間あたり",s=>s.work?`${yen(Math.round(s.fare/(s.work/60)))}円`:"—"],["営業km",s=>`${s.km}km`],["走行距離",s=>s.distDays?`${s.dist}km`+(s.distDays<s.days?`（${s.distDays}日分）`:""):"—"],
+    ["実車率（営業km÷走行）",s=>s.dist?`${Math.round(s.distKm/s.dist*1000)/10}%`:"—"],
+    ["走行1kmあたり売上",s=>s.dist?`${yen(Math.round(s.distFare/s.dist))}円`:"—"],
     ["迎車の割合",s=>s.count?`${Math.round(s.pick/s.count*100)}%`:"—"],
     ["雨の乗務",s=>CAL().wx?`${s.rainDays}日`:"—"],["雨天中の乗車",s=>CAL().wx?`${s.rainRides}回`:"—"],["雨天中の売上",s=>CAL().wx?man(s.rainFare):"—"],
     ["雨天中の単価",s=>CAL().wx&&s.rainRides?`${yen(Math.round(s.rainFare/s.rainRides))}円`:"—"],
@@ -1200,6 +1217,7 @@ function statRows(){
     ["平均 売上",s=>s.days?`${yen(Math.round(s.fare/s.days))}円`:"—"],
     ["平均 営業回数",s=>s.days?`${Math.round(s.count/s.days*10)/10}回`:"—"],
     ["平均 営業km",s=>s.days?`${Math.round(s.km/s.days*10)/10}km`:"—"],
+    ["平均 走行距離",s=>s.distDays?`${Math.round(s.dist/s.distDays*10)/10}km`:"—"],
     ["平均 迎車回数",s=>s.days?`${Math.round(s.pick/s.days*10)/10}回`:"—"],
     ["平均 拘束時間",s=>s.days?hm(s.bind/s.days):"—"],
     ["平均 休憩時間",s=>s.days?hm(s.brk/s.days):"—"],
@@ -1247,13 +1265,14 @@ function renderSummary(){
   const box=$("#v-list"); if(!box) return;
   ag.view ||= "agg";
   const bot=$("#aggBot");
-  bot.innerHTML=`${[0,1,2].map(k=>`<button class="t3 ${ag.view==="agg"&&k===ag.active?"on":""} ${ag.tabs[k].on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}"><i></i>集計${k+1}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button>`;
+  bot.innerHTML=`${[0,1,2].map(k=>`<button class="t3 ${ag.view==="agg"&&k===ag.active?"on":""} ${ag.tabs[k].on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}"><i></i>集計${k+1}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button>`;
+  $("#nameBtn").onclick=pickName;
   bot.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
   if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; return; }
   const i=ag.active, t=ag.tabs[i];
   const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
-  const metric=ag.metric, axis=ag.axis;
+  const metric=ag.metric, axis = ag.metric==="dist" ? "wday" : ag.axis;
   let groups, series;
   if(axis==="wday"){
     groups=WD8;
@@ -1320,7 +1339,7 @@ function renderSummary(){
 function renderList(){
   renderSummary();
   const box=$("#list");
-  const dates=Object.keys(reports).sort().reverse();
+  const dates=Object.keys(reports).filter(byName).sort().reverse();
   $("#listNote").textContent = store==="db" ? `${dates.length}日分（アカウントに保存）` :
     store==="local" ? `${dates.length}日分（この端末のみに保存）` : "";
   if(!dates.length){ box.innerHTML=`<div class="empty">まだ日報がありません。<br>「読み取り」から写真を選んでください。</div>`; return; }
