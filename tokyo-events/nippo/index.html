@@ -432,7 +432,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
     <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。イベント名をタップすると詳細が出ます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
     <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む形で示したものです（例：神宮前2丁目で乗せたら神宮前1〜6丁目全体）。色は回数で分けています（〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色）。数字は回数です。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
-    <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。駅は近づくと出て、さらに近づくと駅名が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
+    <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
   </section>
   <!-- 一覧 -->
   <section id="v-list" hidden>
@@ -777,7 +777,10 @@ async function saveResult(res){
 }
 function errText(e){
   const c=e?.code;
-  return c==="not_granted" ? "Claudeの利用が許可されていません" :
+  return c==="bad_key" ? "APIキーが正しくありません（設定を確認）" :
+    c==="no_credit" ? "APIの残高が足りません（Anthropicのコンソールで確認）" :
+    c==="network" ? "通信できませんでした。電波のよい所で再試行" :
+    c==="not_granted" ? "Claudeの利用が許可されていません" :
     c==="rate_limited" ? "混み合っています。少し待って再試行" :
     c==="invalid_json" ? "読み取り結果を整理できませんでした" :
     c==="no_date" ? "処理日付が読めませんでした" :
@@ -1810,6 +1813,11 @@ function openSettings(){
     <h3>保存先</h3>
     <div class="acts" style="margin-top:0">${storeBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
+    ${(sample&&!sample.api)?"":`<h3>GitHub版での読み取り（AnthropicのAPIキー）</h3>
+    <div class="muted" style="line-height:1.6;margin-bottom:6px">Claudeの外（GitHub版）で写真を読み取るには、自分のAnthropic APIキーが要ります。キーはAnthropicのコンソール（console.anthropic.com）で作れます。APIは使った分だけの料金（従量課金）で、Claudeの月額プランとは別です。キーはこの端末にだけ保存し、Anthropic以外には送りません。</div>
+    <input type="password" id="setApiKey" placeholder="${apiKey()?"保存済み（変えるときだけ入力）":"sk-ant-…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:6px"><button class="btn sub" id="setApiSave" style="flex:1">このキーを使う</button>${apiKey()?`<button class="btn ghost" id="setApiDel">キーを消す</button>`:""}</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">${apiKey()?"✓ キーが保存されています。読み取りの精度の「速さ優先・標準・高精度」は、それぞれ Haiku・Sonnet・Opus を使います。":"まだキーがありません。"}</div>`}
     <h3>月の区切り（シフト月）</h3>
     ${shiftHtml()}
     <h3>連休（GW・お盆・シルバーウィークなど）</h3>
@@ -1887,6 +1895,9 @@ document.addEventListener("click",e=>{
   if(e.target.id==="setShiftEnd"){ const list=[["0","月末（暦どおり）"],...Array.from({length:28},(_,i)=>[String(i+1),`毎月${i+1}日締め（${i+2}日〜翌月${i+1}日）`])];
     pickSheet("締め日を選んでください",list,String(shiftEnd()),k=>{ shiftSave({end:+k}); toast(+k?`毎月${k}日締めにしました`:"暦どおりにしました"); openSettings(); }); }
   if(e.target.id==="setShiftAdd") shiftAddSheet();
+  if(e.target.id==="setApiSave"){ const v=($("#setApiKey").value||"").trim(); if(!/^sk-ant-/.test(v)){ toast("sk-ant- から始まるキーを入れてください"); return; }
+    try{ localStorage.setItem(API_KEY_LS,v); }catch(err){ toast("保存できませんでした"); return; } $("#setApiKey").value=""; useApiKey(); setStatus(""); renderQueue(); toast("APIキーを保存しました。写真を読み取れます"); openSettings(); }
+  if(e.target.id==="setApiDel"){ try{ localStorage.removeItem(API_KEY_LS); }catch(err){} if(sample&&sample.api){ sample=null; setStatus("APIキーを消しました。この画面で読み取るにはキーが要ります。",true); renderQueue(); } toast("キーを消しました"); openSettings(); }
   if(e.target.id==="rkYearBtn"){ const ys=renkyuYears(); for(let y=ys[0]-1;y<=ys[ys.length-1]+1;y++) if(!ys.includes(y)) ys.push(y); ys.sort();
     pickSheet("年を選んでください",ys.map(y=>[String(y),`${y}年`]),String(rkYear),k=>{ rkYear=+k; openSettings(); }); }
   if(e.target.id==="rkAdd") rkEditSheet(null);
@@ -1973,6 +1984,7 @@ function jpLoad(name, ok){ if(jpLoading[name]) return; jpLoading[name]=1; const 
   sc.onload=()=>{ mapBgKey=""; clearTimeout(jpLoad.t); jpLoad.t=setTimeout(()=>{ try{ if(!$("#v-map").hidden) drawMap(); }catch(e){} },60); };
   sc.onerror=()=>{ jpLoading[name]=2; }; document.head.appendChild(sc); }
 const jpPref=pc=>(window.NIPPO_JP||{})[pc];
+const HW_STYLE={e:["#0f8a4f",3.2],u:["#16a34a",2.6],c:["#65a30d",2.4]};   // 高速自動車国道・都市高速・自動車専用道路
 const RAIL_STYLE={s:["#7c3aed",2.4,""],j:["#4b5563",1.6,""],p:["#7c8796",1.1,""],m:["#d9480f",1.4,"5 3"]};
 const BANDS={all:["すべて",0,24],morning:["朝 5〜10時",5,10],day:["昼 10〜16時",10,16],evening:["夕 16〜20時",16,20],night:["夜 20〜24時",20,24],late:["深夜 0〜5時",0,5]};
 const SPEEDS={slow:["ゆっくり",6],normal:["普通",20],fast:["速い",60]};
@@ -2029,6 +2041,8 @@ function mapBg(svg, bg, wd, v){
     vis.forEach(([pc])=>{ const P=jpPref(pc);
       if(!P){ jpLoad(`jp-${String(pc).padStart(2,"0")}.js`); if(pc===13) MUNI.forEach(([n,wd2,d],i)=>{ h+=poly(d,i,wd2); }); return; }
       P.m.forEach(([n,code,d],i)=>{ h+=poly(d,i,pc===13&&code<13200); });
+      for(const k of ["c","u","e"]) for(const [kk,d] of (P.h||[])) if(kk===k){ const [c,sw]=HW_STYLE[k];
+        h+=`<path d="${d}" fill="none" stroke="${bg}" stroke-width="${sw+2}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`; }
       for(const k of (v.w>1500?["j","s"]:["p","j","m","s"])) for(const [kk,d] of P.r) if(kk===k){ const [c,sw,da]=RAIL_STYLE[k]; rails+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" ${da?`stroke-dasharray="${da}"`:""} stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".85"/>`; }
     });
     h+=rails;
@@ -2054,13 +2068,21 @@ function drawMap0(){
       const L=P?P.m.map(m=>[m[0],pc===13&&m[1]<13200,m[3],m[4]]):(pc===13?MUNI.map(m=>[m[0],m[1],m[3],m[4]]):[]);
       for(const [nm,ward,cx,cy] of L){ if(ward||!inV(cx,cy)||++n>220) continue;
         g+=`<text x="${cx}" y="${cy}" font-size="${fC}" fill="${C_WD}" text-anchor="middle" font-weight="700" stroke="${C_BG}" stroke-width="${fC*0.15}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
+  // 高速道路のIC・出入口（緑の四角）、JCT（緑の丸）、SA・PA（小さい点）。近づいたときだけ
+  if(w<220){ const fI=Math.min(u*2.0,2.5), rI=Math.min(u*0.6,0.75), names=w<110; let n=0;
+    for(const [pc,,bb] of PREFS){ if(bb[2]<x||bb[0]>x+w||bb[3]<y||bb[1]>y+h) continue; const P=jpPref(pc); if(!P||!P.ic) continue;
+      for(const [nm,ix,iy,t] of P.ic){ if(ix<x||ix>x+w||iy<y||iy>y+h) continue; if(++n>400) break;
+        g+= t==="j" ? `<circle cx="${ix}" cy="${iy}" r="${rI*1.2}" fill="#0f8a4f" stroke="${C_BG}" stroke-width="${rI*0.4}" pointer-events="none"/>`
+          : t==="a" ? `<circle cx="${ix}" cy="${iy}" r="${rI*0.6}" fill="#0f8a4f" pointer-events="none"/>`
+          : `<rect x="${ix-rI}" y="${iy-rI}" width="${rI*2}" height="${rI*2}" rx="${rI*0.3}" fill="#0f8a4f" stroke="${C_BG}" stroke-width="${rI*0.35}" pointer-events="none"/>`;
+        if(names && (t!=="a"||w<50)) g+=`<text x="${ix+rI*1.6}" y="${iy-rI*0.6}" font-size="${fI}" font-weight="700" fill="#0b6b3c" stroke="${C_BG}" stroke-width="${fI*0.2}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
   // 駅（近づいたときだけ。名前はもっと近づいたとき）
   if(w<140){ const fS=Math.min(u*2.1,2.6), rS=Math.min(u*0.55,0.7), names=w<55; let n=0;
     const SC={s:"#7c3aed",j:"#4b5563",p:"#7c8796",m:"#d9480f"};
     for(const [pc,,bb] of PREFS){ if(bb[2]<x||bb[0]>x+w||bb[3]<y||bb[1]>y+h) continue; const P=jpPref(pc); if(!P) continue;
       for(const [nm,sx,sy,k,c] of P.s){ if(sx<x||sx>x+w||sy<y||sy>y+h) continue; if(++n>500) break;
         g+=`<circle cx="${sx}" cy="${sy}" r="${rS*(c>1?1.3:1)}" fill="${C_BG}" stroke="${SC[k]}" stroke-width="${rS*0.6}" pointer-events="none"/>`;
-        if(names && (w<30 || c>1 || k==="s" || k==="j")) g+=`<text x="${sx+rS*1.6}" y="${sy+fS*0.35}" font-size="${fS}" fill="${C_LM}" stroke="${C_BG}" stroke-width="${fS*0.18}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
+        if(names) g+=`<text x="${sx+rS*1.6}" y="${sy+fS*0.35}" font-size="${fS}" fill="${C_LM}" stroke="${C_BG}" stroke-width="${fS*0.18}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
   if(w>=55 && w<500) LANDMARKS.forEach(([n,la,ln])=>{ const [px,py]=prj(la,ln); g+=`<rect x="${px-u*0.8}" y="${py-u*0.8}" width="${u*1.6}" height="${u*1.6}" fill="${C_LM}"/><text x="${px+u*1.4}" y="${py+u*1.1}" font-size="${u*2.6}" fill="${C_LM}">${n}</text>`; });
   if(mp.mode==="ana"){ mapFg(svg).innerHTML=drawAna(g,u); return; }
   if(mp.mode==="biz"){ mapFg(svg).innerHTML=drawBiz(g,u); return; }
@@ -3002,6 +3024,33 @@ applyMapMode();
 const FONTS={s:["小",0.9],m:["標準",1],l:["大",1.15],xl:["特大",1.3]};
 function applyFont(){ const f=(FONTS[settings.font||"m"]||FONTS.m)[1]; document.documentElement.style.setProperty("--fs", f); if(typeof setHdr==="function") setTimeout(setHdr,0); }
 applyFont();
+/* ---------- GitHub版での読み取り：自分のAnthropic APIキーでClaudeを直接呼ぶ ----------
+   キーはこの端末（このサイトの保存領域）にだけ置き、送り先は api.anthropic.com だけ */
+const API_KEY_LS="out-nippo-apikey";
+const apiKey=()=>{ try{ return localStorage.getItem(API_KEY_LS)||""; }catch(e){ return ""; } };
+const API_MODELS={quick:"claude-haiku-5-5", default:"claude-sonnet-5-5", complex:"claude-opus-5-5"};
+const blobB64=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(",")[1]); r.onerror=rej; r.readAsDataURL(b); });
+function apiSampler(key){
+  async function call(prompt,{images=[],modelTier="default",signal}={}){
+    const content=[];
+    for(const b of images) content.push({type:"image",source:{type:"base64",media_type:b.type||"image/jpeg",data:await blobB64(b)}});
+    content.push({type:"text",text:prompt});
+    let r;
+    try{ r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal,headers:{"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:API_MODELS[modelTier]||API_MODELS.default,max_tokens:16000,messages:[{role:"user",content}]})}); }
+    catch(e){ if(e&&e.name==="AbortError") throw e; throw {code:"network",message:"通信できませんでした"}; }
+    if(!r.ok){ let m=""; try{ m=(await r.json())?.error?.message||""; }catch(e){}
+      throw {code: r.status===401?"bad_key": r.status===429||r.status===529?"rate_limited": r.status===400&&/credit/i.test(m)?"no_credit": "api_"+r.status, message:m}; }
+    const j=await r.json(); if(j.stop_reason==="refusal") throw {code:"refused"};
+    return {text:(j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("")};
+  }
+  const f=(p,o)=>call(p,o);
+  f.json=async(p,o)=>parseLoose((await call(p,o)).text);
+  f.limits=async()=>({images:{maxCount:4}});
+  f.api=true;
+  return f;
+}
+function useApiKey(){ const k=apiKey(); if(!k) return false; sample=apiSampler(k); imgLimits={maxCount:4}; return true; }
 /* ---------- 起動 ---------- */
 async function init(){
   const use = window.claude && window.claude.use ? n=>window.claude.use(n) : async()=>null;
@@ -3012,8 +3061,9 @@ async function init(){
   if(u){ try{ uid = await u.id(); }catch(e){ uid=null; } }
   db = d;
   if(canAccount() && settings.store!=="device") startAccount(); else startDevice();
+  if(!sample) useApiKey();
   if(!sample){
-    setStatus("この画面では写真の読み取りが使えません。claude.aiにログインしたブラウザ（Safariなど）でこのページを開いてください。", true);
+    setStatus("この画面で写真を読み取るには、下の設定の「GitHub版での読み取り」にAnthropicのAPIキーを入れてください。Claudeの中で開いたかいタクマップなら、そのまま読み取れます。", true);
   } else setStatus("");
   renderQueue();
 }
