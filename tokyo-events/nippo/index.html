@@ -222,6 +222,7 @@ table.cmp td,table.cmp th{padding:6px 2px}
 table.cmp td:first-child,table.cmp th:first-child{color:var(--sub);width:30%}
 table.cmp th{white-space:normal;text-align:right;font-size:calc(12px*var(--fs,1));line-height:1.3;word-break:keep-all}
 table.cmp td.n{white-space:nowrap}
+.hol.rk{color:#0f6e5c;background:#dff3ec}
 .hol{display:inline-block;margin-left:6px;font-size:calc(11px*var(--fs,1));color:var(--red);background:#fdecea;border-radius:6px;padding:1px 6px;font-weight:700;vertical-align:2px}
 .wx{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .wx span{font-size:calc(12px*var(--fs,1));background:var(--chip);border-radius:6px;padding:2px 6px;color:var(--ink)}
@@ -237,7 +238,8 @@ table.cmp td.n{white-space:nowrap}
 .pchip,.tg{border:1px solid var(--line2);background:var(--field);border-radius:999px;padding:7px 10px;font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--sub)}
 .pchip{flex:1}
 .pchip.on,.tg.on{background:var(--solid);color:#fff;border-color:var(--ink)}
-.wdr{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:8px}
+.wdr{display:grid;grid-template-columns:repeat(7,1fr) 1.5fr 1.5fr;gap:3px;margin-top:8px}
+.wdc.wide{font-size:calc(11px*var(--fs,1));letter-spacing:-.5px}
 .wdc{border:1px solid var(--line2);background:var(--field);border-radius:8px;padding:8px 0;font-size:calc(13px*var(--fs,1));font-weight:700;color:#b9bec5}
 .wdc.on{background:var(--chip);color:var(--ink);border-color:var(--line2)}
 .wdc.on.r{color:var(--red)}.wdc.on.b{color:#1d4ed8}
@@ -1070,6 +1072,44 @@ function holiday(date){
   return (holCache[y] ||= calcHolidays(+y))[date]||"";
 }
 function addDays(date,n){ const [y,m,d]=date.split("-").map(Number); const t=new Date(y,m-1,d+n); return iso(t); }
+/* ---------- 連休（ゴールデンウィーク・お盆・シルバーウィーク・年末年始・祝日の三連休） ----------
+   祝日（内閣府の祝日一覧）と土日から毎年の期間を自動で作る。お盆（8/13〜16）と年末年始（12/29〜1/3）は慣習の期間。
+   設定で名前・期間を直したり、消したり、足したりできる（settings.renkyu） */
+const offDay=d=>{ const w=wday(d); return w===0||w===6||!!holiday(d); };
+function offRun(d){ if(!offDay(d)) return null; let a=d,b=d; while(offDay(addDays(a,-1))) a=addDays(a,-1); while(offDay(addDays(b,1))) b=addDays(b,1); return [a,b]; }
+const rkCache={};
+function autoRenkyu(y){
+  if(rkCache[y]) return rkCache[y];
+  const out=[], add=(key,name,a,b)=>{ if(a&&b&&a<=b&&!out.some(x=>x.from<=b&&x.to>=a&&x.key!=="hol")) out.push({id:`${y}-${key}`,key,name,from:a,to:b,auto:true}); };
+  // ゴールデンウィーク：4/29（昭和の日）の休みから、5/5（こどもの日）を含む休みの最後まで
+  const g1=offRun(`${y}-04-29`), g2=offRun(`${y}-05-05`);
+  if(g2) add("gw","ゴールデンウィーク", g1?g1[0]:`${y}-04-29`, g2[1]);
+  // シルバーウィーク：敬老の日と秋分の日の休みが続く（間が1日以内）とき
+  const hs=Object.entries(CAL().holidays||{}).filter(([d])=>d.startsWith(`${y}-`));
+  const keiro=hs.find(([,n])=>n==="敬老の日"), shubun=hs.find(([,n])=>n==="秋分の日");
+  if(keiro&&shubun){ const r1=offRun(keiro[0]), r2=offRun(shubun[0]); if(r1&&r2){ const gap=(new Date(r2[0])-new Date(r1[1]))/864e5-1; if(gap<=1 && (new Date(r2[1])-new Date(r1[0]))/864e5+1>=5) add("sw","シルバーウィーク",r1[0],r2[1]); } }
+  // お盆（慣習：8/13〜8/16、前後の土日も含める）
+  { let a=`${y}-08-13`, b=`${y}-08-16`; while(offDay(addDays(a,-1))) a=addDays(a,-1); while(offDay(addDays(b,1))) b=addDays(b,1); add("obon","お盆",a,b); }
+  // 年末年始（慣習：12/29〜翌1/3、前後の土日も含める）
+  { let a=`${y}-12-29`, b=`${y+1}-01-03`; while(offDay(addDays(a,-1))) a=addDays(a,-1); while(offDay(addDays(b,1))) b=addDays(b,1); add("nenmatsu","年末年始",a,b); }
+  // 祝日がからむ3日以上の休み（上のどれにも入らないもの）
+  for(const [d,n] of hs){ const r=offRun(d); if(!r) continue; const len=(new Date(r[1])-new Date(r[0]))/864e5+1;
+    if(len>=3 && !out.some(x=>x.from<=r[1]&&x.to>=r[0])) out.push({id:`${y}-hol-${r[0]}`,key:"hol",name:`${n}の${len===3?"三":len===4?"四":len+"日"}連休`,from:r[0],to:r[1],auto:true}); }
+  out.sort((a,b)=>a.from.localeCompare(b.from));
+  return rkCache[y]=out;
+}
+const rkCfg=()=>{ try{ return settings.renkyu||{}; }catch(e){ return {}; } };
+function renkyuYears(){ const ys=new Set(); const t=new Date().getFullYear(); [t-1,t,t+1].forEach(y=>ys.add(y));
+  try{ Object.keys(reports).forEach(d=>ys.add(+d.slice(0,4))); }catch(e){} return [...ys].sort(); }
+function renkyuList(years){
+  const c=rkCfg(), ed=c.edit||{}, del=new Set(c.del||[]);
+  let L=[]; for(const y of (years||renkyuYears())) L.push(...autoRenkyu(y).map(x=>ed[x.id]?{...x,...ed[x.id],edited:true}:x));
+  L=L.filter(x=>!del.has(x.id)).concat((c.add||[]).filter(x=>!years||years.includes(+x.from.slice(0,4))));
+  return L.sort((a,b)=>a.from.localeCompare(b.from));
+}
+const mdS=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
+const rkLabel=x=>`${x.name}（${x.from.slice(0,4)!==x.to.slice(0,4)?x.from.slice(0,4)+"/":""}${mdS(x.from)}〜${mdS(x.to)}）`;
+function renkyuOf(d){ return renkyuList([+d.slice(0,4), +d.slice(0,4)-1]).find(x=>d>=x.from&&d<=x.to)||null; }
 // 時刻 t が乗務日 r.date から見て何日の何時台か（気象庁の「時」は 1〜24：h時 = (h-1)時〜h時）
 function calHour(r,t){
   const base=tmin(r.departTime) ?? 0, m=tmin(t); if(m==null) return null;
@@ -1116,12 +1156,12 @@ function weekStart(date){ const [y,m,d]=date.split("-").map(Number); const t=new
 function jpDate(date,withW){ const [y,m,d]=date.split("-").map(Number); return `${m}月${d}日${withW?`(${WD[new Date(y,m-1,d).getDay()]})`:""}`; }
 function stats(dates){
   const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0,
-    band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:8},()=>({fare:0,days:0,count:0,dist:0,dd:0}))};
+    band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:9},()=>({fare:0,days:0,count:0,dist:0,dd:0}))};
   for(const d of dates){
     const r=reports[d], s=summarize(r);
     st.fare+=s.fare; st.count+=s.count; st.km+=s.km; st.pick+=s.pickups; st.work+=Math.max(0,s.work||0); st.bind+=s.bind||0; st.brk+=s.breakMin||0; st.rideMin+=s.rideMin||0;
     const w=dayWeather(r); if(w.rainH) st.rainDays++;
-    const wi = holiday(d) ? 7 : wday(d); st.wd[wi].fare+=s.fare; st.wd[wi].days++; st.wd[wi].count+=s.count;
+    const wi = catOf(d); st.wd[wi].fare+=s.fare; st.wd[wi].days++; st.wd[wi].count+=s.count;
     if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=s.fare; st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
     for(const x of r.rides||[]){
       const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
@@ -1171,7 +1211,7 @@ const SLOT_COLORS=["#2a78d6","#eb6834","#1baf7a"];
 const UNITS={year:"年",month:"月",week:"週",day:"日"};
 const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価",dist:"走行距離（1乗務平均）"};
 const AXES={band:"1時間ごと",wday:"曜日別"};
-const WD8=["日","月","火","水","木","金","土","祝"];
+const WD8=["日","月","火","水","木","金","土","祝から","祝まで"];   // 祝から＝祝日に出庫、祝まで＝翌日が祝日（祝前日に出庫）
 const PRESETS={"3m":["直近3か月",3],"6m":["直近半年",6],"12m":["直近1年",12]};
 const ymNow=()=>sm(iso(new Date()));
 const ymAdd=(ym,n)=>{ const [y,m]=ym.split("-").map(Number); const t=new Date(y,m-1+n,1); return `${t.getFullYear()}-${pad(t.getMonth()+1)}`; };
@@ -1197,13 +1237,14 @@ const shiftOn=()=>!!shiftEnd()||shiftEx().length>0;
 const mdJ=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
 const shiftRangeJp=ym=>{ const [a,b]=shiftRange(ym); return a?`${mdJ(a)}〜${mdJ(b)}`:""; };
 function defTab(i){ const now=ymNow();
-  return [{on:true,unit:"month",m0:now,m1:now,wd:Array(8).fill(true)},
-          {on:true,unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(8).fill(true)},
-          {on:true,unit:"month",preset:"3m",wd:Array(8).fill(true)}][i]; }
+  return [{on:true,unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
+          {on:true,unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(9).fill(true)},
+          {on:true,unit:"month",preset:"3m",wd:Array(9).fill(true)}][i]; }
 let ag={metric:"fare", axis:"band", active:0, tabs:[defTab(0),defTab(1),defTab(2)]};
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length===3) ag=v; }catch(e){}
 const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} };
-const catOf=d=> holiday(d) ? 7 : wday(d);
+const catOf=d=> holiday(d) ? 7 : holiday(addDays(d,1)) ? 8 : wday(d);
+const wdOn=(t,k)=>t.wd[k]??true;
 /* ---------- 名前別の切り替え（一覧・集計に効く） ---------- */
 const nameKey=v=>String(v||"").replace(/[\s　]+/g," ").trim();
 let nameSel="all"; try{ nameSel=localStorage.getItem("out-nippo-name")||"all"; }catch(e){}
@@ -1227,7 +1268,7 @@ function tabDates(t){
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
   else { const day=t.day||ds[ds.length-1]; f=d=>d===day; }
-  return ds.filter(d=>f(d) && t.wd[catOf(d)] && byName(d));
+  return ds.filter(d=>f(d) && wdOn(t,catOf(d)) && byName(d));
 }
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
@@ -1237,7 +1278,7 @@ function tabPeriod(t){
   if(t.unit==="week"){ const w=t.week||weekStart(Object.keys(reports).sort().pop()||iso(new Date())); return `${jpDate(w)}(日)〜${jpDate(addDays(w,6))}(土)`; }
   const day=t.day||Object.keys(reports).sort().pop(); return day? jpDate(day,true)+(holiday(day)?`・${holiday(day)}`:"") : "日を選択";
 }
-function tabWdLabel(t){ const on=t.wd.map((v,i)=>v?WD8[i]:null).filter(Boolean); return on.length===8 ? "" : on.length? `（${on.join("・")}のみ）` : "（曜日なし）"; }
+function tabWdLabel(t){ const on=WD8.map((w,i)=>wdOn(t,i)?w:null).filter(Boolean); return on.length===WD8.length ? "" : on.length? `（${on.join("・")}のみ）` : "（曜日なし）"; }
 function tabLabel(i){ const t=ag.tabs[i]; return tabPeriod(t)+tabWdLabel(t); }
 function tabShort(i){ return `集計${i+1}`; }
 
@@ -1311,7 +1352,7 @@ function renderTabEditor(i){
       <button class="tg ${t.on?"on":""}" data-act="on">${t.on?"比較に使う":"比較に使わない"}</button>
     </div>
     ${range}
-    <div class="wdr">${WD8.map((w,k)=>`<button class="wdc ${t.wd[k]?"on":""} ${k===0||k===7?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}</div>
+    <div class="wdr">${WD8.map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0||k>=7?"r":k===6?"b":""} ${k>=7?"wide":""}" data-wd="${k}" ${k===7?'title="祝日に出庫した日"':k===8?'title="翌日が祝日の日（祝前日に出庫）"':""}>${w}</button>`).join("")}</div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
       <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
@@ -1366,7 +1407,7 @@ function renderSummary(){
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
   $("#agAxis").onclick=()=>pickSheet("グラフの横軸",Object.entries(AXES),axis,k=>{ ag.axis=k; upd(); });
-  box.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; t.wd[k]=!t.wd[k]; upd(); });
+  box.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; t.wd[k]=!wdOn(t,k); upd(); });
   box.querySelectorAll("[data-pre]").forEach(b=>b.onclick=()=>{ const k=b.dataset.pre; t.preset = t.preset===k ? null : k; if(!t.preset){ const [a,bb]=monthRange({...t,preset:k}); t.m0=a; t.m1=bb; } upd(); });
   const ys=availYears().map(y=>[y,`${y}年`]), ms=availMonths().map(m=>[m,ymJp(m,true)]);
   const ws=[...new Set(Object.keys(reports).map(weekStart))].sort().reverse().map(w=>[w,`${jpDate(w)}(日)〜${jpDate(addDays(w,6))}(土)`]);
@@ -1412,7 +1453,7 @@ function renderList(){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
       html+=`<div class="card day" data-d="${dt}">
-        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${holiday(dt)?`<span class="hol">${esc(holiday(dt))}</span>`:""}</b><span class="amt">${yen(s.fare)}円</span></div>
+        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円</span></div>
         <div class="d2">${esc(r.departTime||"—")} 出庫 → ${esc(ret||"—")} 入庫<br>
         拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・営業${s.km}km${r.distKm!=null?`・走行${r.distKm}km`:""}${salesLine(r)?`<br>${salesLine(r)}`:""}</div>${wxLine(r)}</div>`;
     }
@@ -1428,6 +1469,9 @@ function renderList(){
       m.style.display = vis || !s ? "" : "none"; });
   }; }
 }
+// 日報の日に付ける印：祝日（祝日から）・翌日が祝日（祝日まで）・連休
+function dayTags(dt){ const h=holiday(dt), n=holiday(addDays(dt,1)), x=renkyuOf(dt);
+  return (h?`<span class="hol">${esc(h)}</span>`:"")+(!h&&n?`<span class="hol" style="opacity:.8">祝前（${esc(n)}まで）</span>`:"")+(x?`<span class="hol rk">🏖${esc(x.name)}</span>`:""); }
 function salesLine(r){ return r.salesInc!=null||r.salesEx!=null ? `売上 ${r.salesInc!=null?`税込${yen(r.salesInc)}円`:""}${r.salesInc!=null&&r.salesEx!=null?"／":""}${r.salesEx!=null?`税抜${yen(r.salesEx)}円`:""}` : ""; }
 function openDetail(dt){
   const r=reports[dt]; if(!r) return; const s=summarize(r);
@@ -1474,13 +1518,13 @@ function csvRides(){
   return out.map(r=>r.map(csvCell).join(",")).join("\n");
 }
 function csvDays(){
-  const out=[["乗務日","曜日","祝日","出庫","入庫日","入庫","拘束時間","休憩合計","拘束-休憩","休憩の内訳","営業回数","迎車","一般","営業km","金額合計","平均単価","雨の時間","時間帯の天気","名前","売上合計(税込)","売上合計(税抜)","走行距離km","実車率%"]];
+  const out=[["乗務日","曜日","祝日","出庫","入庫日","入庫","拘束時間","休憩合計","拘束-休憩","休憩の内訳","営業回数","迎車","一般","営業km","金額合計","平均単価","雨の時間","時間帯の天気","名前","売上合計(税込)","売上合計(税抜)","走行距離km","実車率%","翌日の祝日（祝日まで）","連休"]];
   Object.keys(reports).sort().forEach(dt=>{ const r=reports[dt], s=summarize(r);
     const w=dayWeather(r);
     out.push([dt,s.weekday,holiday(dt),r.departTime,r.returnDate,r.returnTime,hm(s.bind),hm(s.breakMin),hm(s.work),
       (r.breaks||[]).map(b=>`${b.start}-${b.end}`).join(" / "),s.count,s.pickups,s.count-s.pickups,s.km,s.fare,s.avg,
       w.length?w.rainH:"",w.map(x=>x.band+":"+x.t).join(" / "),
-      r.driver||"",r.salesInc??"",r.salesEx??"",r.distKm??"",r.distKm&&s.km?Math.round(s.km/r.distKm*1000)/10:""]); });
+      r.driver||"",r.salesInc??"",r.salesEx??"",r.distKm??"",r.distKm&&s.km?Math.round(s.km/r.distKm*1000)/10:"",holiday(dt)?"":holiday(addDays(dt,1)),(x=>x?rkLabel(x):"")(renkyuOf(dt))]); });
   return out.map(r=>r.map(csvCell).join(",")).join("\n");
 }
 /* ---------- ファイルとして保存（iPhone・iPad・Macのどれでも） ----------
@@ -1724,6 +1768,8 @@ function openSettings(){
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
     <h3>月の区切り（シフト月）</h3>
     ${shiftHtml()}
+    <h3>連休（GW・お盆・シルバーウィークなど）</h3>
+    ${rkHtml()}
     <h3>詳しい地図のページ</h3>
     <input type="text" id="setMapUrl" value="${esc(mapUrl())}" style="width:100%;font-size:calc(13px*var(--fs,1))" inputmode="url" autocapitalize="off" autocorrect="off">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setMapSave" style="flex:1">このURLにする</button><button class="btn ghost" id="setMapReset">元に戻す</button></div>
@@ -1754,6 +1800,31 @@ function shiftHtml(){
     <button class="btn block sub" id="setShiftAdd" style="margin-top:8px">＋ 変則月を追加</button>
     <div class="muted" style="margin-top:6px;line-height:1.6">今の区切り：${[0,1,2].map(i=>{ const ym=ymAdd(now,i); return `${ymJp(ym)}＝${shiftRangeJp(ym)}`; }).join("、")}</div>`;
 }
+let rkYear=new Date().getFullYear();
+function rkHtml(){
+  const L=renkyuList([rkYear]), c=rkCfg();
+  return `<button class="btn block sub" id="rkYearBtn">${rkYear}年 ▼</button>
+    <div class="muted" style="margin-top:6px;line-height:1.6">祝日と土日から毎年の期間を自動で作ります（お盆8/13〜16・年末年始12/29〜1/3は慣習の期間に前後の土日を足したもの）。会社や年で違うときは直せます。直した内容は日報の一覧・CSV・地図の「祝」の絞り込みに使われます。</div>
+    ${L.length?L.map(x=>`<div class="row" style="align-items:center;margin-top:6px;gap:6px"><span style="flex:1;line-height:1.4">${x.auto?"":"＋"}${esc(rkLabel(x))}${x.edited?`<small class="muted">（修正）</small>`:""}</span>
+      <button class="btn ghost" data-rkedit="${esc(x.id)}" style="padding:5px 10px">直す</button><button class="btn ghost" data-rkdel="${esc(x.id)}" style="padding:5px 10px">消す</button></div>`).join(""):`<div class="muted" style="margin-top:6px">この年の連休はありません。</div>`}
+    <div class="row" style="margin-top:8px"><button class="btn sub" id="rkAdd" style="flex:1">＋ 連休を追加</button>${(c.del||[]).length||Object.keys(c.edit||{}).length?`<button class="btn ghost" id="rkReset">自動に戻す</button>`:""}</div>`;
+}
+function rkSave(o){ settings.renkyu={...rkCfg(),...o}; saveSettings(); if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden){ fButtons(); drawMap(); updateMapLink(); } }
+function rkFind(id){ return renkyuList(renkyuYears().concat([rkYear,rkYear-1,rkYear+1])).find(x=>x.id===id); }
+function rkEditSheet(x){
+  const isNew=!x; x=x||{id:"u"+Date.now(),name:"",from:`${rkYear}-01-01`,to:`${rkYear}-01-03`};
+  openSheet(isNew?"連休を追加":"連休を直す",`
+    <label class="f">名前<input type="text" id="rkName" value="${esc(x.name)}" placeholder="例：会社の休業日"></label>
+    <label class="f" style="margin-top:8px">最初の日<input type="date" id="rkFrom" value="${x.from}"></label>
+    <label class="f" style="margin-top:8px">最後の日<input type="date" id="rkTo" value="${x.to}"></label>`,
+    [{label:isNew?"追加する":"これにする",keep:true,fn:()=>{ const name=$("#rkName").value.trim(), from=$("#rkFrom").value, to=$("#rkTo").value;
+        if(!name||!from||!to){ toast("名前・最初の日・最後の日を入れてください"); return; } if(from>to){ toast("最初の日が最後の日より後になっています"); return; }
+        const c=rkCfg();
+        if(isNew || !x.auto){ const add=(c.add||[]).filter(a=>a.id!==x.id); add.push({id:x.id,name,from,to}); rkSave({add}); }
+        else rkSave({edit:{...(c.edit||{}),[x.id]:{name,from,to}}});
+        rkYear=+from.slice(0,4); closeSheet(); toast(`${name}（${mdS(from)}〜${mdS(to)}）にしました`); openSettings(); }},
+     {label:"やめる",cls:"ghost",fn:openSettings}]);
+}
 function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o}; saveSettings();
   if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function"){ fButtons(); drawMap(); if(mp.mode==="biz") bizInfo(); updateMapLink(); } }
 function shiftAddSheet(){
@@ -1774,6 +1845,14 @@ document.addEventListener("click",e=>{
   if(e.target.id==="setShiftEnd"){ const list=[["0","月末（暦どおり）"],...Array.from({length:28},(_,i)=>[String(i+1),`毎月${i+1}日締め（${i+2}日〜翌月${i+1}日）`])];
     pickSheet("締め日を選んでください",list,String(shiftEnd()),k=>{ shiftSave({end:+k}); toast(+k?`毎月${k}日締めにしました`:"暦どおりにしました"); openSettings(); }); }
   if(e.target.id==="setShiftAdd") shiftAddSheet();
+  if(e.target.id==="rkYearBtn"){ const ys=renkyuYears(); for(let y=ys[0]-1;y<=ys[ys.length-1]+1;y++) if(!ys.includes(y)) ys.push(y); ys.sort();
+    pickSheet("年を選んでください",ys.map(y=>[String(y),`${y}年`]),String(rkYear),k=>{ rkYear=+k; openSettings(); }); }
+  if(e.target.id==="rkAdd") rkEditSheet(null);
+  if(e.target.id==="rkReset"){ rkSave({edit:{},del:[]}); toast("自動で作った連休に戻しました（自分で足した連休は残ります）"); openSettings(); }
+  if(e.target.dataset && e.target.dataset.rkedit){ const x=rkFind(e.target.dataset.rkedit); if(x) rkEditSheet(x); }
+  if(e.target.dataset && e.target.dataset.rkdel){ const id=e.target.dataset.rkdel, c=rkCfg(), x=rkFind(id);
+    if(x && !x.auto) rkSave({add:(c.add||[]).filter(a=>a.id!==id)}); else rkSave({del:[...new Set([...(c.del||[]),id])]});
+    toast("消しました"); openSettings(); }
   if(e.target.dataset && e.target.dataset.shdel){ const [y,f]=e.target.dataset.shdel.split("|"); shiftSave({ex:shiftEx().filter(x=>!(x.ym===y&&x.from===f))}); openSettings(); }
   if(e.target.id==="setMapReset"){ delete settings.mapUrl; saveSettings(); $("#setMapUrl").value=mapUrl(); toast("元のURLに戻しました"); updateMapLink(); }
 });
@@ -2325,14 +2404,16 @@ try{ const f=JSON.parse(localStorage.getItem("out-nippo-filter")||"null"); if(f)
 const saveF=()=>{ try{ localStorage.setItem("out-nippo-filter", JSON.stringify(mp.F)); }catch(e){} };
 const F_W={all:"全ての曜日",auto:"今日に合わせる","0":"日曜","1":"月曜","2":"火曜","3":"水曜","4":"木曜","5":"金曜","6":"土曜",wd:"平日（月〜金）",we:"土日"};
 const F_WO=["all","auto","0","1","2","3","4","5","6","wd","we"];
-const F_H={all:"区別しない",auto:"今日に合わせる",ex:"祝日を除く",only:"全ての祝日"};
+const F_H={all:"区別しない",auto:"今日に合わせる",ex:"祝日を除く",only:"祝日から（祝日に出庫）",to:"祝日まで（翌日が祝日）"};
 const curF=()=>mp.F[mp.mode]||mp.F.play;
 // 「今日に合わせる」：今日が祝日なら全ての祝日、そうでなければ今日の曜日（祝日を除く）。朝5時までは前日扱い
 function fNow(F){ F=F||curF(); let w=F.w, h=F.h; const t=bizToday(), th=!!holiday(t);
   if(w==="auto") w = th ? "all" : String(wday(t));
-  if(h==="auto") h = th ? "only" : "ex";
+  if(h==="auto") h = th ? "only" : holiday(addDays(t,1)) ? "to" : "ex";
   return {y:F.y,m:F.m,w,h}; }
 function fOk(d,F){ const R=fNow(F), hn=holiday(d), w=wday(d);
+  if(R.h==="to"){ if(hn || !holiday(addDays(d,1))) return false; }
+  else if(String(R.h).startsWith("rk:")){ const x=renkyuList([+d.slice(0,4),+d.slice(0,4)-1]).find(x=>x.id===R.h.slice(3)); if(!x || d<x.from || d>x.to) return false; }
   if(R.y!=="all" && smY(d)!==R.y) return false;
   if(R.m!=="all" && smM(d)!==+R.m) return false;
   if(R.w==="wd" && !(w>=1&&w<=5)) return false;
@@ -2340,19 +2421,19 @@ function fOk(d,F){ const R=fNow(F), hn=holiday(d), w=wday(d);
   if(/^\d$/.test(R.w) && w!==+R.w) return false;
   if(R.h==="ex" && hn) return false;
   if(R.h==="only" && !hn) return false;
-  if(!["all","ex","only"].includes(R.h) && hn!==R.h) return false;
+  if(!["all","ex","only","to"].includes(R.h) && !String(R.h).startsWith("rk:") && hn!==R.h) return false;
   return true; }
 function fDates(F){ return Object.keys(reports).sort().filter(d=>fOk(d,F)); }
 function fLabel(F){ F=F||curF(); const R=fNow(F), p=[];
   p.push(F.y==="all"?"全ての年":F.y+"年"); p.push(F.m==="all"?"全ての月":F.m+"月");
   p.push(F.w==="auto" ? `今日に合わせる（${R.w==="all"?"祝日":F_W[R.w]}）` : F_W[F.w]);
-  if(R.h!=="all") p.push(R.h==="ex"?"祝日を除く":R.h==="only"?"全ての祝日":R.h);
+  if(R.h!=="all") p.push(R.h==="ex"?"祝日を除く":R.h==="only"?"祝日から":R.h==="to"?"祝日まで":String(R.h).startsWith("rk:")?((x=>x?rkLabel(x):"連休")(renkyuList().find(x=>x.id===R.h.slice(3)))):R.h);
   return p.join("・"); }
 function fButtons(){ const F=curF(); if(!$("#fY")) return;
   $("#fY").textContent=`年 ${F.y==="all"?"全て":F.y} ▾`;
   $("#fM").textContent=`月 ${F.m==="all"?"全て":F.m+"月"} ▾`;
   $("#fW").textContent=`曜 ${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"").replace(/曜日?$/,"")} ▾`;
-  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"のみ":(F_H[F.h]||F.h)} ▾`;
+  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"から":F.h==="to"?"まで":String(F.h).startsWith("rk:")?((renkyuList().find(x=>x.id===F.h.slice(3))||{name:"連休"}).name):(F_H[F.h]||F.h)} ▾`;
   $("#fY").title="年"; $("#fM").title="月"; $("#fW").title="曜日"; $("#fH").title="祝日（自動＝今日に合わせる）"; }
 function fChanged(){ saveF(); fButtons();
   if(mp.mode==="ana"){ mp.anaSel=null; anaBuild(); return; }
@@ -2372,8 +2453,9 @@ $("#fW").onclick=()=>{ const F=curF();
 $("#fH").onclick=()=>{ const F=curF();
   // 選んでいる年・月・曜日に当たる祝日だけを並べる
   const names={}; for(const d of fDates({...F,h:"only"})){ const n=holiday(d); names[n]=(names[n]||0)+1; }
-  openSheet("祝日を選んでください",`<div class="muted" style="line-height:1.6;margin-bottom:8px">「全ての祝日」は祝日に当たる日だけ、「祝日を除く」は祝日以外の日だけ、「区別しない」は両方を使います。下には、選んでいる年・月・曜日に当たる祝日を並べています。</div>`,
-    [...["all","auto","ex","only"].map(k=>({label:k==="all"||k==="auto"?F_H[k]:`${F_H[k]}（${fCount({...F,h:k})}乗務）`,cls:F.h===k?"":"sub",fn:()=>{ F.h=k; fChanged(); }})),
+  openSheet("祝日を選んでください",`<div class="muted" style="line-height:1.6;margin-bottom:8px">「祝日から」は祝日に出庫した日、「祝日まで」は翌日が祝日の日（祝前日の出庫）、「祝日を除く」は祝日以外の日、「区別しない」は全部です。下には、選んでいる年・月・曜日に当たる祝日と連休（🏖、かっこ内は期間）を並べています。連休は設定で直せます。</div>`,
+    [...["all","auto","ex","only","to"].map(k=>({label:k==="all"||k==="auto"?F_H[k]:`${F_H[k]}（${fCount({...F,h:k})}乗務）`,cls:F.h===k?"":"sub",fn:()=>{ F.h=k; fChanged(); }})),
+     ...renkyuList().map(x=>({x,c:fCount({...F,h:"rk:"+x.id})})).filter(o=>o.c||F.h==="rk:"+o.x.id).reverse().map(({x,c})=>({label:`🏖 ${rkLabel(x)}（${c}乗務）`,cls:F.h==="rk:"+x.id?"":"sub",fn:()=>{ F.h="rk:"+x.id; fChanged(); }})),
      ...Object.entries(names).sort((a,b)=>b[1]-a[1]).map(([n,c])=>({label:`${n}（${c}乗務）`,cls:F.h===n?"":"sub",fn:()=>{ F.h=n; fChanged(); }})),
      {label:"やめる",cls:"ghost"}]); };
 const ANA_KIND={pick:"乗せた場所",drop:"降ろした場所"};
@@ -2707,7 +2789,9 @@ async function encodeBiz(){
   const S=Object.entries(by).map(([a,R])=>[geo[a][0],geo[a][1],a,R]);
   const hol={}; const t0=bizToday();
   for(const d of [...D, ...Array.from({length:120},(_,i)=>addDays(t0,i-3))]){ const h=holiday(d); if(h) hol[d]=h; }
-  return packHash({b:3, d:mp.date, F:mp.F.biz, D, hol, S, ...(shiftOn()?{SM:D.map(sm)}:{})});
+  const hF=mp.F.biz||{}, hx=hF.h==="to"||String(hF.h||"").startsWith("rk:");
+  return packHash({b:3, d:mp.date, F:mp.F.biz, D, hol, S, ...(shiftOn()?{SM:D.map(sm)}:{}),
+    ...(hx?{HOK:D.map(d=>fOk(d,{y:"all",m:"all",w:"all",h:hF.h})?1:0), HL:(document.querySelector("#fH")?.textContent||"").replace(/[▾▼]/g,"").trim()}:{})});
 }
 // 縦のスライダー（上が今、下が6時間先）
 function vSlider(el, max, step, onInput, onChange){

@@ -503,7 +503,7 @@ function vSlider(el, max, step, onInput, onChange){
 // 絞り込み：年・月・曜日・祝日（日報リーダーと同じ考え方）
 const F_W={all:"全ての曜日",auto:"今日に合わせる","0":"日曜","1":"月曜","2":"火曜","3":"水曜","4":"木曜","5":"金曜","6":"土曜",wd:"平日（月〜金）",we:"土日"};
 const F_WO=["all","auto","0","1","2","3","4","5","6","wd","we"];
-const F_H={all:"区別しない",auto:"今日に合わせる",ex:"祝日を除く",only:"全ての祝日"};
+const F_H={all:"区別しない",auto:"今日に合わせる",ex:"祝日を除く",only:"祝日から（祝日に出庫）"};
 let bizData=null, bizLayers=[], bizS=0, bizSel=null, bizMin=null, bizHitsNow=[], bizSpots=[], bizF={y:"all",m:"all",w:"auto",h:"auto"};
 const isoD=t=>`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
 const bizToday=()=>{ const t=new Date(); if(t.getHours()<5) t.setDate(t.getDate()-1); return isoD(t); };
@@ -514,9 +514,12 @@ function fNow(F){ F=F||bizF; let w=F.w, h=F.h; const t=bizToday(), th=!!holName(
   if(h==="auto") h = th ? "only" : "ex";
   return {y:F.y,m:F.m,w,h}; }
 // 月の区切り（シフト月）：本体の設定で締め日があれば、日付ごとの「何月扱いか」が SM で届く
-let SMAP=null;
+let SMAP=null, HIDX={};
 const smOf=d=>(SMAP&&SMAP[d])||d.slice(0,7);
 function fOk(d,F){ const R=fNow(F), hn=holName(d), w=wdi(d);
+  // 本体で「祝日まで」や連休を選んだときは、当たる日の印（HOK）が届く
+  if(bizData && bizData.HOK && R.h===bizData.F?.h && (R.h==="to"||String(R.h).startsWith("rk:"))){ const i=HIDX[d]; if(i==null||!bizData.HOK[i]) return false; }
+  else if(R.h==="to"||String(R.h).startsWith("rk:")) return false;
   if(R.y!=="all" && smOf(d).slice(0,4)!==R.y) return false;
   if(R.m!=="all" && +smOf(d).slice(5,7)!==+R.m) return false;
   if(R.w==="wd" && !(w>=1&&w<=5)) return false;
@@ -524,7 +527,7 @@ function fOk(d,F){ const R=fNow(F), hn=holName(d), w=wdi(d);
   if(/^\d$/.test(R.w) && w!==+R.w) return false;
   if(R.h==="ex" && hn) return false;
   if(R.h==="only" && !hn) return false;
-  if(!["all","ex","only"].includes(R.h) && hn!==R.h) return false;
+  if(!["all","ex","only","to"].includes(R.h) && !String(R.h).startsWith("rk:") && hn!==R.h) return false;
   return true; }
 const fCount=F=>bizData.D.filter(d=>fOk(d,F)).length;
 function fLabel(F){ F=F||bizF; const R=fNow(F), p=[];
@@ -543,7 +546,7 @@ function bizApply(){
   const F=bizF;
   $("#fY").textContent=`年 ${F.y==="all"?"全て":F.y} ▾`; $("#fM").textContent=`月 ${F.m==="all"?"全て":F.m+"月"} ▾`;
   $("#fW").textContent=`曜 ${F.w==="auto"?"今日":F.w==="all"?"全て":F_W[F.w].replace(/（.*）/,"").replace(/曜日?$/,"")} ▾`;
-  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"のみ":(F_H[F.h]||F.h)} ▾`;
+  $("#fH").textContent=`祝 ${F.h==="auto"?"自動":F.h==="all"?"全て":F.h==="ex"?"除く":F.h==="only"?"から":(F.h==="to"||String(F.h).startsWith("rk:"))?((bizData&&bizData.HL||"").replace(/^祝\s*/,"")||"連休"):(F_H[F.h]||F.h)} ▾`;
   bizSel=null; bizDraw();
 }
 function bizDraw(){
@@ -587,6 +590,7 @@ function showBiz(B){
   stop(); clearDay(); clearAna(); clearBiz(); st.day=null;
   bizData=B; bizS=0; bizSel=null; bizMin=null; bizVs.set(0);
   SMAP = B.SM ? Object.fromEntries(B.D.map((d,i)=>[d,B.SM[i]])) : null;
+  HIDX = Object.fromEntries(B.D.map((d,i)=>[d,i]));
   bizF={y:"all",m:"all",w:"auto",h:"auto",...(B.F||{})};
   document.body.classList.add("biz"); $("#bizVs").hidden=false;
   $("#bDate").textContent="営業モード";
