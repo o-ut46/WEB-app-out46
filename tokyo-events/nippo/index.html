@@ -488,6 +488,10 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show"
 /* ---------- タブ ---------- */
 function setHdr(){ const h=document.querySelector("header"); if(h) document.documentElement.style.setProperty("--hdr", h.offsetHeight+"px"); }
 window.addEventListener("resize", setHdr);
+// 上の見出し（タイトルとタブ）の高さが変わったら（文字の大きさ・画面の向き・ロゴの読み込みなど）、一覧とイベントの位置をすぐ合わせ直す
+try{ new ResizeObserver(setHdr).observe(document.querySelector("header")); }catch(e){}
+window.addEventListener("orientationchange", ()=>setTimeout(setHdr,300));
+document.fonts && document.fonts.ready && document.fonts.ready.then(setHdr);
 function show(view){
   for (const v of ["read","review","list","map","ev"]) $("#v-"+v).hidden = v!==view;
   $("#tab-ev").classList.toggle("on", view==="ev");
