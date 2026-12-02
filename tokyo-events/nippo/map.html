@@ -635,8 +635,9 @@ async function start(){
   if(h){
     try{
       const d=await decode(h);
-      if(d && d.b){ showBiz(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
-      if(d && d.a){ showAna(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
+      // 営業モードは b に版の数字、1日分は b に休憩の一覧が入るので、数字かどうかで見分ける
+      if(d && typeof d.b==="number"){ showBiz(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
+      if(d && d.a && !Array.isArray(d.r)){ showAna(d); toParent({type:"ready"}); history.replaceState(null,"",location.pathname+location.search); return; }
       if(d && d.d){ days[d.d]=d; saveDays(days); loadDay(d); history.replaceState(null,"",location.pathname+location.search); st.T=0; play(); return; }
     }catch(e){ $("#info").innerHTML=`<div class="s" style="color:var(--red)">データを読み込めませんでした（${esc(e.message||e)}）</div>`; }
   }
