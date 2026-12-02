@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>かいたくマップ（詳しい地図）</title>
+<title>かいタクマップ（詳しい地図）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--ink:#1b1e24;--sub:#6b7280;--line:#e3e6ea;--acc:#0f6e5c;--acc2:#e7f3f0;--drop:#d9480f;--red:#b42318;--bg:#f4f5f7;--panel:#fff;--card:#f1f3f5;--ghost:#eef0f3;--hdr:#1b1e24;--fs:1}
@@ -129,7 +129,7 @@ body.embed .clock{top:8px;left:8px}
 </head>
 <body>
 <header>
-  <div class="t"><h1 id="title">かいたくマップ</h1><div style="display:flex;gap:4px"><button class="btn" id="bPrev">◀</button><button class="btn" id="bDate">日付 ▼</button><button class="btn" id="bNext">▶</button><button class="btn" id="bView" aria-label="表示の設定">Aa</button></div></div>
+  <div class="t"><h1 id="title">かいタクマップ</h1><div style="display:flex;gap:4px"><button class="btn" id="bPrev">◀</button><button class="btn" id="bDate">日付 ▼</button><button class="btn" id="bNext">▶</button><button class="btn" id="bView" aria-label="表示の設定">Aa</button></div></div>
   <div class="row">
     <button class="btn" id="bBand">時間帯：すべて ▼</button>
     <button class="btn fbtn" id="fY">年 ▼</button>
@@ -152,7 +152,7 @@ body.embed .clock{top:8px;left:8px}
   <button class="btn l fullx" id="bFull" aria-label="全画面を閉じる">✕ 戻る</button>
   <button class="btn l gpsb" id="bGps" hidden aria-label="現在地">📍</button>
   <div class="vs" id="bizVs" hidden aria-label="何分先を見るか"></div>
-  <div class="empty" id="empty" hidden>表示する日報がありません。<br>「かいたくマップ」の地図タブにある<br>「詳しい地図で開く」から開いてください。</div>
+  <div class="empty" id="empty" hidden>表示する日報がありません。<br>「かいタクマップ」の地図タブにある<br>「詳しい地図で開く」から開いてください。</div>
 </div>
 <div class="panel">
   <div class="ctlbar">
@@ -285,7 +285,7 @@ function loadDay(d){
   st.brk=(d.b||[]).map(([s,e])=>{ const a=rel(s,base), b0=rel(e,base); return a==null||b0==null?null:{s:a,e:b0<a?b0+1440:b0}; }).filter(Boolean);
   let end=d.ret?rel(d.ret,base):0; st.ev.forEach(e=>end=Math.max(end,e.offR||0)); st.end=Math.max(60,end||0);
   $("#sl").max=st.end; $("#t0").textContent=hm(base); $("#t1").textContent=hm(base+st.end);
-  $("#title").textContent=`かいたくマップ`;
+  $("#title").textContent=`かいタクマップ`;
   $("#bDate").textContent=`${md(d.d)}(${wd(d.d)}) ▼`;
   $("#empty").hidden=true;
   const miss=st.ev.filter(e=>!e.cf||!e.ct).length;
@@ -372,7 +372,7 @@ function toast(m){ let t=document.getElementById("toast"); if(!t){ t=document.cr
   t.textContent=m; t.style.opacity="1"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity="0",3800); }
 /* ---------- 現在地（GPS）：携帯・iPadの位置情報で青い点を出す。位置は端末の中だけで使う ---------- */
 const GPS={on:false,pos:null,acc:0,at:0,watch:null,mk:null,ac:null,follow:false};
-// かいたくマップ本体と「現在地を使う・使わない」の設定を共有する
+// かいタクマップ本体と「現在地を使う・使わない」の設定を共有する
 function gpsSave(v){ try{ localStorage.setItem("out-nippo-map-gps",v); localStorage.setItem("out-nippo-gps",v); }catch(e){} }
 function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localStorage.getItem("out-nippo-map-gps"); return a==="on"||(a==null&&b==="on"); }catch(e){ return false; } }
 GPS.on=gpsPref();

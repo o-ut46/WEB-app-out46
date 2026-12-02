@@ -1,8 +1,8 @@
-/* かいたくマップ Service Worker (PWA)
+/* かいタクマップ Service Worker (PWA)
    - 本体（index.html）と天気・イベントのデータは「ネットワーク優先」：つながっていれば毎回新しいものを使い、圏外のときだけ保存しておいたものを使う
      （本体を更新しても、ここの日付を書き換えなくても新しい版が出る）
    - アイコンなど変わらないものは「キャッシュ優先」 */
-const CACHE = "out-nippo-v20261202r";
+const CACHE = "out-nippo-v20261202s";
 const SHELL = ["./", "index.html", "cal-data.js", "ev-data.js"];
 self.addEventListener("install", e => {
   // 1つ取れなくても全体を失敗させない

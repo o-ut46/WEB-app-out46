@@ -1,6 +1,6 @@
 {
-  "name": "かいたくマップ",
-  "short_name": "かいたくマップ",
+  "name": "かいタクマップ",
+  "short_name": "かいタクマップ",
   "description": "タクシー乗務日報の読み取り・一覧・集計・地図と、東京のイベント・クルーズ情報",
   "lang": "ja",
   "start_url": "index.html",
