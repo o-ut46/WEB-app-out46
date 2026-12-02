@@ -92,6 +92,16 @@ main{padding:14px;max-width:760px;margin:0 auto 80px}
 #v-map .mctl .btn{padding:5px 8px;font-size:calc(12px*var(--fs,1));border-radius:8px;min-height:30px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #v-map .mfil{gap:5px;flex-wrap:nowrap}
 #v-map .mchips{gap:5px;flex-wrap:nowrap}
+#v-map .mhelp{font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px}
+#v-map .mhelp summary{cursor:pointer;padding:4px 0;font-weight:700}
+#mapInfo{position:relative;overflow:hidden;padding:10px 12px}
+#mapInfo .d1{font-size:calc(15px*var(--fs,1))}#mapInfo .d2{font-size:calc(13px*var(--fs,1))}
+#mapInfo .swh{display:flex;justify-content:space-between;align-items:center;font-size:calc(11px*var(--fs,1));color:var(--sub);margin-top:6px}
+#mapInfo .swh button{border:0;background:var(--field);color:var(--sub);border-radius:7px;padding:3px 10px;font-weight:800;font-size:calc(13px*var(--fs,1))}
+#mapInfo .swh button:disabled{opacity:.3}
+#mapInfo.slL{animation:slL .22s ease}#mapInfo.slR{animation:slR .22s ease}
+@keyframes slL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes slR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 #v-map .mchips .chip{flex:1 1 0;min-width:0;padding:4px 4px;font-size:calc(11px*var(--fs,1));white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px}
 #v-map .mctl,#v-map .mfil,#v-map .mchips{margin-bottom:5px!important}
 #v-map .mfil .btn{flex:1 1 0;min-width:0;padding:4px 2px;font-size:calc(11px*var(--fs,1));border-radius:7px;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:22px}
@@ -373,13 +383,13 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     </div>
     <iframe id="anaFrame" title="詳しい地図（解析）" allow="geolocation" hidden></iframe>
     <div class="muted" id="mapNote" style="margin:6px 2px"></div>
-    <div class="card play-only" style="padding:10px 12px">
-      <div class="row" style="align-items:center">
-        <button class="btn" id="mapPlay" style="min-width:96px">▶ 再生</button>
+    <div class="card play-only" style="padding:7px 10px;margin-bottom:8px">
+      <div class="row mctl" style="align-items:center;margin-bottom:0">
+        <button class="btn" id="mapPlay" style="min-width:78px">▶ 再生</button>
         <button class="btn ghost" id="mapSpeed" style="flex:1"></button>
         <button class="btn ghost" id="mapAll">最後まで</button>
       </div>
-      <input type="range" id="mapSlider" min="0" max="100" value="0" step="1" style="width:100%;margin-top:10px">
+      <input type="range" id="mapSlider" min="0" max="100" value="0" step="1" style="width:100%;margin-top:6px">
       <div class="row muted" style="justify-content:space-between;font-size:calc(12px*var(--fs,1))"><span id="mapStart"></span><span id="mapEnd"></span></div>
     </div>
     <div class="card biz-only" style="padding:10px 12px">
@@ -391,10 +401,10 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="row muted" style="justify-content:space-between;font-size:calc(12px*var(--fs,1))"><span>今</span><span>+6時間先</span></div>
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">右の縦のバーか、上のスライダーを左右にずらすと、6時間先まで見られます。</div>
     </div>
-    <div class="card day" id="mapInfo"></div>
+    <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
     <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。イベント名をタップすると詳細が出ます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
     <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む形で示したものです（例：神宮前2丁目で乗せたら神宮前1〜6丁目全体）。色は回数で分けています（〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色）。数字は回数です。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
-    <div class="muted play-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は区の名前と主な駅だけの簡易図です。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</div>
+    <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は区の名前と主な駅だけの簡易図です。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
   </section>
   <!-- 一覧 -->
   <section id="v-list" hidden>
@@ -1850,18 +1860,34 @@ function drawMap0(){
   $("#mapState").textContent = cur ? `実車中 No.${cur.no??""}` : inBrk ? "休憩中" : "空車";
   const show = cur || mp.ev.find(e=>e.no===mp.sel) || [...vis].reverse().find(e=>T>=e.offR);
   const box=$("#mapInfo");
+  mp.vis=vis; mp.shown=show;
+  const k = show ? vis.indexOf(show) : -1;
   if(show){
     const q=a=>encodeURIComponent("東京都"+a);
     const route=`https://www.google.com/maps/dir/?api=1&origin=${q(show.from)}&destination=${q(show.to)}${show.via?`&waypoints=${q(show.via)}`:""}&travelmode=driving`;
     box.innerHTML=`<div class="d1"><b>No.${show.no??""} ${esc(show.on)}→${esc(show.off)}</b><span class="amt">${show.fare!=null?yen(show.fare)+"円":""}</span></div>
       <div class="d2">${esc(show.from)}${show.pickup?MUKAE:""} → ${esc(show.to)}${show.via?`（経由 ${esc(show.via)}）`:""}<br>${show.km??"—"}km・${show.pickup?"迎車":"一般"}
       ${(!show.pf||!show.pt)?`<br><span style="color:var(--warn)">位置が分からない地点があります</span>`:""}</div>
-      <div class="row" style="margin-top:8px"><a class="btn sub" href="${route}" target="_blank" rel="noopener">Googleマップでルートを開く</a></div>
-      <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">リンクが開かないとき：東京都${esc(show.from)} → 東京都${esc(show.to)}</div>`;
+      <div class="swh"><button id="riPrev" aria-label="前の乗車" ${k<=0?"disabled":""}>‹</button><span>← スワイプで前後の乗車 →（${k+1}/${vis.length}）</span><button id="riNext" aria-label="次の乗車" ${k>=vis.length-1?"disabled":""}>›</button></div>
+      <div class="row" style="margin-top:6px"><a class="btn sub sm" href="${route}" target="_blank" rel="noopener" style="padding:5px 10px;font-size:calc(12px*var(--fs,1))">Googleマップでルート</a></div>`;
+    $("#riPrev").onclick=()=>stepRide(-1); $("#riNext").onclick=()=>stepRide(1);
   } else box.innerHTML=`<div class="muted">再生ボタンか、下の時間バーで時刻を動かしてください。</div>`;
   const sl=$("#mapSlider"); if(+sl.value!==Math.round(T)) sl.value=Math.round(T);
 }
 function setT(T){ mp.T=Math.max(0,Math.min(mp.end,T)); drawMap(); }
+// 下の乗車の情報：左右のスワイプ（または ‹ ›）で前後の乗車に切り替え
+function stepRide(dir){
+  const v=mp.vis||[]; if(!v.length) return;
+  let k=v.indexOf(mp.shown); if(k<0) k = dir>0 ? -1 : v.length;
+  const e=v[k+dir]; if(!e) return;
+  stopPlay(); mp.sel=e.no; setT(e.offR);
+  const box=$("#mapInfo"); box.classList.remove("slL","slR"); void box.offsetWidth; box.classList.add(dir>0?"slL":"slR");
+}
+{ let sx=null, sy=0; const box=$("#mapInfo");
+  box.addEventListener("touchstart",e=>{ if(mp.mode!=="play") return; const t=e.touches[0]; sx=t.clientX; sy=t.clientY; },{passive:true});
+  box.addEventListener("touchend",e=>{ if(sx==null) return; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy; sx=null;
+    if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.3) stepRide(dx<0?1:-1); },{passive:true});
+}
 function stopPlay(){ mp.playing=false; cancelAnimationFrame(mp.raf); $("#mapPlay").textContent="▶ 再生"; }
 function startPlay(){
   if(mp.T>=mp.end) mp.T=0;
