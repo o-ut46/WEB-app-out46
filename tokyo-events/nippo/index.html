@@ -195,6 +195,12 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 .sl{width:100%;margin:4px 0 2px;accent-color:var(--acc);height:26px}
 #anaFrame{display:block;width:100%;height:58vh;min-height:300px;border:0;border-radius:14px;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #anaFrame[hidden]{display:none}
+#detFrame{display:block;width:100%;height:calc(100vh - 175px);height:calc(100dvh - 175px);min-height:380px;border:0;border-radius:14px;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+#detFrame[hidden],#dlBar[hidden]{display:none}
+#v-map.det > :not(.keepdet){display:none!important}
+#dlBar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:900;background:var(--card);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.25);padding:8px 12px;font-size:calc(12px*var(--fs,1))}
+#dlBar .bar{height:6px;background:var(--field);border-radius:3px;margin:6px 0;overflow:hidden}#dlBar .bar i{display:block;height:100%;background:#1f6fe0;width:0}
+#dlBar .row{justify-content:space-between;align-items:center}
 .mapclock{position:absolute;left:10px;top:10px;background:rgba(27,30,36,.88);color:#fff;border-radius:10px;padding:7px 11px;font-size:calc(12px*var(--fs,1));display:flex;flex-direction:column;gap:1px;line-height:1.3;pointer-events:none}
 #mapCDate{font-weight:700;font-size:calc(13px*var(--fs,1))}
 .mapclock b{font-size:calc(24px*var(--fs,1));font-variant-numeric:tabular-nums;letter-spacing:.02em}
@@ -364,9 +370,10 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div id="evVp"><div id="evTrack"></div></div>
   </section>
   <section id="v-map" hidden>
-    <div class="row mctl" style="margin-bottom:6px">
+    <div class="row mctl keepdet" style="margin-bottom:6px">
       <button class="btn" id="mapMode" style="flex:1.25"></button>
-      <a class="btn sub" id="mapOpen" target="_blank" rel="noopener" style="flex:1;pointer-events:none;opacity:.5;text-decoration:none">🗺 詳しい地図</a>
+      <button class="btn sub" id="mapKind" style="flex:1">🗺 簡易 ▾</button>
+      <a id="mapOpen" target="_blank" rel="noopener" hidden></a>
       <button class="btn ghost" id="gpsBtn" hidden aria-label="現在地">📍</button>
     </div>
     <div class="row ana-only mctl" style="margin-bottom:6px">
@@ -399,6 +406,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button></div>
     </div>
     <iframe id="anaFrame" title="詳しい地図（解析）" allow="geolocation" hidden></iframe>
+    <iframe id="detFrame" class="keepdet" title="詳しい地図" allow="geolocation" hidden></iframe>
+    <div id="dlBar" class="keepdet" hidden></div>
     <div class="muted" id="mapNote" style="margin:6px 2px"></div>
     <div class="card play-only" style="padding:7px 10px;margin-bottom:8px">
       <div class="row mctl" style="align-items:center;margin-bottom:0">
@@ -1805,7 +1814,7 @@ function openSettings(){
     <h3>詳しい地図のページ</h3>
     <input type="text" id="setMapUrl" value="${esc(mapUrl())}" style="width:100%;font-size:calc(13px*var(--fs,1))" inputmode="url" autocapitalize="off" autocorrect="off">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setMapSave" style="flex:1">このURLにする</button><button class="btn ghost" id="setMapReset">元に戻す</button></div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">nippo-map.html を置いた場所のURLです。</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">詳しい地図（map.html）のURLです。ふつうは変えなくて大丈夫です。</div>
     <h3>文字の大きさ</h3>
     <div class="fsrow">${Object.entries(FONTS).map(([k,v])=>`<button class="btn ${(settings.font||"m")===k?"":"sub"}" data-font="${k}" style="font-size:${Math.round(15*v[1])}px">${(settings.font||"m")===k?"✓":""}${v[0]}</button>`).join("")}</div>
     <h3>画面の色</h3>
@@ -2208,7 +2217,7 @@ $("#mapIn").onclick=()=>zoom(0.7); $("#mapOut").onclick=()=>zoom(1/0.7);
 
 
 /* ---------- 詳しい地図（GitHubの地図ページ）へデータごと渡す ---------- */
-const MAP_URL_DEFAULT="https://o-ut46.github.io/WEB-app-out46/nippo-map/";
+const MAP_URL_DEFAULT="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/map.html";
 const mapUrl=()=> (settings.mapUrl||MAP_URL_DEFAULT).trim();
 function b64url(bytes){ let bin=""; for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000)); return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 async function packHash(d){
@@ -2250,9 +2259,10 @@ async function updateMapLink(){
   if(!mp.date || !reports[mp.date]){ a.style.pointerEvents="none"; a.style.opacity=".5"; return; }
   const h=mp.mode==="ana" ? await encodeAna() : mp.mode==="biz" ? await encodeBiz() : await encodeDay(mp.date);
   a.href=mapUrl()+"#"+h; a.style.pointerEvents=""; a.style.opacity="";
+  if(mapKindDet()){ const fr=$("#detFrame"), base=mapUrl(), url=base+(base.includes("?")?"&":"?")+"embed=full#"+h; if(fr && fr.dataset.u!==url){ fr.dataset.u=url; fr.src=url; } }
   a.textContent = "🗺 詳しい地図"; a.title="詳しい地図で開く（道路・町名つき）";
   // 解析モードでは詳しい地図をアプリ内に埋め込んで表示する（同じデータを渡す）
-  if(mp.mode==="ana" && mp.anaDetail!==false && !mp.anaFrameFail){
+  if(mp.mode==="ana" && !mapKindDet() && mp.anaDetail!==false && !mp.anaFrameFail){
     const fr=$("#anaFrame"), base=mapUrl(), url=base+(base.includes("?")?"&":"?")+"embed=1#"+h;
     if(fr && fr.dataset.u!==url){
       const first=!fr.dataset.u; fr.dataset.u=url; fr.src=url;
@@ -2675,7 +2685,9 @@ function applyMapMode(){
   document.querySelectorAll("#v-map .ana-only").forEach(e=>e.hidden=!ana);
   document.querySelectorAll("#v-map .biz-only").forEach(e=>e.hidden=!biz);
   document.querySelectorAll("#v-map .not-biz").forEach(e=>e.hidden=mp.mode!=="play");
-  const detail=ana && mp.anaDetail!==false && !mp.anaFrameFail;
+  const det=mapKindDet(); $("#v-map").classList.toggle("det",det); $("#detFrame").hidden=!det;
+  $("#mapKind").textContent = det ? "🗺 詳しい ▾" : "🗺 簡易 ▾";
+  const detail=!det && ana && mp.anaDetail!==false && !mp.anaFrameFail;
   const mw=$("#mapWrap"); if(mw) mw.hidden=detail;
   const fr=$("#anaFrame"); if(fr) fr.hidden=!detail;
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
@@ -2691,6 +2703,95 @@ $("#mapMode").onclick=()=>openSheet("地図の表示",
    {label:"📊 解析モード（町ごとの回数）",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); }},
    {label:"🚕 営業モード（今の時刻に乗せた場所）",cls:mp.mode==="biz"?"":"sub",fn:()=>{ stopPlay(); mp.mode="biz"; saveAna(); applyMapMode(); bizBuild(); }},
    {label:"やめる",cls:"ghost"}]);
+/* ---------- 地図の種類：簡易地図（アプリ内の図）／詳しい地図（地理院の地図。アプリの中に出す） ---------- */
+let mapKind="simple"; try{ mapKind=localStorage.getItem("out-nippo-mapkind")||"simple"; }catch(e){}
+const IS_PAGES=/\.github\.io$/.test(location.hostname);
+const mapKindDet=()=>mapKind==="det" && IS_PAGES;
+$("#mapKind").onclick=()=>{
+  const dl=dlList();
+  openSheet("地図の種類",`<div class="muted" style="line-height:1.6;margin-bottom:8px">簡易地図は区市町村・鉄道・駅の図で、通信なしでも動きます。詳しい地図は国土地理院の地図（道路・町名入り）で、ふだんは通信が必要です。地方ごとにダウンロードしておくと、通信がなくても見られます${IS_PAGES?"":"（詳しい地図とダウンロードはGitHub版で使えます）"}。</div>`,
+    [{label:"簡易地図（アプリ内）",cls:mapKind!=="det"?"":"sub",fn:()=>{ mapKind="simple"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); openMap(mp.date); }},
+     {label:"🗺 詳しい地図（アプリ内）",cls:mapKind==="det"?"":"sub",fn:()=>{ if(!IS_PAGES){ toast("詳しい地図はGitHub版で使えます。別の画面で開きます"); window.open($("#mapOpen").href||mapUrl(),"_blank"); return; } mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); updateMapLink(); }},
+     {label:"詳しい地図を別の画面で開く",cls:"sub",fn:()=>window.open($("#mapOpen").href||mapUrl(),"_blank")},
+     {label:`⬇ 詳しい地図のダウンロード${dl.length?`（${dl.length}件）`:""}`,cls:"sub",fn:openDl},
+     {label:"やめる",cls:"ghost"}]);
+};
+/* ---------- 詳しい地図のダウンロード（地方ごと。地理院タイルを端末に保存し、通信がなくても見られるようにする） ----------
+   保存は Cache Storage（"kaitaku-tiles"）。Service Worker が地理院タイルの読み込みを、保存したものから返す */
+const TILE_CACHE="kaitaku-tiles";
+const DL_TILES={pale:["淡色","https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",9],std:["標準","https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",17]};
+// 地方（緯度経度の四角。[南,西,北,東]）。島は別の四角にして海のぶんを減らす
+const REGIONS={
+  hokkaido:["北海道",[[41.35,139.3,45.6,145.9]]],
+  tohoku:["東北地方",[[36.8,139.15,41.6,142.1]]],
+  kanto:["関東地方",[[34.85,138.35,37.2,140.95]]],
+  tokyo23:["東京23区だけ（細かく保存向け）",[[35.52,139.56,35.82,139.93]]],
+  izu:["伊豆諸島・小笠原",[[32.4,139.1,34.8,140.0],[26.55,142.05,27.75,142.3]]],
+  chubu:["中部地方",[[34.55,135.45,38.6,139.9]]],
+  kinki:["近畿地方",[[33.4,134.25,35.8,136.9]]],
+  chugoku:["中国地方",[[33.7,130.8,35.7,134.5]]],
+  shikoku:["四国地方",[[32.7,132.0,34.5,134.8]]],
+  kyushu:["九州地方",[[30.95,128.6,34.75,132.1]]],
+  okinawa:["沖縄",[[25.95,127.6,26.95,128.35],[24.6,125.1,24.95,125.5],[24.0,123.6,24.7,124.4]]]
+};
+const DL_LEVELS={z12:["広域（市町村まで）",12],z14:["標準（道路まで）",14],z16:["詳細（町名・細い道まで）",16]};
+const lon2x=(ln,z)=>Math.floor((ln+180)/360*2**z), lat2y=(la,z)=>{ const r=la*Math.PI/180; return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z); };
+function tilesOf(rk,zmax){ const out=[]; for(const [s,w,n,e] of REGIONS[rk][1]) for(let z=5;z<=zmax;z++){ const x0=lon2x(w,z),x1=lon2x(e,z),y0=lat2y(n,z),y1=lat2y(s,z); for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) out.push([z,x,y]); } return out; }
+function tileCount(rk,zmax){ let n=0; for(const [s,w,nn,e] of REGIONS[rk][1]) for(let z=5;z<=zmax;z++) n+=(lon2x(e,z)-lon2x(w,z)+1)*(lat2y(s,z)-lat2y(nn,z)+1); return n; }
+const dlList=()=>{ try{ return JSON.parse(localStorage.getItem("out-nippo-dl")||"[]"); }catch(e){ return []; } };
+const dlSave=L=>{ try{ localStorage.setItem("out-nippo-dl",JSON.stringify(L)); }catch(e){} };
+const mb=b=>b>=1e9?`${(b/1e9).toFixed(1)}GB`:`${Math.max(1,Math.round(b/1e6))}MB`;
+let dlRun=null;
+async function openDl(){
+  if(!IS_PAGES || !("caches" in window)){ openSheet("詳しい地図のダウンロード",`<div class="muted" style="line-height:1.6">ダウンロードは GitHub版（ホーム画面に置いたかいタクマップ）で使えます。Claudeの中では使えません。</div>`); return; }
+  let used=""; try{ const e=await navigator.storage.estimate(); used=`この端末でアプリが使っている容量：約${mb(e.usage||0)}`; }catch(e){}
+  const L=dlList();
+  const tk=(()=>{ try{ return (JSON.parse(localStorage.getItem("out-nippo-map-pref")||"{}").tile)||"pale"; }catch(e){ return "pale"; } })();
+  openSheet("詳しい地図のダウンロード",`<div class="muted" style="line-height:1.6;margin-bottom:8px">国土地理院の地図（${DL_TILES[tk]?DL_TILES[tk][0]:"淡色"}）を地方ごとに端末へ保存します。保存した場所は通信がなくても詳しい地図で見られます。Wi-Fiでのダウンロードがおすすめです。アプリを開いている間だけ進み、途中で止めても続きから再開できます。${used?`<br>${used}`:""}</div>
+    ${L.length?`<div style="font-weight:700;margin:4px 0">保存済み</div>${L.map((d,i)=>`<div class="row" style="align-items:center;gap:6px;margin-top:4px"><span style="flex:1">✓ ${esc(REGIONS[d.r]?.[0]||d.r)}・${esc(DL_LEVELS[d.l]?.[0]||d.l)}・${esc(DL_TILES[d.t]?.[0]||d.t)}（${d.done}/${d.n}枚${d.done<d.n?"・途中":""}）</span>${d.done<d.n?`<button class="btn ghost" data-dlre="${i}" style="padding:5px 10px">続き</button>`:""}<button class="btn ghost" data-dldel="${i}" style="padding:5px 10px">削除</button></div>`).join("")}`:""}
+    <div style="font-weight:700;margin:10px 0 4px">地方を選ぶ</div>`,
+    [...Object.entries(REGIONS).map(([k,v])=>({label:v[0],cls:"sub",fn:()=>dlPickLevel(k,DL_TILES[tk]?tk:"pale")})),{label:"閉じる",cls:"ghost"}]);
+  $("#sheet").querySelectorAll("[data-dldel]").forEach(b=>b.onclick=()=>dlDelete(+b.dataset.dldel));
+  $("#sheet").querySelectorAll("[data-dlre]").forEach(b=>b.onclick=()=>{ const d=dlList()[+b.dataset.dlre]; closeSheet(); dlStart(d.r,d.l,d.t); });
+}
+function dlPickLevel(rk,tk){
+  const avg=DL_TILES[tk][2]*1000;
+  openSheet(`${REGIONS[rk][0]}：どこまで細かく保存するか`,`<div class="muted" style="line-height:1.6;margin-bottom:8px">枚数と容量は目安です（海の部分も含みます）。細かいほど時間と容量がかかります。</div>`,
+    [...Object.entries(DL_LEVELS).map(([k,[nm,z]])=>{ const n=tileCount(rk,z), big=n>200000;
+      return {label:`${nm}：約${n.toLocaleString()}枚・約${mb(n*avg)}${big?"（多すぎるため選べません）":""}`,cls:big?"ghost":"sub",fn:()=>{ if(big){ toast("多すぎます。もっと狭い地方か、粗い細かさを選んでください"); return; } dlConfirm(rk,k,tk,n,avg); }}; }),
+     {label:"戻る",cls:"ghost",fn:openDl}]);
+}
+function dlConfirm(rk,lk,tk,n,avg){
+  openSheet("ダウンロードを始めますか？",`<div style="line-height:1.7">${esc(REGIONS[rk][0])}・${esc(DL_LEVELS[lk][0])}<br>約${n.toLocaleString()}枚・約${mb(n*avg)}<br><span class="muted">アプリを開いたままにしてください。地図の提供元（国土地理院）に負担をかけないよう、少しずつ取ります。</span></div>`,
+    [{label:"始める",fn:()=>dlStart(rk,lk,tk)},{label:"やめる",cls:"ghost",fn:openDl}]);
+}
+async function dlStart(rk,lk,tk){
+  if(dlRun){ toast("ほかのダウンロード中です"); return; }
+  try{ await navigator.storage?.persist?.(); }catch(e){}
+  const z=DL_LEVELS[lk][1], T=tilesOf(rk,z), url=(z0,x,y)=>DL_TILES[tk][1].replace("{z}",z0).replace("{x}",x).replace("{y}",y);
+  let L=dlList(), rec=L.find(d=>d.r===rk&&d.l===lk&&d.t===tk); if(!rec){ rec={r:rk,l:lk,t:tk,n:T.length,done:0,at:iso(new Date())}; L.push(rec); } rec.n=T.length; dlSave(L);
+  const cache=await caches.open(TILE_CACHE); dlRun={stop:false}; let i=0, done=0, fail=0;
+  const bar=$("#dlBar"); bar.hidden=false;
+  const paint=()=>{ bar.innerHTML=`<div class="row"><b>⬇ ${esc(REGIONS[rk][0])}（${esc(DL_LEVELS[lk][0])}）</b><button class="btn ghost" id="dlStop" style="padding:4px 10px">止める</button></div><div class="bar"><i style="width:${(done/T.length*100).toFixed(1)}%"></i></div><div class="muted">${done.toLocaleString()} / ${T.length.toLocaleString()}枚${fail?`・取れなかった ${fail}枚`:""}</div>`;
+    $("#dlStop").onclick=()=>{ if(dlRun) dlRun.stop=true; }; };
+  paint(); let lastPaint=0;
+  const worker=async()=>{ while(!dlRun.stop && i<T.length){ const [z0,x,y]=T[i++], u=url(z0,x,y);
+      try{ if(!(await cache.match(u))){ let r; try{ r=await fetch(u,{mode:"cors"}); }catch(e){ r=await fetch(u,{mode:"no-cors"}); }
+          if(r && (r.ok||r.type==="opaque")) await cache.put(u,r); else if(r && r.status!==404) fail++; await new Promise(res=>setTimeout(res,25)); } }
+      catch(e){ fail++; await new Promise(res=>setTimeout(res,500)); }
+      done++; if(Date.now()-lastPaint>400){ lastPaint=Date.now(); paint(); rec.done=done; dlSave(L.map(d=>d===rec?rec:d)); } } };
+  await Promise.all([worker(),worker(),worker(),worker()]);
+  const stopped=dlRun.stop; dlRun=null; rec.done=done; L=dlList(); const j=L.findIndex(d=>d.r===rk&&d.l===lk&&d.t===tk); if(j>=0) L[j]=rec; dlSave(L);
+  bar.hidden=true; toast(stopped?`止めました（${done.toLocaleString()}枚まで保存。「続き」で再開できます）`:`${REGIONS[rk][0]}の地図を保存しました${fail?`（${fail}枚は取れませんでした）`:""}`);
+}
+async function dlDelete(i){
+  const L=dlList(), d=L[i]; if(!d) return; if(dlRun){ toast("ダウンロード中は消せません"); return; }
+  const cache=await caches.open(TILE_CACHE), base=DL_TILES[d.t][1], z=DL_LEVELS[d.l][1];
+  // ほかの保存済みと重なる分は残す
+  const keep=new Set(); L.forEach((o,k)=>{ if(k!==i && o.t===d.t) tilesOf(o.r,DL_LEVELS[o.l][1]).forEach(([a,b,c])=>keep.add(`${a}/${b}/${c}`)); });
+  let n=0; for(const [z0,x,y] of tilesOf(d.r,z)){ if(keep.has(`${z0}/${x}/${y}`)) continue; if(await cache.delete(base.replace("{z}",z0).replace("{x}",x).replace("{y}",y))) n++; }
+  L.splice(i,1); dlSave(L); toast(`削除しました（${n.toLocaleString()}枚）`); openDl();
+}
 $("#anaKind").onclick=()=>openSheet("色付けする場所",
   "",[...Object.entries(ANA_KIND).map(([k,v])=>({label:v,cls:k===mp.anaKind?"":"sub",fn:()=>{ mp.anaKind=k; mp.anaSel=null; saveAna(); applyMapMode(); anaBuild(); }})),{label:"やめる",cls:"ghost"}]);
 $("#anaMap").onclick=()=>openSheet("解析の地図の表示",
