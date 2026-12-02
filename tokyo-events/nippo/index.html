@@ -92,6 +92,9 @@ main{padding:14px;max-width:760px;margin:0 auto 80px}
 #v-map .mctl .btn{padding:5px 8px;font-size:calc(12px*var(--fs,1));border-radius:8px;min-height:30px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #v-map .mfil{gap:5px;flex-wrap:nowrap}
 #v-map .mchips{gap:5px;flex-wrap:nowrap}
+.tabInL{animation:tabInL .22s ease}.tabInR{animation:tabInR .22s ease}
+@keyframes tabInL{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes tabInR{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
 #v-map .mhelp{font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px}
 #v-map .mhelp summary{cursor:pointer;padding:4px 0;font-weight:700}
 #mapInfo{position:relative;overflow:hidden;padding:10px 12px}
@@ -458,9 +461,28 @@ function show(view){
   document.body.classList.toggle("lock", view==="list"||view==="ev"); setHdr();
   window.scrollTo(0,0);
 }
+$("#tab-read").onclick = () => show(draft ? "review" : "read");
 $("#tab-list").onclick = () => { renderList(); show("list"); };
 $("#tab-map").onclick = () => { show("map"); openMap(); };
 $("#tab-ev").onclick = () => { show("ev"); evOpen(); };
+// 画面を左右にスワイプして「読み取り・一覧・地図・イベント」を行き来する
+// （地図の中・乗車の情報・イベントの日付めくり・スライダー・横にずらせる所は、それぞれの操作を優先）
+(()=>{ const ORDER=["read","list","map","ev"]; let x0=null,y0=0,t0=0;
+  const cur=()=>!$("#v-review").hidden ? "read" : ORDER.find(v=>!$("#v-"+v).hidden);
+  const skip=t=>{ if(!t||!t.closest) return true;
+    if(t.closest("#mapWrap,#mapInfo,#evVp,#sheet,.sheet,input,textarea,select,[contenteditable],.noswipe")) return true;
+    for(let el=t; el && el!==document.body; el=el.parentElement){ const cs=getComputedStyle(el); if(/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth>el.clientWidth+2) return true; }
+    return false; };
+  document.addEventListener("touchstart",e=>{ x0=null; if(e.touches.length!==1) return;
+    if(!$("#sheetBg").hidden) return; if(!cur() || skip(e.target)) return;
+    const t=e.touches[0]; x0=t.clientX; y0=t.clientY; t0=Date.now(); },{passive:true});
+  document.addEventListener("touchend",e=>{ if(x0==null) return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0, dt=Date.now()-t0; x0=null;
+    if(Math.abs(dx)<70 || Math.abs(dx)<Math.abs(dy)*1.6 || dt>700) return;
+    const v=cur(), i=ORDER.indexOf(v), j=i+(dx<0?1:-1); if(j<0||j>=ORDER.length) return;
+    $("#tab-"+ORDER[j]).click();
+    const el=$("#v-"+(ORDER[j]==="read"&&draft?"review":ORDER[j])); el.classList.remove("tabInL","tabInR"); void el.offsetWidth; el.classList.add(dx<0?"tabInL":"tabInR");
+  },{passive:true});
+})();
 
 /* ---------- ポップアップ ---------- */
 function openSheet(title, html, actions){
