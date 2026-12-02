@@ -671,11 +671,16 @@ No列が数字の行は「ride」、No列が○休なら「break」、○回な�
  "return":"入庫日時 MM/DD HH:MM",
  "printed_count":"上部の指数表の『営業回数』の差引の数値。無ければnull",
  "printed_total":"右上の『総営収』の数値。無ければnull",
+ "driver":"乗務員の名前（『乗務員』『氏名』などの欄。名字だけでも可）。無ければnull",
+ "sales_inc":"売上合計の税込の金額（『税込』『営収合計』『売上合計』などの欄）。無ければnull",
+ "sales_ex":"売上合計の税抜の金額（『税抜』『本体』などの欄）。無ければnull",
+ "distance":"その日の走行距離 km（上部の指数表の『走行km』『総走行』などの差引。営業kmや実車kmではありません）。無ければnull",
  "rows":[{"type":"ride|break|deadhead|out|in","no":数値またはnull,"on":"HH:MM","off":"HH:MM","pickup":迎の列に1があればtrue,"from":"乗車地","to":"降車地","via":"経由地。空欄なら空文字","km":数値,"fare":合計金額の数値}]}
 
 注意:
 - fare は「合計金額」の列です（現収・未収ではありません）。break/deadhead/out/in の fare は null。
 - 時刻はHH:MMの24時間表記。数字や地名は見えるとおりに書き、読めない値は推測せずnull。
+- 売上の税込・税抜は、日報に印字されている数値だけを入れてください（自分で計算しない）。
 - 画像に写っていないヘッダー項目はnull。rowsは表の上から順に。`;
 
 /* Claudeの返答からJSONを取り出す（途中で切れていても行単位で救う） */
@@ -759,7 +764,7 @@ $("#btnStop").onclick = ()=>{ ctl?.abort(); };
 /* ---------- 複数ページを1日分にまとめる ---------- */
 function parseMD(s){ const m=String(s||"").match(/(\d{1,2})\s*\/\s*(\d{1,2})/); return m?[+m[1],+m[2]]:null; }
 function mergePages(results){
-  const d={date:"",departTime:"",returnDate:"",returnTime:"",printedCount:null,printedTotal:null,rides:[],breaks:[]};
+  const d={date:"",departTime:"",returnDate:"",returnTime:"",printedCount:null,printedTotal:null,driver:"",salesInc:null,salesEx:null,distKm:null,rides:[],breaks:[]};
   let retMD=null;
   for(const r of results){
     if(!r || typeof r!=="object") continue;
@@ -768,6 +773,10 @@ function mergePages(results){
     if(!d.returnTime){ d.returnTime=normTime(r.return); retMD=parseMD(r.return); }
     const pc=parseInt(String(r.printed_count??"").replace(/[^\d]/g,"")); if(d.printedCount==null && pc) d.printedCount=pc;
     const pt=parseInt(String(r.printed_total??"").replace(/[^\d]/g,"")); if(d.printedTotal==null && pt) d.printedTotal=pt;
+    if(!d.driver && r.driver && r.driver!=="null") d.driver=String(r.driver).trim();
+    const si=parseInt(String(r.sales_inc??"").replace(/[^\d]/g,"")); if(d.salesInc==null && si) d.salesInc=si;
+    const se=parseInt(String(r.sales_ex??"").replace(/[^\d]/g,"")); if(d.salesEx==null && se) d.salesEx=se;
+    const dk=parseFloat(String(r.distance??"").replace(/[^\d.]/g,"")); if(d.distKm==null && dk) d.distKm=dk;
     for(const row of (Array.isArray(r.rows)?r.rows:[])){
       const t=String(row.type||"").toLowerCase();
       if(t==="ride"){
@@ -837,6 +846,10 @@ function renderReview(){
       <label class="f">入庫日<input type="date" data-k="returnDate" value="${esc(d.returnDate)}"></label>
       <label class="f">入庫時刻<input type="time" data-k="returnTime" value="${esc(d.returnTime)}"></label>
       <label class="f">日報の営業回数<input type="number" inputmode="numeric" data-k="printedCount" value="${d.printedCount??""}"></label>
+      <label class="f">名前<input type="text" data-k="driver" value="${esc(d.driver||"")}"></label>
+      <label class="f">走行距離（km）<input type="number" inputmode="decimal" step="0.1" data-k="distKm" value="${d.distKm??""}"></label>
+      <label class="f">売上合計（税込・円）<input type="number" inputmode="numeric" data-k="salesInc" value="${d.salesInc??""}"></label>
+      <label class="f">売上合計（税抜・円）<input type="number" inputmode="numeric" data-k="salesEx" value="${d.salesEx??""}"></label>
     </div>
   </div>
   <div class="card" id="sumBox"></div>
@@ -858,7 +871,7 @@ function renderReview(){
   v.querySelectorAll("[data-k]").forEach(inp=>{
     const k=inp.dataset.k;
     inp.addEventListener("change", ()=>{
-      d[k] = k==="printedCount" ? (inp.value?parseInt(inp.value):null) : inp.value;
+      d[k] = (k==="printedCount"||k==="salesInc"||k==="salesEx") ? (inp.value?parseInt(inp.value):null) : k==="distKm" ? (inp.value?parseFloat(inp.value):null) : inp.value;
       // brush-up: 出庫・入庫時刻の変更では画面全体を作り直さず、集計だけ更新する（入力中のフォーカスが飛ばないように）
       if(k==="date"||k==="printedCount") renderReview(); else renderSum();
       syncSliders(v);
@@ -976,7 +989,7 @@ async function onSave(){
 }
 function mergeInto(old, d){
   const m=JSON.parse(JSON.stringify(old));
-  for(const k of ["departTime","returnDate","returnTime","printedCount","printedTotal"]) if(m[k]==null||m[k]==="") m[k]=d[k];
+  for(const k of ["departTime","returnDate","returnTime","printedCount","printedTotal","driver","salesInc","salesEx","distKm"]) if(m[k]==null||m[k]==="") m[k]=d[k];
   for(const r of d.rides){ if(r.no!=null && m.rides.some(x=>x.no===r.no)) continue; m.rides.push(r); }
   for(const b of d.breaks){ if(!m.breaks.some(x=>x.start===b.start&&x.end===b.end)) m.breaks.push(b); }
   m._orig=d._orig; sortDraft(m); return m;
@@ -1316,16 +1329,17 @@ function renderList(){
   let html="";
   for(const ym of Object.keys(byMonth).sort().reverse()){
     const ds=byMonth[ym]; let cnt=0,fare=0;
-    let rainD=0; ds.forEach(dt=>{ const s=summarize(reports[dt]); cnt+=s.count; fare+=s.fare; if(dayWeather(reports[dt]).rainH) rainD++; });
+    let rainD=0, inc=0, ex=0, nInc=0, dist=0, nDist=0; ds.forEach(dt=>{ const r=reports[dt], s=summarize(r); cnt+=s.count; fare+=s.fare; if(dayWeather(r).rainH) rainD++;
+      if(r.salesInc!=null){ inc+=r.salesInc; nInc++; } if(r.salesEx!=null) ex+=r.salesEx; if(r.distKm!=null){ dist+=r.distKm; nDist++; } });
     const [y,m]=ym.split("-");
-    html+=`<div class="month"><b>${+y}年${+m}月</b><span class="muted">${ds.length}乗務${CAL().wx?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b></span></div>`;
+    html+=`<div class="month"><b>${+y}年${+m}月</b><span class="muted">${ds.length}乗務${CAL().wx?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b>${nInc?`<br>売上 税込${yen(inc)}円${ex?`／税抜${yen(ex)}円`:""}`:""}${nDist?`・走行${Math.round(dist*10)/10}km`:""}</span></div>`;
     for(const dt of ds){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
       html+=`<div class="card day" data-d="${dt}">
         <div class="d1"><b>${md(dt)}${wdHtml(dt)}${holiday(dt)?`<span class="hol">${esc(holiday(dt))}</span>`:""}</b><span class="amt">${yen(s.fare)}円</span></div>
         <div class="d2">${esc(r.departTime||"—")} 出庫 → ${esc(ret||"—")} 入庫<br>
-        拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・${s.km}km</div>${wxLine(r)}</div>`;
+        拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・営業${s.km}km${r.distKm!=null?`・走行${r.distKm}km`:""}${salesLine(r)?`<br>${salesLine(r)}`:""}</div>${wxLine(r)}</div>`;
     }
   }
   box.innerHTML=html;
@@ -1339,6 +1353,7 @@ function renderList(){
       m.style.display = vis || !s ? "" : "none"; });
   }; }
 }
+function salesLine(r){ return r.salesInc!=null||r.salesEx!=null ? `売上 ${r.salesInc!=null?`税込${yen(r.salesInc)}円`:""}${r.salesInc!=null&&r.salesEx!=null?"／":""}${r.salesEx!=null?`税抜${yen(r.salesEx)}円`:""}` : ""; }
 function openDetail(dt){
   const r=reports[dt]; if(!r) return; const s=summarize(r);
   const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
@@ -1349,7 +1364,7 @@ function openDetail(dt){
     <td class="n">${x.km??"—"}km<br><b>${x.fare!=null?yen(x.fare):"—"}</b><br>${x.pickup?'<span class="tag">迎車</span>':'<span class="tag g">一般</span>'}</td></tr>`).join("");
   let brk = (r.breaks||[]).map(b=>`<tr><td>${esc(b.start)}〜${esc(b.end)}</td><td class="n">${hm(span(b.start,b.end))}</td><td>${esc(b.place)}</td></tr>`).join("");
   const html=`
-    <div class="muted" style="margin-bottom:6px">${esc(r.departTime)} 出庫 → ${esc(ret)} 入庫${holiday(dt)?`・<span class="hol">${esc(holiday(dt))}</span>`:""}</div>
+    ${r.driver?`<div style="margin-bottom:4px"><b>👤 ${esc(r.driver)}</b></div>`:""}<div class="muted" style="margin-bottom:6px">${esc(r.departTime)} 出庫 → ${esc(ret)} 入庫${holiday(dt)?`・<span class="hol">${esc(holiday(dt))}</span>`:""}</div>
     ${wxLine(r)||`<div class="muted" style="font-size:calc(12px*var(--fs,1))">${CAL().wx?"この日の天気データがありません":"天気データなし"}</div>`}<div style="height:8px"></div>
     <div class="sum" style="margin-bottom:12px">
       <div><small>拘束時間</small><b>${hm(s.bind)}</b></div>
@@ -1357,7 +1372,11 @@ function openDetail(dt){
       <div><small>拘束−休憩</small><b>${hm(s.work)}</b></div>
       <div><small>営業回数</small><b>${s.count}回</b></div>
       <div><small>迎車/一般</small><b>${s.pickups}/${s.count-s.pickups}</b></div>
-      <div><small>金額合計</small><b>${yen(s.fare)}円</b></div></div>
+      <div><small>金額合計</small><b>${yen(s.fare)}円</b></div>
+      <div><small>売上（税込）</small><b>${r.salesInc!=null?yen(r.salesInc)+"円":"—"}</b></div>
+      <div><small>売上（税抜）</small><b>${r.salesEx!=null?yen(r.salesEx)+"円":"—"}</b></div>
+      <div><small>走行距離</small><b>${r.distKm!=null?r.distKm+"km":"—"}</b></div>
+      ${r.distKm&&s.km?`<div><small>実車率（営業km÷走行）</small><b>${Math.round(s.km/r.distKm*1000)/10}%</b></div>`:""}</div>
     <h3>乗車</h3>
     <div class="scroll"><table><tr><th>No</th><th>乗車<br>降車</th><th>乗車地→降車地</th><th class="n">距離・金額</th></tr>${rows}</table></div>
     <h3>休憩</h3>
@@ -1380,12 +1399,13 @@ function csvRides(){
   return out.map(r=>r.map(csvCell).join(",")).join("\n");
 }
 function csvDays(){
-  const out=[["乗務日","曜日","祝日","出庫","入庫日","入庫","拘束時間","休憩合計","拘束-休憩","休憩の内訳","営業回数","迎車","一般","営業km","金額合計","平均単価","雨の時間","時間帯の天気"]];
+  const out=[["乗務日","曜日","祝日","出庫","入庫日","入庫","拘束時間","休憩合計","拘束-休憩","休憩の内訳","営業回数","迎車","一般","営業km","金額合計","平均単価","雨の時間","時間帯の天気","名前","売上合計(税込)","売上合計(税抜)","走行距離km","実車率%"]];
   Object.keys(reports).sort().forEach(dt=>{ const r=reports[dt], s=summarize(r);
     const w=dayWeather(r);
     out.push([dt,s.weekday,holiday(dt),r.departTime,r.returnDate,r.returnTime,hm(s.bind),hm(s.breakMin),hm(s.work),
       (r.breaks||[]).map(b=>`${b.start}-${b.end}`).join(" / "),s.count,s.pickups,s.count-s.pickups,s.km,s.fare,s.avg,
-      w.length?w.rainH:"",w.map(x=>x.band+":"+x.t).join(" / ")]); });
+      w.length?w.rainH:"",w.map(x=>x.band+":"+x.t).join(" / "),
+      r.driver||"",r.salesInc??"",r.salesEx??"",r.distKm??"",r.distKm&&s.km?Math.round(s.km/r.distKm*1000)/10:""]); });
   return out.map(r=>r.map(csvCell).join(",")).join("\n");
 }
 /* ---------- ファイルとして保存（iPhone・iPad・Macのどれでも） ----------
