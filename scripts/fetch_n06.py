@@ -18,7 +18,7 @@ def rnd(c):
     return [rnd(x) for x in c]
 os.makedirs("data/n06",exist_ok=True)
 for n in z.namelist():
-    if not n.lower().endswith(".geojson"): continue
+    if not n.lower().endswith(".geojson") or "UTF-8" not in n: continue
     d=json.loads(z.read(n).decode("utf-8"))
     fs=d.get("features",[])
     print(n,len(fs)); [print(" sample",json.dumps(f["properties"],ensure_ascii=False)) for f in fs[:3]]
