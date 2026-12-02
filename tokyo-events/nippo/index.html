@@ -89,9 +89,12 @@ main{padding:14px;max-width:760px;margin:0 auto 80px}
 .btn.ghost{background:var(--chip);color:var(--ink)}
 .btn.danger{background:#fdecea;color:var(--red)}
 #v-map .mctl{gap:6px}
-#v-map .mctl .btn{padding:7px 10px;font-size:calc(13px*var(--fs,1));border-radius:9px;min-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-map .mctl .btn{padding:5px 8px;font-size:calc(12px*var(--fs,1));border-radius:8px;min-height:30px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #v-map .mfil{gap:5px;flex-wrap:nowrap}
-#v-map .mfil .btn{flex:1 1 0;min-width:0;padding:6px 2px;font-size:calc(12px*var(--fs,1));border-radius:8px;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:22px}
+#v-map .mchips{gap:5px;flex-wrap:nowrap}
+#v-map .mchips .chip{flex:1 1 0;min-width:0;padding:4px 4px;font-size:calc(11px*var(--fs,1));white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:4px}
+#v-map .mctl,#v-map .mfil,#v-map .mchips{margin-bottom:5px!important}
+#v-map .mfil .btn{flex:1 1 0;min-width:0;padding:4px 2px;font-size:calc(11px*var(--fs,1));border-radius:7px;min-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:22px}
 .btn:disabled{opacity:.45}
 .btn.block{width:100%}
 .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -355,11 +358,11 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <button class="btn ghost" id="mapNext" aria-label="次の日報">▶</button>
       <button class="btn ghost" id="mapBand" style="flex:1"></button>
     </div>
-    <div class="row play-only" style="margin-bottom:8px">
-      <button class="chip" data-layer="pick"><span class="dot g"></span>乗車地</button>
-      <button class="chip" data-layer="drop"><span class="dot o"></span>降車地</button>
-      <button class="chip" data-layer="line"><span class="ln b"></span>実車の線</button>
-      <button class="chip" data-layer="empty"><span class="ln r"></span>空車の線</button>
+    <div class="row play-only mchips" style="margin-bottom:6px">
+      <button class="chip" data-layer="pick"><span class="dot g"></span>乗車</button>
+      <button class="chip" data-layer="drop"><span class="dot o"></span>降車</button>
+      <button class="chip" data-layer="line"><span class="ln b"></span>実車線</button>
+      <button class="chip" data-layer="empty"><span class="ln r"></span>空車線</button>
     </div>
     <div class="mapwrap" id="mapWrap">
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
