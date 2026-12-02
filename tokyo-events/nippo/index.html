@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="かいたくマップ">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="kaitaku-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="kaitaku-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="kaitaku-512.png">
 <!-- brush-up 2026-11-27: 確認画面の再描画を減らす / JSON書き出し / 一覧検索 / 天気なし表示 / イベント範囲 -->
 <title>かいたくマップ</title>
 <script src="cal-data.js"></script>
@@ -222,6 +222,11 @@ table.cmp td,table.cmp th{padding:6px 2px}
 table.cmp td:first-child,table.cmp th:first-child{color:var(--sub);width:30%}
 table.cmp th{white-space:normal;text-align:right;font-size:calc(12px*var(--fs,1));line-height:1.3;word-break:keep-all}
 table.cmp td.n{white-space:nowrap}
+.frow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.frow3.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.frow3 label.f{margin:0;min-width:0}
+.frow3 input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:8px 4px;font-size:calc(14px*var(--fs,1));text-align:center;-webkit-appearance:none;appearance:none}
+.frow3 input::-webkit-date-and-time-value{text-align:center}
 .hol.rk{color:#0f6e5c;background:#dff3ec}
 .hol{display:inline-block;margin-left:6px;font-size:calc(11px*var(--fs,1));color:var(--red);background:#fdecea;border-radius:6px;padding:1px 6px;font-weight:700;vertical-align:2px}
 .wx{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
@@ -1837,8 +1842,8 @@ function rkEditSheet(x){
   const isNew=!x; x=x||{id:"u"+Date.now(),name:"",from:`${rkYear}-01-01`,to:`${rkYear}-01-03`};
   openSheet(isNew?"連休を追加":"連休を直す",`
     <label class="f">名前<input type="text" id="rkName" value="${esc(x.name)}" placeholder="例：会社の休業日"></label>
-    <label class="f" style="margin-top:8px">最初の日<input type="date" id="rkFrom" value="${x.from}"></label>
-    <label class="f" style="margin-top:8px">最後の日<input type="date" id="rkTo" value="${x.to}"></label>`,
+    <div class="frow3 two" style="margin-top:8px"><label class="f">最初の日<input type="date" id="rkFrom" value="${x.from}"></label>
+    <label class="f">最後の日<input type="date" id="rkTo" value="${x.to}"></label></div>`,
     [{label:isNew?"追加する":"これにする",keep:true,fn:()=>{ const name=$("#rkName").value.trim(), from=$("#rkFrom").value, to=$("#rkTo").value;
         if(!name||!from||!to){ toast("名前・最初の日・最後の日を入れてください"); return; } if(from>to){ toast("最初の日が最後の日より後になっています"); return; }
         const c=rkCfg();
@@ -1852,9 +1857,9 @@ function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o}; save
 function shiftAddSheet(){
   const ym=ymAdd(ymNow(),1), [a,b]=shiftRange(ym);
   openSheet("変則月を追加",`<div class="muted" style="line-height:1.6;margin-bottom:8px">この月だけ、日付で区切りを決めます。ほかの月とは重ならないようにしてください（重なったら変則月が優先）。</div>
-    <label class="f">どの月として数えるか<input type="month" id="shYm" value="${ym}"></label>
-    <label class="f" style="margin-top:8px">最初の日<input type="date" id="shFrom" value="${a||""}"></label>
-    <label class="f" style="margin-top:8px">最後の日<input type="date" id="shTo" value="${b||""}"></label>`,
+    <div class="frow3"><label class="f">何月として<input type="month" id="shYm" value="${ym}"></label>
+    <label class="f">最初の日<input type="date" id="shFrom" value="${a||""}"></label>
+    <label class="f">最後の日<input type="date" id="shTo" value="${b||""}"></label></div>`,
     [{label:"追加する",keep:true,fn:()=>{ const y=$("#shYm").value, f=$("#shFrom").value, t=$("#shTo").value;
         if(!y||!f||!t){ toast("月・最初の日・最後の日を入れてください"); return; }
         if(f>t){ toast("最初の日が最後の日より後になっています"); return; }
