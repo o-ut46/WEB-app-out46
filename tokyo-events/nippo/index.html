@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#4a4235">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,7 +75,8 @@ html[data-theme="paper"] .evhit{background:#efe2c3}
 html,body{margin:0;background:var(--pagebg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
   font-size:calc(15px*var(--fs,1));-webkit-text-size-adjust:100%}
-header{position:sticky;top:0;z-index:5;background:var(--hdrbg);color:#fff;padding:max(12px,env(safe-area-inset-top)) 14px 0}
+/* アプリの一番上（タイトルとタブ）はいつも固定。中身はその下から始まる */
+header{position:fixed;top:0;left:0;right:0;z-index:700;background:var(--hdrbg);color:#fff;padding:max(12px,env(safe-area-inset-top)) 14px 0}
 header h1{font-size:calc(17px*var(--fs,1));margin:0 0 10px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
 .hlogo{width:calc(30px*var(--fs,1));height:calc(30px*var(--fs,1));border-radius:24%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
 /* いちばん奥の大きなロゴ（淡く） */
@@ -176,7 +177,7 @@ th{color:var(--sub);font-weight:600;font-size:calc(12px*var(--fs,1))}
 td.n{text-align:right;white-space:nowrap}
 .tag{display:inline-block;font-size:calc(11px*var(--fs,1));padding:1px 6px;border-radius:6px;background:var(--acc2);color:var(--acc);font-weight:700}
 .tag.g{background:var(--chip);color:var(--sub)}
-.sheet-bg{position:fixed;inset:0;background:rgba(10,12,16,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg{position:fixed;inset:0;background:rgba(10,12,16,.45);z-index:800;display:flex;align-items:flex-end;justify-content:center}
 .sheet-bg[hidden]{display:none}
 .sheet{background:var(--card);width:100%;max-width:760px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;
   padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -190,7 +191,7 @@ td.n{text-align:right;white-space:nowrap}
 .setrow .btn{padding:9px 4px;font-size:calc(13px*var(--fs,1));line-height:1.3}
 .empty{text-align:center;color:var(--sub);padding:40px 10px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--solid);color:#fff;
-  padding:10px 16px;border-radius:999px;font-size:calc(14px*var(--fs,1));z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+  padding:10px 16px;border-radius:999px;font-size:calc(14px*var(--fs,1));z-index:850;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-family:ui-monospace,Menlo,monospace}
 .scroll{overflow-x:auto}
@@ -271,6 +272,9 @@ table.cmp td.n{white-space:nowrap;padding-left:10px}
 .cklist input{width:18px;height:18px;vertical-align:-3px}
 body.lock{overflow:hidden;overscroll-behavior:none}
 html.lock{overflow:hidden;height:100%}
+body{padding-top:var(--hdr,96px)}
+/* ピンチでの拡大縮小はしない（地図の中の拡大縮小は地図の＋−とピンチで別に動く） */
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 #v-list:not([hidden]){position:fixed;top:var(--hdr,96px);bottom:0;left:0;right:0;max-width:760px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);z-index:4}
 .lv-top{flex:none;padding:8px 10px 0}
 .lv-top .card{margin-bottom:6px;padding:10px 10px 6px}
@@ -494,6 +498,10 @@ window.addEventListener("resize", setHdr);
 // 上の見出し（タイトルとタブ）の高さが変わったら（文字の大きさ・画面の向き・ロゴの読み込みなど）、一覧とイベントの位置をすぐ合わせ直す
 try{ new ResizeObserver(setHdr).observe(document.querySelector("header")); }catch(e){}
 window.addEventListener("orientationchange", ()=>setTimeout(setHdr,300));
+setHdr();
+// iPhone/iPadのSafariは user-scalable=no を無視するので、ページ全体のピンチ拡大を止める（簡易地図の中のピンチは地図が自分で扱う）
+["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>{ if(!(e.target.closest&&e.target.closest("#mapWrap"))) e.preventDefault(); },{passive:false}));
+document.addEventListener("touchmove",e=>{ if(e.touches.length>1 && !(e.target.closest&&e.target.closest("#mapWrap"))) e.preventDefault(); },{passive:false});
 document.fonts && document.fonts.ready && document.fonts.ready.then(setHdr);
 function show(view){
   for (const v of ["read","review","list","map","ev"]) $("#v-"+v).hidden = v!==view;
