@@ -1173,8 +1173,29 @@ const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営�
 const AXES={band:"1時間ごと",wday:"曜日別"};
 const WD8=["日","月","火","水","木","金","土","祝"];
 const PRESETS={"3m":["直近3か月",3],"6m":["直近半年",6],"12m":["直近1年",12]};
-const ymNow=()=>{ const t=new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}`; };
+const ymNow=()=>sm(iso(new Date()));
 const ymAdd=(ym,n)=>{ const [y,m]=ym.split("-").map(Number); const t=new Date(y,m-1+n,1); return `${t.getFullYear()}-${pad(t.getMonth()+1)}`; };
+/* ---------- 月の区切り（シフト月）：締め日の翌日から次の締め日までを、1日を含む月として数える ----------
+   例）締め日15日 → 2026/12/16〜2027/1/15 は「2027年1月」。変則月（閏年など）は日付で個別に決められる */
+const shiftCfg=()=>{ try{ return settings.shift||{}; }catch(e){ return {}; } };  // 設定の読み込み前でも動くように
+const shiftEnd=()=>+(shiftCfg().end||0);           // 0＝月末（暦どおり）
+const shiftEx=()=>(shiftCfg().ex||[]);
+function sm(d){ // 日付(YYYY-MM-DD) → シフト月(YYYY-MM)
+  for(const x of shiftEx()) if(d>=x.from && d<=x.to) return x.ym;
+  const e=shiftEnd(); const r = !e ? d.slice(0,7) : (+d.slice(8,10)>e ? ymAdd(d.slice(0,7),1) : d.slice(0,7));
+  // 変則月がある月は、その範囲の外の日を前後の月に回す
+  const x=shiftEx().find(x=>x.ym===r); if(x) return d>x.to ? ymAdd(r,1) : ymAdd(r,-1);
+  return r;
+}
+const smY=d=>sm(d).slice(0,4), smM=d=>+sm(d).slice(5,7);
+function shiftRange(ym){ // シフト月の最初と最後の日
+  const [y,m]=ym.split("-").map(Number); let a=null,b=null;
+  for(let t=new Date(y,m-2,1); t<=new Date(y,m+1,0); t.setDate(t.getDate()+1)){ const d=iso(t); if(sm(d)===ym){ if(!a) a=d; b=d; } }
+  return [a,b];
+}
+const shiftOn=()=>!!shiftEnd()||shiftEx().length>0;
+const mdJ=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
+const shiftRangeJp=ym=>{ const [a,b]=shiftRange(ym); return a?`${mdJ(a)}〜${mdJ(b)}`:""; };
 function defTab(i){ const now=ymNow();
   return [{on:true,unit:"month",m0:now,m1:now,wd:Array(8).fill(true)},
           {on:true,unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(8).fill(true)},
@@ -1202,8 +1223,8 @@ function monthRange(t){
 function tabDates(t){
   const ds=Object.keys(reports).sort();
   let f;
-  if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; f=d=>+d.slice(0,4)>=a && +d.slice(0,4)<=b; }
-  else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>d.slice(0,7)>=a && d.slice(0,7)<=b; }
+  if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; f=d=>+smY(d)>=a && +smY(d)<=b; }
+  else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
   else { const day=t.day||ds[ds.length-1]; f=d=>d===day; }
   return ds.filter(d=>f(d) && t.wd[catOf(d)] && byName(d));
@@ -1211,7 +1232,7 @@ function tabDates(t){
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
   if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; return a===b?`${a}年`:`${a}年〜${b}年`; }
-  if(t.unit==="month"){ const [a,b]=monthRange(t); const r = a===b ? ymJp(a,true) : (a.slice(0,4)===b.slice(0,4) ? `${ymJp(a,true)}〜${ymJp(b)}` : `${ymJp(a,true)}〜${ymJp(b,true)}`);
+  if(t.unit==="month"){ const [a,b]=monthRange(t); const r = a===b ? ymJp(a,true)+(shiftOn()?`（${shiftRangeJp(a)}）`:"") : (a.slice(0,4)===b.slice(0,4) ? `${ymJp(a,true)}〜${ymJp(b)}` : `${ymJp(a,true)}〜${ymJp(b,true)}`);
     return t.preset ? `${PRESETS[t.preset][0]}（${r}）` : r; }
   if(t.unit==="week"){ const w=t.week||weekStart(Object.keys(reports).sort().pop()||iso(new Date())); return `${jpDate(w)}(日)〜${jpDate(addDays(w,6))}(土)`; }
   const day=t.day||Object.keys(reports).sort().pop(); return day? jpDate(day,true)+(holiday(day)?`・${holiday(day)}`:"") : "日を選択";
@@ -1267,8 +1288,8 @@ function statRows(){
 function pickSheet(title, list, cur, fn){
   openSheet(title,"",[...list.map(([k,label])=>({label, cls:k===cur?"":"sub", fn:()=>fn(k)})),{label:"やめる",cls:"ghost"}]);
 }
-function availYears(){ const s=new Set(Object.keys(reports).map(d=>d.slice(0,4))); s.add(String(new Date().getFullYear())); return [...s].sort().reverse(); }
-function availMonths(){ const s=new Set(Object.keys(reports).map(d=>d.slice(0,7))); for(let i=0;i<12;i++) s.add(ymAdd(ymNow(),-i)); return [...s].sort().reverse(); }
+function availYears(){ const s=new Set(Object.keys(reports).map(smY)); s.add(String(new Date().getFullYear())); return [...s].sort().reverse(); }
+function availMonths(){ const s=new Set(Object.keys(reports).map(sm)); for(let i=0;i<12;i++) s.add(ymAdd(ymNow(),-i)); return [...s].sort().reverse(); }
 function renderTabEditor(i){
   const t=ag.tabs[i], c=SLOT_COLORS[i];
   let range="";
@@ -1379,14 +1400,14 @@ function renderList(){
     store==="local" ? `${dates.length}日分（この端末のみに保存）` : "";
   if(!dates.length){ box.innerHTML=`<div class="empty">まだ日報がありません。<br>「読み取り」から写真を選んでください。</div>`; return; }
   const byMonth={};
-  dates.forEach(dt=>{ (byMonth[dt.slice(0,7)] ||= []).push(dt); });
+  dates.forEach(dt=>{ (byMonth[sm(dt)] ||= []).push(dt); });
   let html="";
   for(const ym of Object.keys(byMonth).sort().reverse()){
     const ds=byMonth[ym]; let cnt=0,fare=0;
     let rainD=0, inc=0, ex=0, nInc=0, dist=0, nDist=0; ds.forEach(dt=>{ const r=reports[dt], s=summarize(r); cnt+=s.count; fare+=s.fare; if(dayWeather(r).rainH) rainD++;
       if(r.salesInc!=null){ inc+=r.salesInc; nInc++; } if(r.salesEx!=null) ex+=r.salesEx; if(r.distKm!=null){ dist+=r.distKm; nDist++; } });
     const [y,m]=ym.split("-");
-    html+=`<div class="month"><b>${+y}年${+m}月</b><span class="muted">${ds.length}乗務${CAL().wx?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b>${nInc?`<br>売上 税込${yen(inc)}円${ex?`／税抜${yen(ex)}円`:""}`:""}${nDist?`・走行${Math.round(dist*10)/10}km`:""}</span></div>`;
+    html+=`<div class="month"><b>${+y}年${+m}月${shiftOn()?`<small style="font-weight:600;opacity:.75">（${shiftRangeJp(ym)}）</small>`:""}</b><span class="muted">${ds.length}乗務${CAL().wx?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b>${nInc?`<br>売上 税込${yen(inc)}円${ex?`／税抜${yen(ex)}円`:""}`:""}${nDist?`・走行${Math.round(dist*10)/10}km`:""}</span></div>`;
     for(const dt of ds){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
@@ -1701,6 +1722,8 @@ function openSettings(){
     <h3>保存先</h3>
     <div class="acts" style="margin-top:0">${storeBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
+    <h3>月の区切り（シフト月）</h3>
+    ${shiftHtml()}
     <h3>詳しい地図のページ</h3>
     <input type="text" id="setMapUrl" value="${esc(mapUrl())}" style="width:100%;font-size:calc(13px*var(--fs,1))" inputmode="url" autocapitalize="off" autocorrect="off">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setMapSave" style="flex:1">このURLにする</button><button class="btn ghost" id="setMapReset">元に戻す</button></div>
@@ -1721,8 +1744,37 @@ function openSettings(){
   });
 }
 $("#btnSet").onclick=openSettings;
+function shiftHtml(){
+  const e=shiftEnd(), ex=[...shiftEx()].sort((a,b)=>a.ym.localeCompare(b.ym)), now=ymNow();
+  const eg = e ? `毎月${e+1}日〜翌月${e}日を、1日を含む月として数えます（例：12/${e+1}〜1/${e}は1月）。` : "暦どおり（1日〜月末）で数えます。";
+  return `<button class="btn block sub" id="setShiftEnd">締め日：${e?`毎月${e}日`:"月末（暦どおり）"} ▼</button>
+    <div class="muted" style="margin-top:6px;line-height:1.6">${eg}一覧の月ごとのまとめ・集計の月・地図の「月」に使います。</div>
+    <div style="margin-top:8px;font-weight:700">変則月（閏年や会社の都合で区切りが違う月）</div>
+    ${ex.length?ex.map((x,i)=>`<div class="row" style="align-items:center;margin-top:6px"><span style="flex:1">${ymJp(x.ym,true)}：${jpDate(x.from)}〜${jpDate(x.to)}</span><button class="btn ghost" data-shdel="${esc(x.ym)}|${esc(x.from)}" style="padding:5px 10px">削除</button></div>`).join(""):`<div class="muted" style="margin-top:4px">まだありません。</div>`}
+    <button class="btn block sub" id="setShiftAdd" style="margin-top:8px">＋ 変則月を追加</button>
+    <div class="muted" style="margin-top:6px;line-height:1.6">今の区切り：${[0,1,2].map(i=>{ const ym=ymAdd(now,i); return `${ymJp(ym)}＝${shiftRangeJp(ym)}`; }).join("、")}</div>`;
+}
+function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o}; saveSettings();
+  if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function"){ fButtons(); drawMap(); if(mp.mode==="biz") bizInfo(); updateMapLink(); } }
+function shiftAddSheet(){
+  const ym=ymAdd(ymNow(),1), [a,b]=shiftRange(ym);
+  openSheet("変則月を追加",`<div class="muted" style="line-height:1.6;margin-bottom:8px">この月だけ、日付で区切りを決めます。ほかの月とは重ならないようにしてください（重なったら変則月が優先）。</div>
+    <label class="f">どの月として数えるか<input type="month" id="shYm" value="${ym}"></label>
+    <label class="f" style="margin-top:8px">最初の日<input type="date" id="shFrom" value="${a||""}"></label>
+    <label class="f" style="margin-top:8px">最後の日<input type="date" id="shTo" value="${b||""}"></label>`,
+    [{label:"追加する",keep:true,fn:()=>{ const y=$("#shYm").value, f=$("#shFrom").value, t=$("#shTo").value;
+        if(!y||!f||!t){ toast("月・最初の日・最後の日を入れてください"); return; }
+        if(f>t){ toast("最初の日が最後の日より後になっています"); return; }
+        const ex=shiftEx().filter(x=>x.ym!==y); ex.push({ym:y,from:f,to:t}); shiftSave({ex}); closeSheet(); toast(`${ymJp(y,true)}を追加しました`); openSettings(); }},
+     {label:"やめる",cls:"ghost",fn:openSettings}]);
+  $("#shYm").onchange=()=>{ const [a2,b2]=shiftRange($("#shYm").value); if(a2){ $("#shFrom").value=a2; $("#shTo").value=b2; } };
+}
 document.addEventListener("click",e=>{
   if(e.target.id==="setMapSave"){ const v=$("#setMapUrl").value.trim(); if(!/^https:\/\/\S+$/.test(v)){ toast("https:// から始まるURLを入れてください"); return; } settings.mapUrl=v; saveSettings(); toast("地図ページのURLを保存しました"); updateMapLink(); }
+  if(e.target.id==="setShiftEnd"){ const list=[["0","月末（暦どおり）"],...Array.from({length:28},(_,i)=>[String(i+1),`毎月${i+1}日締め（${i+2}日〜翌月${i+1}日）`])];
+    pickSheet("締め日を選んでください",list,String(shiftEnd()),k=>{ shiftSave({end:+k}); toast(+k?`毎月${k}日締めにしました`:"暦どおりにしました"); openSettings(); }); }
+  if(e.target.id==="setShiftAdd") shiftAddSheet();
+  if(e.target.dataset && e.target.dataset.shdel){ const [y,f]=e.target.dataset.shdel.split("|"); shiftSave({ex:shiftEx().filter(x=>!(x.ym===y&&x.from===f))}); openSettings(); }
   if(e.target.id==="setMapReset"){ delete settings.mapUrl; saveSettings(); $("#setMapUrl").value=mapUrl(); toast("元のURLに戻しました"); updateMapLink(); }
 });
 
@@ -2281,8 +2333,8 @@ function fNow(F){ F=F||curF(); let w=F.w, h=F.h; const t=bizToday(), th=!!holida
   if(h==="auto") h = th ? "only" : "ex";
   return {y:F.y,m:F.m,w,h}; }
 function fOk(d,F){ const R=fNow(F), hn=holiday(d), w=wday(d);
-  if(R.y!=="all" && d.slice(0,4)!==R.y) return false;
-  if(R.m!=="all" && +d.slice(5,7)!==+R.m) return false;
+  if(R.y!=="all" && smY(d)!==R.y) return false;
+  if(R.m!=="all" && smM(d)!==+R.m) return false;
   if(R.w==="wd" && !(w>=1&&w<=5)) return false;
   if(R.w==="we" && !(w===0||w===6)) return false;
   if(/^\d$/.test(R.w) && w!==+R.w) return false;
@@ -2308,11 +2360,11 @@ function fChanged(){ saveF(); fButtons();
   const ds=fDates(); mapButtons();
   if(!ds.includes(mp.date)){ if(ds.length) playDay(ds[ds.length-1]); else toast("この条件の日報がありません"); } }
 const fCount=(F)=>fDates(F).length;
-$("#fY").onclick=()=>{ const F=curF(), ys=[...new Set(Object.keys(reports).map(d=>d.slice(0,4)))].sort().reverse();
+$("#fY").onclick=()=>{ const F=curF(), ys=[...new Set(Object.keys(reports).map(smY))].sort().reverse();
   openSheet("年を選んでください","",[{label:"全ての年",cls:F.y==="all"?"":"sub",fn:()=>{ F.y="all"; fChanged(); }},
     ...ys.map(y=>({label:`${y}年（${fCount({...F,y})}乗務）`,cls:F.y===y?"":"sub",fn:()=>{ F.y=y; fChanged(); }})),{label:"やめる",cls:"ghost"}]); };
 $("#fM").onclick=()=>{ const F=curF();
-  openSheet("月を選んでください",`<div class="muted" style="margin-bottom:8px">「全ての年」なら、どの年のその月もまとめます。</div>`,[{label:"全ての月",cls:F.m==="all"?"":"sub",fn:()=>{ F.m="all"; fChanged(); }},
+  openSheet("月を選んでください",`<div class="muted" style="margin-bottom:8px">「全ての年」なら、どの年のその月もまとめます。${shiftOn()?"月は設定の「月の区切り」で数えます。":""}</div>`,[{label:"全ての月",cls:F.m==="all"?"":"sub",fn:()=>{ F.m="all"; fChanged(); }},
     ...Array.from({length:12},(_,i)=>String(i+1)).map(m=>({label:`${m}月（${fCount({...F,m})}乗務）`,cls:F.m===m?"":"sub",fn:()=>{ F.m=m; fChanged(); }})),{label:"やめる",cls:"ghost"}]); };
 $("#fW").onclick=()=>{ const F=curF();
   openSheet("曜日を選んでください",`<div class="muted" style="line-height:1.6;margin-bottom:8px">曜日は乗務日（出庫した日）で分けます。祝日に当たる日を含めるかどうかは「祝日」で選びます。「今日に合わせる」は今日の曜日を選び、今日が祝日なら全ての祝日になります（朝5時までは前日扱い）。</div>`,
@@ -2655,7 +2707,7 @@ async function encodeBiz(){
   const S=Object.entries(by).map(([a,R])=>[geo[a][0],geo[a][1],a,R]);
   const hol={}; const t0=bizToday();
   for(const d of [...D, ...Array.from({length:120},(_,i)=>addDays(t0,i-3))]){ const h=holiday(d); if(h) hol[d]=h; }
-  return packHash({b:3, d:mp.date, F:mp.F.biz, D, hol, S});
+  return packHash({b:3, d:mp.date, F:mp.F.biz, D, hol, S, ...(shiftOn()?{SM:D.map(sm)}:{})});
 }
 // 縦のスライダー（上が今、下が6時間先）
 function vSlider(el, max, step, onInput, onChange){

@@ -513,9 +513,12 @@ function fNow(F){ F=F||bizF; let w=F.w, h=F.h; const t=bizToday(), th=!!holName(
   if(w==="auto") w = th ? "all" : String(wdi(t));
   if(h==="auto") h = th ? "only" : "ex";
   return {y:F.y,m:F.m,w,h}; }
+// 月の区切り（シフト月）：本体の設定で締め日があれば、日付ごとの「何月扱いか」が SM で届く
+let SMAP=null;
+const smOf=d=>(SMAP&&SMAP[d])||d.slice(0,7);
 function fOk(d,F){ const R=fNow(F), hn=holName(d), w=wdi(d);
-  if(R.y!=="all" && d.slice(0,4)!==R.y) return false;
-  if(R.m!=="all" && +d.slice(5,7)!==+R.m) return false;
+  if(R.y!=="all" && smOf(d).slice(0,4)!==R.y) return false;
+  if(R.m!=="all" && +smOf(d).slice(5,7)!==+R.m) return false;
   if(R.w==="wd" && !(w>=1&&w<=5)) return false;
   if(R.w==="we" && !(w===0||w===6)) return false;
   if(/^\d$/.test(R.w) && w!==+R.w) return false;
@@ -583,6 +586,7 @@ const bizVs=vSlider($("#bizVs"),360,5,v=>{ bizS=v; bizSel=null; if(bizData){ biz
 function showBiz(B){
   stop(); clearDay(); clearAna(); clearBiz(); st.day=null;
   bizData=B; bizS=0; bizSel=null; bizMin=null; bizVs.set(0);
+  SMAP = B.SM ? Object.fromEntries(B.D.map((d,i)=>[d,B.SM[i]])) : null;
   bizF={y:"all",m:"all",w:"auto",h:"auto",...(B.F||{})};
   document.body.classList.add("biz"); $("#bizVs").hidden=false;
   $("#bDate").textContent="営業モード";
@@ -592,7 +596,7 @@ function showBiz(B){
 }
 const fSet=(k,v)=>()=>{ bizF={...bizF,[k]:v}; bizApply(); };
 const fBack={label:"やめる",cls:"ghost"};
-$("#fY").onclick=()=>{ if(!bizData) return; const ys=[...new Set(bizData.D.map(d=>d.slice(0,4)))].sort().reverse();
+$("#fY").onclick=()=>{ if(!bizData) return; const ys=[...new Set(bizData.D.map(d=>smOf(d).slice(0,4)))].sort().reverse();
   sheet("年を選んでください",[{label:"全ての年",cls:bizF.y==="all"?"acc":"sub",fn:fSet("y","all")},...ys.map(y=>({label:`${y}年（${fCount({...bizF,y})}乗務）`,cls:bizF.y===y?"acc":"sub",fn:fSet("y",y)})),fBack]); };
 $("#fM").onclick=()=>{ if(!bizData) return;
   sheet("月を選んでください",[{label:"全ての月",cls:bizF.m==="all"?"acc":"sub",fn:fSet("m","all")},...Array.from({length:12},(_,i)=>String(i+1)).map(m=>({label:`${m}月（${fCount({...bizF,m})}乗務）`,cls:bizF.m===m?"acc":"sub",fn:fSet("m",m)})),fBack],
