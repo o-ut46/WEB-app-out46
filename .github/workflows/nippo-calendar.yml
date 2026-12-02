@@ -3,23 +3,31 @@ on:
   schedule:
     - cron: '17 21 * * *'   # 毎朝 6:17（日本時間）
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: "さかのぼって取る天気の日数（1回分）"
+        required: false
+        default: "150"
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Fetch holidays and weather
+        env:
+          WX_BACKFILL: ${{ github.event.inputs.backfill || '150' }}
         run: python scripts/nippo_calendar.py
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-          git add data/nippo-calendar.json
+          git add data/nippo-calendar.json data/wx tokyo-events/nippo/wx-*.js
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "祝日・天気データを更新 [skip ci]"
           git pull --rebase origin main
