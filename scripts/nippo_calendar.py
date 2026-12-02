@@ -1,12 +1,17 @@
 """O-UT 乗務日報リーダー用の祝日・天気データを作る。
 - 祝日: 内閣府「国民の祝日」CSV（公式）
 - 天気: 気象庁「過去の気象データ」東京(47662) 1時間ごとの値（降水量・気温・日照時間・天気）
-出力: data/nippo-calendar.json
+出力: data/nippo-calendar.json（祝日と直近の天気）
+      data/wx/YYYY.json と tokyo-events/nippo/wx-YYYY.js（年ごとの天気。過去にさかのぼって少しずつ集める）
 """
 import json, os, re, sys, time, datetime as dt, urllib.request, html
 
 OUT = "data/nippo-calendar.json"
-START = dt.date(2025, 11, 1)
+START = dt.date(2025, 11, 1)          # nippo-calendar.json に入れる天気の始まり
+OLDEST = dt.date(2016, 1, 1)          # 年ごとの天気はここまでさかのぼる
+BACKFILL = int(os.environ.get("WX_BACKFILL", "150"))   # 1回の実行でさかのぼって取る日数
+WXDIR = "data/wx"
+APPDIR = "tokyo-events/nippo"
 JST = dt.timezone(dt.timedelta(hours=9))
 UA = {"User-Agent": "Mozilla/5.0 (o-ut46 nippo-calendar; GitHub Actions)"}
 
@@ -84,6 +89,40 @@ def main():
             except Exception as e:
                 print("weather fetch failed", key, e)
         d += dt.timedelta(days=1)
+    # ---- 年ごとの天気（過去分） ----
+    os.makedirs(WXDIR, exist_ok=True)
+    years = {}
+    for fn in os.listdir(WXDIR):
+        m = re.match(r"(\d{4})\.json$", fn)
+        if m:
+            try: years[int(m[1])] = json.load(open(os.path.join(WXDIR, fn), encoding="utf-8"))
+            except Exception: years[int(m[1])] = {}
+    for k, v in wx.items():                       # 直近の分も年ごとに入れる
+        years.setdefault(int(k[:4]), {})[k] = v
+    have = set(k for y in years.values() for k in y)
+    todo = []
+    d = START - dt.timedelta(days=1)
+    while d >= OLDEST and len(todo) < BACKFILL:
+        if d.isoformat() not in have: todo.append(d)
+        d -= dt.timedelta(days=1)
+    got = 0
+    for d in todo:
+        try:
+            rows = weather_day(d)
+            if rows:
+                years.setdefault(d.year, {})[d.isoformat()] = rows; got += 1
+            time.sleep(0.7)
+        except Exception as e:
+            print("backfill failed", d, e); time.sleep(3)
+    for y, v in years.items():
+        v = dict(sorted(v.items()))
+        with open(os.path.join(WXDIR, f"{y}.json"), "w", encoding="utf-8") as f:
+            json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+        if os.path.isdir(APPDIR):
+            with open(os.path.join(APPDIR, f"wx-{y}.js"), "w", encoding="utf-8") as f:
+                f.write("/* 気象庁「過去の気象データ」東京 1時間ごとの値（降水量mm・気温℃・日照時間・天気） */\n"
+                        f"(window.NIPPO_WX=window.NIPPO_WX||{{}})[{y}]=" + json.dumps(v, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    print("backfill days:", got, "years:", sorted(years))
     data.update({"updated": dt.datetime.now(JST).isoformat(timespec="minutes"),
                  "station": "東京（気象庁）", "wx": dict(sorted(wx.items()))})
     os.makedirs("data", exist_ok=True)
