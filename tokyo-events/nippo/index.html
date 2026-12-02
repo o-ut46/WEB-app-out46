@@ -256,7 +256,9 @@ body.lock{overflow:hidden;overscroll-behavior:none}
 .lv-mid{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 10px 12px}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3{border-bottom:0;border-top:3px solid transparent;margin:0;padding:12px 0 12px;font-size:calc(13px*var(--fs,1))}
+
 .lv-bot .t3.nm{flex:1.4;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.lv-bot .t3.nm.rn{flex:1.05}
 .lv-bot .t3.on{border-top-color:var(--c);color:var(--ink);background:var(--chip)}
 #v-ev:not([hidden]){position:fixed;top:var(--hdr,96px);bottom:0;left:0;right:0;max-width:760px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);z-index:4}
 .evtop{flex:none;background:var(--field);border-bottom:1px solid var(--line);padding:8px 10px 0}
@@ -1116,7 +1118,18 @@ function calHour(r,t){
   const date = (m < base-60) ? addDays(r.date,1) : r.date;
   return {date, h:Math.floor(m/60)+1};
 }
-function wxAt(date,h){ const rows=CAL().wx?.[date]; return rows && rows[h-1] ? rows[h-1] : null; }
+// 天気：直近は nippo-calendar（cal-data.js）、過去は年ごとの wx-YYYY.js（気象庁 過去の気象データ 東京）
+const hasWx=()=>!!(CAL().wx||window.NIPPO_WX);
+function wxDay(date){ return CAL().wx?.[date] || (window.NIPPO_WX && window.NIPPO_WX[+date.slice(0,4)] || {})[date] || null; }
+function wxAt(date,h){ const rows=wxDay(date); return rows && rows[h-1] ? rows[h-1] : null; }
+const wxLoading={};
+function loadWxYears(){
+  const ys=new Set(); try{ Object.keys(reports).forEach(d=>{ ys.add(+d.slice(0,4)); ys.add(+addDays(d,1).slice(0,4)); }); }catch(e){ return; }
+  const need=[...ys].filter(y=>!(window.NIPPO_WX&&window.NIPPO_WX[y]) && !wxLoading[y] && y>=2016);
+  need.forEach(y=>{ wxLoading[y]=1; const sc=document.createElement("script"); sc.src=`wx-${y}.js`;
+    sc.onload=()=>{ clearTimeout(loadWxYears.t); loadWxYears.t=setTimeout(()=>{ try{ if(!$("#v-list").hidden) renderList(); }catch(e){} },150); };
+    sc.onerror=()=>{ wxLoading[y]=2; }; document.head.appendChild(sc); });
+}
 const isRain = w => !!w && ((w[0]!=null && w[0]>=0.5) || /雨|雪|みぞれ|雷/.test(w[3]||""));
 function wxIcon(rows, night){
   if(!rows.length) return null;
@@ -1135,7 +1148,6 @@ const BAND_DEF=[["朝",5,10],["昼",10,16],["夕",16,20],["夜",20,24],["深夜"
 const bandOf = min => { const h=Math.floor(((min%1440)+1440)%1440/60); return BAND_DEF.findIndex(([,a,b])=>h>=a&&h<b); };
 // 乗務中の時間帯ごとの天気
 function dayWeather(r){
-  if(!CAL().wx) return [];
   const base=tmin(r.departTime), s=summarize(r); if(base==null || s.bind==null) return [];
   const out=[]; let rainH=0;
   for(let off=0; off<s.bind; off+=60){
@@ -1166,7 +1178,7 @@ function stats(dates){
     for(const x of r.rides||[]){
       const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
       if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=x.fare||0; st.hr[h].count++; }
-      if(CAL().wx){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; } else { st.dryRides++; st.dryFare+=x.fare||0; } }
+      if((c=>c&&wxAt(c.date,c.h))(calHour(r,x.on))){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; } else { st.dryRides++; st.dryFare+=x.fare||0; } }
     }
   }
   st.km=Math.round(st.km*10)/10; st.dist=Math.round(st.dist*10)/10;
@@ -1250,6 +1262,15 @@ const nameKey=v=>String(v||"").replace(/[\s　]+/g," ").trim();
 let nameSel="all"; try{ nameSel=localStorage.getItem("out-nippo-name")||"all"; }catch(e){}
 function byName(d){ const r=reports[d]; if(!r||nameSel==="all") return true; const k=nameKey(r.driver); return nameSel==="__none" ? !k : k===nameSel; }
 function nameList(){ const c={}; let none=0; Object.values(reports).forEach(r=>{ const k=nameKey(r.driver); if(k) c[k]=(c[k]||0)+1; else none++; }); return {c,none}; }
+/* ---------- 雨の切り替え（一覧・集計に効く）：乗務の時間に雨が降ったか（気象庁 東京の1時間ごとの降水量） ---------- */
+let rainSel="all"; try{ rainSel=localStorage.getItem("out-nippo-rain")||"all"; }catch(e){}
+const RAIN_SEL={all:"全て",rain:"雨の日（1時間でも降った）",rain3:"雨が3時間以上の日",dry:"雨が降らなかった日",none:"天気の記録がない日"};
+function byRain(d){ if(rainSel==="all") return true; const r=reports[d]; if(!r) return true; const w=dayWeather(r);
+  if(rainSel==="none") return !w.length; if(!w.length) return false;
+  return rainSel==="rain" ? w.rainH>0 : rainSel==="rain3" ? w.rainH>=3 : w.rainH===0; }
+const dayOk=d=>byName(d)&&byRain(d);
+function pickRain(){ const ds=Object.keys(reports).filter(byName), cnt=k=>{ const o=rainSel; rainSel=k; const n=ds.filter(byRain).length; rainSel=o; return n; };
+  pickSheet("雨で切り替え",Object.entries(RAIN_SEL).map(([k,v])=>[k,`${v}（${cnt(k)}日）`]),rainSel,k=>{ rainSel=k; try{ localStorage.setItem("out-nippo-rain",k); }catch(e){} renderList(); }); }
 function nameLabel(){ return nameSel==="all"?"全員":nameSel==="__none"?"名前なし":nameSel; }
 function pickName(){
   const {c,none}=nameList();
@@ -1268,7 +1289,7 @@ function tabDates(t){
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
   else { const day=t.day||ds[ds.length-1]; f=d=>d===day; }
-  return ds.filter(d=>f(d) && wdOn(t,catOf(d)) && byName(d));
+  return ds.filter(d=>f(d) && wdOn(t,catOf(d)) && dayOk(d));
 }
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
@@ -1307,9 +1328,9 @@ function statRows(){
     ["実車率（営業km÷走行）",s=>s.dist?`${Math.round(s.distKm/s.dist*1000)/10}%`:"—"],
     ["走行1kmあたり売上",s=>s.dist?`${yen(Math.round(s.distFare/s.dist))}円`:"—"],
     ["迎車の割合",s=>s.count?`${Math.round(s.pick/s.count*100)}%`:"—"],
-    ["雨の乗務",s=>CAL().wx?`${s.rainDays}日`:"—"],["雨天中の乗車",s=>CAL().wx?`${s.rainRides}回`:"—"],["雨天中の売上",s=>CAL().wx?man(s.rainFare):"—"],
-    ["雨天中の単価",s=>CAL().wx&&s.rainRides?`${yen(Math.round(s.rainFare/s.rainRides))}円`:"—"],
-    ["雨以外の単価",s=>CAL().wx&&s.dryRides?`${yen(Math.round(s.dryFare/s.dryRides))}円`:"—"],
+    ["雨の乗務",s=>hasWx()?`${s.rainDays}日`:"—"],["雨天中の乗車",s=>hasWx()?`${s.rainRides}回`:"—"],["雨天中の売上",s=>hasWx()?man(s.rainFare):"—"],
+    ["雨天中の単価",s=>hasWx()&&s.rainRides?`${yen(Math.round(s.rainFare/s.rainRides))}円`:"—"],
+    ["雨以外の単価",s=>hasWx()&&s.dryRides?`${yen(Math.round(s.dryFare/s.dryRides))}円`:"—"],
     ["#平均（1乗務あたり）"],
     ["平均 売上",s=>s.days?`${yen(Math.round(s.fare/s.days))}円`:"—"],
     ["平均 営業回数",s=>s.days?`${Math.round(s.count/s.days*10)/10}回`:"—"],
@@ -1362,8 +1383,8 @@ function renderSummary(){
   const box=$("#v-list"); if(!box) return;
   ag.view ||= "agg";
   const bot=$("#aggBot");
-  bot.innerHTML=`${[0,1,2].map(k=>`<button class="t3 ${ag.view==="agg"&&k===ag.active?"on":""} ${ag.tabs[k].on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}"><i></i>集計${k+1}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button>`;
-  $("#nameBtn").onclick=pickName;
+  bot.innerHTML=`${[0,1,2].map(k=>`<button class="t3 ${ag.view==="agg"&&k===ag.active?"on":""} ${ag.tabs[k].on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}"><i></i>集計${k+1}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
+  $("#nameBtn").onclick=pickName; $("#rainBtn").onclick=pickRain;
   bot.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
   if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; return; }
@@ -1402,7 +1423,7 @@ function renderSummary(){
     <h2>比較表</h2>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>集計${s.k+1}</th>`).join("")}</tr>
       ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${f(s.st)}</td>`).join("")}</tr>`).join("")}</table></div>
-    <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${CAL().wx?`天気：${esc(CAL().station||"気象庁")}の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新）。降水量0.5mm以上の時間を「雨」としています。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
+    <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量0.5mm以上の時間を「雨」としています。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
@@ -1436,7 +1457,8 @@ function renderSummary(){
 function renderList(){
   renderSummary();
   const box=$("#list");
-  const dates=Object.keys(reports).filter(byName).sort().reverse();
+  loadWxYears();
+  const dates=Object.keys(reports).filter(dayOk).sort().reverse();
   $("#listNote").textContent = store==="db" ? `${dates.length}日分（アカウントに保存）` :
     store==="local" ? `${dates.length}日分（この端末のみに保存）` : "";
   if(!dates.length){ box.innerHTML=`<div class="empty">まだ日報がありません。<br>「読み取り」から写真を選んでください。</div>`; return; }
@@ -1448,7 +1470,7 @@ function renderList(){
     let rainD=0, inc=0, ex=0, nInc=0, dist=0, nDist=0; ds.forEach(dt=>{ const r=reports[dt], s=summarize(r); cnt+=s.count; fare+=s.fare; if(dayWeather(r).rainH) rainD++;
       if(r.salesInc!=null){ inc+=r.salesInc; nInc++; } if(r.salesEx!=null) ex+=r.salesEx; if(r.distKm!=null){ dist+=r.distKm; nDist++; } });
     const [y,m]=ym.split("-");
-    html+=`<div class="month"><b>${+y}年${+m}月${shiftOn()?`<small style="font-weight:600;opacity:.75">（${shiftRangeJp(ym)}）</small>`:""}</b><span class="muted">${ds.length}乗務${CAL().wx?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b>${nInc?`<br>売上 税込${yen(inc)}円${ex?`／税抜${yen(ex)}円`:""}`:""}${nDist?`・走行${Math.round(dist*10)/10}km`:""}</span></div>`;
+    html+=`<div class="month"><b>${+y}年${+m}月${shiftOn()?`<small style="font-weight:600;opacity:.75">（${shiftRangeJp(ym)}）</small>`:""}</b><span class="muted">${ds.length}乗務${hasWx()?`（雨${rainD}）`:""}・${cnt}回・<b style="color:var(--ink)">${yen(fare)}円</b>${nInc?`<br>売上 税込${yen(inc)}円${ex?`／税抜${yen(ex)}円`:""}`:""}${nDist?`・走行${Math.round(dist*10)/10}km`:""}</span></div>`;
     for(const dt of ds){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
@@ -1484,7 +1506,7 @@ function openDetail(dt){
   let brk = (r.breaks||[]).map(b=>`<tr><td>${esc(b.start)}〜${esc(b.end)}</td><td class="n">${hm(span(b.start,b.end))}</td><td>${esc(b.place)}</td></tr>`).join("");
   const html=`
     ${r.driver?`<div style="margin-bottom:4px"><b>👤 ${esc(r.driver)}</b></div>`:""}<div class="muted" style="margin-bottom:6px">${esc(r.departTime)} 出庫 → ${esc(ret)} 入庫${holiday(dt)?`・<span class="hol">${esc(holiday(dt))}</span>`:""}</div>
-    ${wxLine(r)||`<div class="muted" style="font-size:calc(12px*var(--fs,1))">${CAL().wx?"この日の天気データがありません":"天気データなし"}</div>`}<div style="height:8px"></div>
+    ${wxLine(r)||`<div class="muted" style="font-size:calc(12px*var(--fs,1))">${hasWx()?"この日の天気データがありません":"天気データなし"}</div>`}<div style="height:8px"></div>
     <div class="sum" style="margin-bottom:12px">
       <div><small>拘束時間</small><b>${hm(s.bind)}</b></div>
       <div><small>休憩合計</small><b>${hm(s.breakMin)}</b></div>
