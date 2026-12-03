@@ -716,14 +716,15 @@ function renderQueue(){
   queue.forEach(q=>{
     const el=document.createElement("div"); el.className="qi "+q.state;
     el.innerHTML=`<img src="${q.url}" alt=""><div class="ql">${STATE_LABEL[q.state]}</div>
-      ${q.state==="fail"?`<div class="qe">${esc(q.err)}</div><button class="qb" data-r>再試行</button>`:""}
+      ${q.state==="fail"?`<div class="qe">${esc(q.err)}${q.raw?`<br><u data-raw>読めた文字を見る</u>`:""}</div><button class="qb" data-r>再試行</button>`:""}
       ${q.state!=="run"?`<button class="qx" data-x aria-label="取り消し">×</button>`:""}`;
     el.querySelector("[data-r]")?.addEventListener("click",()=>{ if(!running) runQueue([q.id]); });
+    el.querySelector("[data-raw]")?.addEventListener("click",()=>openSheet("この写真から読めた文字",`<div class="muted" style="line-height:1.6;margin-bottom:6px">アプリの中の読み取りで読めた文字です。日付や明細の時刻が読めていないときは、明るい場所で影が入らないよう、日報を真上からまっすぐ撮り直すと読めることがあります。</div><textarea class="csv" readonly style="height:50vh">${esc(q.raw)}</textarea>`));
     el.querySelector("[data-x]")?.addEventListener("click",()=>{ if(running && q.state==="run") return; removeItem(q.id); renderQueue(); });
     box.appendChild(el);
   });
   const todo=queue.filter(q=>q.state!=="run").length;
-  $("#btnRead").disabled = running || !todo || !sample;
+  $("#btnRead").disabled = running || !todo;
   $("#btnRead").textContent = queue.some(q=>q.state==="fail") ? "読み取る（失敗分も再試行）" : "読み取る";
   $("#btnClear").hidden = running || !queue.length;
   $("#btnStop").hidden = !running;
@@ -859,6 +860,7 @@ function errText(e){
     c==="rate_limited" ? "混み合っています。少し待って再試行" :
     c==="invalid_json" ? "読み取り結果を整理できませんでした" :
     c==="no_date" ? "処理日付が読めませんでした" :
+    c==="ocr_load" ? "読み取りの準備ができませんでした（初回は通信が必要です）" :
     c==="no_rows" ? "明細の行が読めませんでした" :
     c==="image_rejected" ? "この写真は読み込めません" :
     c==="images_unavailable" ? "この画面では写真を送れません（Safariで開いて）" :
@@ -868,19 +870,24 @@ function errText(e){
     "読み取りに失敗しました" + (c ? `（${c}）` : (e?.message ? `（${String(e.message).slice(0,40)}）` : ""));
 }
 async function runQueue(ids){
-  if(running || !sample) return;
+  if(running) return;
+  const ocr=useOcr();
   const targets = queue.filter(q=> ids ? ids.includes(q.id) : q.state!=="run").map(q=>q.id);
   if(!targets.length) return;
   running=true; ctl=new AbortController();
   let ok=0, ng=0, stopped=false;
   for(let n=0;n<targets.length;n++){
     const q=queue.find(x=>x.id===targets[n]); if(!q) continue;
-    q.state="run"; q.err=""; setStatus(`${n+1}/${targets.length}枚目を読み取り中…（30〜90秒ほど）`); renderQueue();
+    q.state="run"; q.err=""; q.raw=""; setStatus(ocr?`${n+1}/${targets.length}枚目をアプリの中で読み取り中…${ocrWorker?"":"（初回は文字データの準備に1分ほど）"}`:`${n+1}/${targets.length}枚目を読み取り中…（30〜90秒ほど）`); renderQueue();
+    if(ocr) ocrProg=m=>{ if(!running) return; const pc=m.progress?Math.round(m.progress*100):null;
+      const lab = /load|initial/i.test(m.status||"") ? "文字データを準備中" : /recogn/i.test(m.status||"") ? "読み取り中" : "準備中";
+      setStatus(`${n+1}/${targets.length}枚目：${lab}${pc!=null?` ${pc}%`:""}（アプリの中で読み取り）`); };
     try{
-      const res = await readOne(q.file, ctl.signal);
+      const res = ocr ? await readOneOcr(q.file, ctl.signal) : await readOne(q.file, ctl.signal);
+      if(ocr) q.raw=res._raw||"";
       const r = await saveResult(res);
       removeItem(q.id); ok++;   // 成功した写真だけ削除
-      toast(`${md(r.date)}に${r.rides}件反映${r.merged?"（既存の日報にまとめました）":""}`);
+      toast(`${md(r.date)}に${r.rides}件反映${r.merged?"（既存の日報にまとめました）":""}${ocr?"。アプリの中の読み取りは読み違いがあるので、集計一覧の日付を開いて確かめてください":""}`);
       if(!$("#v-list").hidden) renderList();
       geocode(addrsOf(reports[r.date])).catch(()=>{});
     }catch(e){
@@ -893,12 +900,105 @@ async function runQueue(ids){
   }
   running=false; ctl=null;
   setStatus(stopped ? "中止しました。写真は残っています。" :
-    `完了：成功 ${ok}枚${ng?` ／ 失敗 ${ng}枚（写真は残しています。「再試行」で読み直せます）`:""}`, ng>0);
+    `完了：成功 ${ok}枚${ng?` ／ 失敗 ${ng}枚（写真は残しています。「再試行」で読み直せます）`:""}${ocr&&ok?"。アプリの中の読み取りは読み違いがあります。集計一覧で日付を開き「修正する」で確かめてください。":""}`, ng>0);
   renderQueue();
 }
 $("#btnRead").onclick = ()=>runQueue(null);
 $("#btnStop").onclick = ()=>{ ctl?.abort(); };
 
+
+
+/* ---------- アプリの中での読み取り（APIキーなし・無料）----------
+   Tesseract.js（オープンソースの文字読み取り）を端末の中で動かす。写真はどこにも送らない。
+   初回だけ日本語の文字データ（数MB）をダウンロードし、以後は端末に保存されたものを使う。
+   Claudeより読み違いが多いので、読み取ったあとに一覧の「修正する」で確かめる前提。 */
+const OCR_JS="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+let ocrWorker=null, ocrLoading=null, ocrProg=null;
+const useOcr=()=> !sample || (sample.api && settings.readWay==="ocr");
+function loadScript(src){ return new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src=src; sc.async=true; sc.onload=res; sc.onerror=()=>rej({code:"ocr_load"}); document.head.appendChild(sc); }); }
+async function getOcr(){
+  if(ocrWorker) return ocrWorker;
+  if(!ocrLoading) ocrLoading=(async()=>{
+    if(!window.Tesseract) await loadScript(OCR_JS);
+    const w=await window.Tesseract.createWorker("jpn",1,{logger:m=>{ try{ ocrProg&&ocrProg(m); }catch(e){} }});
+    await w.setParameters({preserve_interword_spaces:"1", tessedit_pageseg_mode:"6"});
+    ocrWorker=w; return w; })().catch(e=>{ ocrLoading=null; throw (e&&e.code)?e:{code:"ocr_load"}; });
+  return ocrLoading;
+}
+// 影やムラを消して白黒をはっきりさせる（ぼかした背景で割る）
+async function ocrPrep(file){
+  const bmp=await loadBitmap(file); let W=bmp.width, H=bmp.height;
+  const sc=Math.min(2.2, 2400/Math.max(1,W)); W=Math.round(W*sc); H=Math.round(H*sc);
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d",{willReadFrequently:true});
+  g.drawImage(bmp,0,0,W,H); if(bmp.close) bmp.close();
+  const bw=Math.max(8,Math.round(W/40)), bh=Math.max(8,Math.round(H/40));
+  const sm=document.createElement("canvas"); sm.width=bw; sm.height=bh; const sg=sm.getContext("2d"); sg.drawImage(c,0,0,bw,bh);
+  const bg=document.createElement("canvas"); bg.width=W; bg.height=H; const bgg=bg.getContext("2d",{willReadFrequently:true}); bgg.imageSmoothingEnabled=true; bgg.filter="blur(6px)"; bgg.drawImage(sm,0,0,W,H);
+  const im=g.getImageData(0,0,W,H), bd=bgg.getImageData(0,0,W,H).data, d=im.data;
+  for(let i=0;i<d.length;i+=4){
+    const y=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2], b=0.299*bd[i]+0.587*bd[i+1]+0.114*bd[i+2]||1;
+    let v=Math.min(255, y/b*255); v = v>200?255 : v<90?0 : (v-90)*255/110;
+    d[i]=d[i+1]=d[i+2]=v; }
+  g.putImageData(im,0,0); sm.width=sm.height=bg.width=bg.height=0;
+  return c;
+}
+const OCR_TIME=/(?<![\d.])([01]?\d|2\d)\s*[:;：]\s*([0-5]\d)(?!\d)/g;
+function ocrClean(t){ return String(t||"").normalize("NFKC").replace(/[|｜¦]/g," ").replace(/[‐－−—–]/g,"-").replace(/[〇Ｏ]/g,"○"); }
+// 読み取った文字から日報のJSON（Claudeで読むときと同じ形）を作る
+function ocrParse(text){
+  const lines=ocrClean(text).split(/\n+/).map(l=>l.replace(/\s+$/,"")).filter(l=>l.trim());
+  const all=lines.join("\n"), out={page:null,date:null,depart:null,return:null,printed_count:null,printed_total:null,driver:null,sales_inc:null,sales_ex:null,distance:null,rows:[]};
+  let m=all.match(/(20\d\d)\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})/);
+  if(m) out.date=`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  else if((m=all.match(/令\s*和\s*(\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})/))) out.date=`${2018+ +m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  const near=(re)=>{ const L=lines.find(l=>re.test(l)); if(!L) return null; const k=L.search(re); return L.slice(k); };
+  const dt=s=>{ if(!s) return null; const a=s.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})\D{0,4}?([01]?\d|2\d)\s*[:：]\s*([0-5]\d)/); if(a) return `${pad(+a[1])}/${pad(+a[2])} ${pad(+a[3])}:${a[4]}`; const b=s.match(/([01]?\d|2\d)\s*[:：]\s*([0-5]\d)/); return b?`${pad(+b[1])}:${b[2]}`:null; };
+  out.depart=dt(near(/出\s*庫/)); out.return=dt(near(/入\s*庫/));
+  const num=re=>{ const L=near(re); if(!L) return null; const a=L.replace(re,"").match(/\d[\d,]*(?:\.\d+)?/); return a?a[0].replace(/,/g,""):null; };
+  out.printed_total=num(/総\s*営\s*収/); out.distance=num(/走\s*行\s*(?:km|ＫＭ|キロ)?/i);
+  out.sales_inc=num(/税\s*込/); out.sales_ex=num(/税\s*抜/);
+  for(const L of lines){ const a=L.match(/(?:乗\s*務\s*員|氏\s*名)\s*(?:名|コード)?\s*[:：]?\s+([^\d\s:：]{1,8})/); if(a && !/日報|記録/.test(a[1])){ out.driver=a[1]; break; } }
+  if(!out.date){ const md=all.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/); if(md){ const y=new Date().getFullYear(); out.date=`${y}-${pad(+md[1])}-${pad(+md[2])}`; } }
+  // 明細の行：時刻が2つある行
+  for(const L of lines){
+    const ts=[...L.matchAll(OCR_TIME)]; if(ts.length<2) continue;
+    if(/庫|日付|年|総営収|乗務員/.test(L)) continue;   // 見出しの日時の行は明細ではない
+    const head=L.slice(0,ts[0].index).trim(), tail=L.slice(ts[1].index+ts[1][0].length);
+    const on=`${pad(+ts[0][1])}:${ts[0][2]}`, off=`${pad(+ts[1][1])}:${ts[1][2]}`;
+    let type="ride"; if(/休/.test(head)) type="break"; else if(/回/.test(head)) type="deadhead"; else if(/出/.test(head)) type="out"; else if(/入/.test(head)) type="in";
+    const noM=head.match(/(\d{1,3})\s*$/)||head.match(/^(\d{1,3})/);
+    if(head.length>8) continue;   // 行の頭が長いのは明細ではない
+    let rest=tail; let pickup=false;
+    const pm=rest.match(/^\s*1\s+(?=\D)/); if(pm){ pickup=true; rest=rest.slice(pm[0].length); }
+    const firstNum=rest.search(/\s\d[\d,]*(?:\.\d)?(\s|$)/);
+    const placeTxt=(firstNum>=0?rest.slice(0,firstNum):rest).trim();
+    const nums=(firstNum>=0?rest.slice(firstNum):"").match(/\d[\d,]*(?:\.\d+)?/g)||[];
+    let km=null, fare=null;
+    for(const n of nums){ const v=n.replace(/,/g,"");
+      if(km==null && /\.\d/.test(n) && +v<300){ km=+v; continue; }
+      if(fare==null && /^\d+$/.test(v) && +v>=400 && +v<=300000){ fare=+v; } }
+    if(km==null){ const k=nums.find(n=>/^\d{1,3}$/.test(n) && +n<200); if(k!=null) km=+k; }
+    let parts=placeTxt.split(/\s{2,}/).map(x=>x.replace(/\s+/g,"")).filter(Boolean);
+    if(parts.length<2){ const w=placeTxt.split(/\s+/).filter(Boolean); if(w.length>=2){ const h=Math.ceil(w.length/2); parts=[w.slice(0,h).join(""), w.slice(h).join("")]; } }
+    const from=(parts[0]||"").replace(/^[^\p{L}]+/u,""), to=parts[1]||"", via=parts.slice(2).join("");
+    out.rows.push({type, no: noM&&type==="ride" ? +noM[1] : null, on, off, pickup, from, to, via, km, fare: type==="ride"?fare:null});
+  }
+  // 明細の番号が抜けた行には、前後から番号を振る
+  let last=0; out.rows.forEach(r=>{ if(r.type!=="ride") return; if(r.no==null || r.no<=last || r.no>last+5) r.no=last+1; last=r.no; });
+  return out;
+}
+// 動作確認用：?ocrtest=画像のURL で、その画像をアプリの中の読み取りにかけて結果を出す
+if(/[?&]ocrtest=/.test(location.search)) setTimeout(async()=>{ try{ const u=new URLSearchParams(location.search).get("ocrtest"); const b=await (await fetch(u)).blob(); const t0=Date.now();
+  ocrProg=m=>setStatus("OCR "+m.status+" "+Math.round((m.progress||0)*100)+"%");
+  const r=await readOneOcr(new File([b],"t.jpg",{type:b.type})); const raw=r._raw; delete r._raw;
+  openSheet("読み取りテスト（"+Math.round((Date.now()-t0)/1000)+"秒）",`<textarea id="ocrOut" class="csv" readonly style="height:40vh">${esc(JSON.stringify(r,null,1))}</textarea><textarea class="csv" readonly style="height:25vh">${esc(raw)}</textarea>`); }
+  catch(e){ openSheet("読み取りテスト失敗",esc(JSON.stringify(e)||String(e))); } }, 1500);
+async function readOneOcr(file, signal, onProg){
+  const w=await getOcr(); if(signal&&signal.aborted) throw {code:"cancelled"};
+  let c=await ocrPrep(file); if(signal&&signal.aborted) throw {code:"cancelled"};
+  try{ const {data}=await w.recognize(c); const res=ocrParse(data.text); res._raw=data.text; return res; }
+  finally{ c.width=c.height=0; c=null; }
+}
 
 /* ---------- 複数ページを1日分にまとめる ---------- */
 function parseMD(s){ const m=String(s||"").match(/(\d{1,2})\s*\/\s*(\d{1,2})/); return m?[+m[1],+m[2]]:null; }
@@ -1904,7 +2004,10 @@ function openSettings(){
     <h3>保存先</h3>
     <div class="setrow">${storeBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
-    ${(sample&&!sample.api)?"":`<h3>GitHub版での読み取り（AnthropicのAPIキー）</h3>
+    ${(sample&&!sample.api)?"":`<h3>写真の読み取り方</h3>
+    <div class="setrow">${[["ocr","アプリの中で（無料）"],["api","Claude（APIキー）"]].map(([k,l])=>{ const on=(k==="api")===!useOcr(); return `<button class="btn ${on?"":"sub"}" data-readway="${k}">${on?"✓ ":""}${l}</button>`; }).join("")}</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">アプリの中で：無料。写真は端末の中だけで読み、どこにも送りません。初回だけ文字データ（数MB）をダウンロードします。表の読み違いが多いので、読んだあとに集計一覧の「修正する」で確かめてください。<br>Claude：下のAPIキーが要ります（使った分だけ料金）。とても正確です。</div>
+    <h3>GitHub版での読み取り（AnthropicのAPIキー）</h3>
     <div class="muted" style="line-height:1.6;margin-bottom:6px">Claudeの外（GitHub版）で写真を読み取るには、自分のAnthropic APIキーが要ります。キーはAnthropicのコンソール（console.anthropic.com）で作れます。APIは使った分だけの料金（従量課金）で、Claudeの月額プランとは別です。キーはこの端末にだけ保存し、Anthropic以外には送りません。</div>
     <input type="password" id="setApiKey" placeholder="${apiKey()?"保存済み（変えるときだけ入力）":"sk-ant-…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setApiSave" style="flex:1">このキーを使う</button>${apiKey()?`<button class="btn ghost" id="setApiDel">キーを消す</button>`:""}</div>
@@ -1986,9 +2089,13 @@ document.addEventListener("click",e=>{
   if(e.target.id==="setShiftEnd"){ const list=[["0","月末"],...Array.from({length:28},(_,i)=>[String(i+1),`${i+1}日`])];
     pickSheet("締め日を選んでください（例：15日なら 16日〜翌月15日）",list,String(shiftEnd()),k=>{ shiftSave({end:+k}); toast(+k?`毎月${k}日締めにしました`:"暦どおりにしました"); openSettings(); }); }
   if(e.target.id==="setShiftAdd") shiftAddSheet();
+  const rw=e.target.closest&&e.target.closest("[data-readway]");
+  if(rw){ const k=rw.dataset.readway;
+    if(k==="api" && !apiKey()){ toast("先に下の欄にAPIキーを入れてください"); $("#setApiKey")&&$("#setApiKey").focus(); return; }
+    settings.readWay=k; saveSettings(); if(k==="api") useApiKey(); setStatus(useOcr()?"アプリの中で読み取ります（無料）。":"Claude（APIキー）で読み取ります。"); renderQueue(); openSettings(); }
   if(e.target.id==="setApiSave"){ const v=($("#setApiKey").value||"").trim(); if(!/^sk-ant-/.test(v)){ toast("sk-ant- から始まるキーを入れてください"); return; }
-    try{ localStorage.setItem(API_KEY_LS,v); }catch(err){ toast("保存できませんでした"); return; } $("#setApiKey").value=""; useApiKey(); setStatus(""); renderQueue(); toast("APIキーを保存しました。写真を読み取れます"); openSettings(); }
-  if(e.target.id==="setApiDel"){ try{ localStorage.removeItem(API_KEY_LS); }catch(err){} if(sample&&sample.api){ sample=null; setStatus("APIキーを消しました。この画面で読み取るにはキーが要ります。",true); renderQueue(); } toast("キーを消しました"); openSettings(); }
+    try{ localStorage.setItem(API_KEY_LS,v); }catch(err){ toast("保存できませんでした"); return; } $("#setApiKey").value=""; useApiKey(); settings.readWay="api"; saveSettings(); setStatus(""); renderQueue(); toast("APIキーを保存しました。Claudeで読み取ります"); openSettings(); }
+  if(e.target.id==="setApiDel"){ try{ localStorage.removeItem(API_KEY_LS); }catch(err){} if(sample&&sample.api){ sample=null; setStatus("APIキーを消しました。これからはアプリの中で読み取ります（無料・読み違いが多め）。"); renderQueue(); } toast("キーを消しました"); openSettings(); }
   if(e.target.id==="rkYearBtn"){ const ys=renkyuYears(); for(let y=ys[0]-1;y<=ys[ys.length-1]+1;y++) if(!ys.includes(y)) ys.push(y); ys.sort();
     pickSheet("年を選んでください",ys.map(y=>[String(y),`${y}年`]),String(rkYear),k=>{ rkYear=+k; openSettings(); }); }
   if(e.target.id==="rkAdd") rkEditSheet(null);
@@ -2023,11 +2130,26 @@ function addrsOf(r){
   (r?.rides||[]).forEach(x=>[x.from,x.to,x.via].forEach(a=>{ a=normAddr(a); if(a) s.add(a); }));
   return [...s];
 }
+// Claudeが使えないとき：国土地理院の住所検索（無料）で丁目の位置を調べる
+async function gsiGeocode(list){
+  let done=0;
+  for(const a of list){
+    if(a in geo) continue;
+    const q=(/^(東京都|神奈川県|埼玉県|千葉県)/.test(a)?"":"東京都")+a.replace(/(\d+)$/,"$1丁目");
+    try{ const r=await fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q="+encodeURIComponent(q));
+      const j=r.ok?await r.json():[]; const c=j&&j[0]&&j[0].geometry&&j[0].geometry.coordinates;
+      geo[a] = c && c[1]>24 && c[1]<46 && c[0]>122 && c[0]<154 ? [Math.round(c[1]*1e4)/1e4, Math.round(c[0]*1e4)/1e4] : null; done++; }
+    catch(e){ break; }
+    await new Promise(r=>setTimeout(r,150));
+  }
+  if(done) await saveGeo();
+  return done;
+}
 async function geocode(addrs){
-  if(!sample) return 0;
   if(!geoLoaded) await loadGeo();
   const miss = addrs.filter(a=>!(a in geo));
   if(!miss.length) return 0;
+  if(!sample){ while(geoBusy){ try{ await geoBusy; }catch(e){} } let n=0; geoBusy=gsiGeocode(miss).then(v=>{ n=v; }); try{ await geoBusy; } finally{ geoBusy=null; } return n; }
   // 同時に走らせない
   while(geoBusy) { try{ await geoBusy; }catch(e){} }
   let done=0;
@@ -3166,8 +3288,8 @@ async function init(){
   db = d;
   if(canAccount() && settings.store!=="device") startAccount(); else startDevice();
   if(!sample) useApiKey();
-  if(!sample){
-    setStatus("この画面で写真を読み取るには、下の設定の「GitHub版での読み取り」にAnthropicのAPIキーを入れてください。Claudeの中で開いたかいタクマップなら、そのまま読み取れます。", true);
+  if(useOcr()){
+    setStatus("この画面では、写真をアプリの中で読み取ります（無料・写真はどこにも送りません）。Claudeより読み違いが多いので、読んだあとに確かめてください。設定にAPIキーを入れるか、Claudeの中のかいタクマップを使うと正確に読めます。");
   } else setStatus("");
   renderQueue();
 }
