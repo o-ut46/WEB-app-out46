@@ -88,6 +88,9 @@ nav button.fsbtn{flex:none;background:rgba(255,255,255,.14);color:#fff;font-weig
 nav button{flex:1;background:transparent;color:#c9ced6;border:0;padding:10px 0 12px;font-size:calc(15px*var(--fs,1));
   border-bottom:3px solid transparent;font-weight:600}
 nav #tab-read{font-size:calc(13px*var(--fs,1));letter-spacing:-.3px;white-space:nowrap}
+nav button.swbtn{font-size:calc(10.5px*min(var(--fs,1),1.1));padding:4px 6px;line-height:1.15;font-weight:700;margin-right:0;white-space:nowrap}
+.usage{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:calc(13px*var(--fs,1));line-height:1.6;background:var(--chip)}
+.usage b{color:var(--ink)}.usage .ug{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin-top:4px}.usage .btn{margin-top:8px;width:100%}
 header nav button:not(.fsbtn){flex:auto;white-space:nowrap;padding-left:2px;padding-right:2px}
 @media (max-width:480px){ header nav{gap:2px} header nav button:not(.fsbtn){font-size:calc(13.5px*min(var(--fs,1),1.1));letter-spacing:-.4px} header nav #tab-read{font-size:calc(12px*min(var(--fs,1),1.1))} }
 nav button.on{color:#fff;border-bottom-color:#4fd1b5}
@@ -364,6 +367,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <button id="tab-map">地図</button>
     <button id="tab-ev">イベント</button>
     <button id="tab-hnd">羽田</button>
+    <button id="btnSw" class="fsbtn swbtn" aria-label="GitHub版とClaude版の切り替え"></button>
     <button id="btnFs" class="fsbtn" aria-label="この画面の文字の大きさ">Aa</button>
   </nav>
 </header>
@@ -389,6 +393,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
         <button class="btn ghost" id="btnClear" hidden>選び直す</button>
       </div>
       <div class="status" id="status"></div>
+      <div class="usage" id="usageNote"></div>
     </div>
     <div class="card muted" style="line-height:1.7" id="noteClaude">
       ・読み取りはClaudeが行います（最初の1回だけ利用の許可を聞かれます）。1枚30〜90秒ほどかかります。<br>
@@ -3496,6 +3501,21 @@ $("#hdSort").onclick=()=>pickSheet("並び順（遅延便はいつも上）",Obj
 $("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries(HD_TERM),["arr", hd.showArr?"✓ 到着済みの便も出す（直近90分）":"到着済みの便も出す（直近90分）"]],hd.term,k=>{ if(k==="arr"){ hd.showArr=!hd.showArr; } else { hd.term=k; hdSave("term",k); } hndRender(); });
 setInterval(()=>{ if(!$("#v-hnd").hidden && !document.hidden){ hndLoad(false); hndRender(); } },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && !$("#v-hnd").hidden) hndLoad(false); });
+
+/* ---------- GitHub版とClaude版の切り替え・使い分けの案内 ---------- */
+const URL_GH="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/", URL_CL="https://claude.ai/artifact/5QACwcgyX9R9F8xwDXB6QT";
+function setupSwitch(){
+  const onGh=IS_PAGES, b=$("#btnSw");
+  b.innerHTML = onGh ? "Claude<br>版へ" : "GitHub<br>版へ";
+  b.onclick=()=>openSheet(onGh?"Claude版を開く":"GitHub版を開く",
+    `<div class="muted" style="line-height:1.7">${onGh?"写真の読み取りはClaude版がいちばん正確です（APIキーなし・月額プランの範囲）。Claudeにログインした状態で開きます。":"ふだんの地図・集計・羽田は、ホーム画面に置けるGitHub版が便利です。"}<br>日報は自動では移りません。移すときは「集計一覧」→「📄 日報」で書き出して、もう一方の同じ場所で読み込んでください。</div>`,
+    [{label:onGh?"Claude版を開く":"GitHub版を開く",fn:()=>window.open(onGh?URL_CL:URL_GH,"_blank")},{label:"やめる",cls:"ghost"}]);
+  $("#usageNote").innerHTML=`<b>📌 使い分け</b><div class="ug"><span>🗺 ふだん</span><span>地図・集計・羽田は <b>GitHub版</b>（ホーム画面のアプリ）</span><span>📷 読み取り</span><span>写真を読み取るときだけ <b>Claude版</b>（APIキーなし・正確）</span></div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">${onGh?"いま開いているのはGitHub版です。":"いま開いているのはClaude版です。"}読み取った日報は「集計一覧」→「📄 日報」の書き出し・読み込みで移せます。</div>
+    ${onGh?`<button class="btn sub" id="usageGo">📷 Claude版を開いて読み取る</button>`:""}`;
+  const g=$("#usageGo"); if(g) g.onclick=()=>window.open(URL_CL,"_blank");
+}
+setupSwitch();
 async function loadLiveData(){
   if(!ON_PAGES) return;
   const base=new URL("../../data/", location.href);
