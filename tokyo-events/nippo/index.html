@@ -3237,7 +3237,8 @@ const ON_PAGES = /\.github\.io$/.test(location.hostname);
 /* ---------- 羽田空港の到着便（国内線・国際線を左右に並べる） ----------
    便の情報：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）を、GitHubの自動処理が10分ごとに data/hnd.json にまとめたもの
    乗客数の目安：国内線＝国交省「航空輸送統計年報」の路線別・同じ月の1便あたり旅客数／国際線＝機種の標準的な座席数×国交省の国際線座席利用率 */
-const HND_URL = IS_PAGES ? new URL("../../data/hnd.json", location.href).href : "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd.json";
+// 10分ごとの更新はGitHubの保管庫に入るので、いつも最新が出る raw.githubusercontent.com から読む（公開ページ側は更新が1日数回のため控え）
+const HND_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd.json";
 const hd = { data:null, err:"", loading:false, at:0,
   range: (()=>{ try{ return localStorage.getItem("out-hnd-range")||"3"; }catch(e){ return "3"; } })(),
   term:  (()=>{ try{ return localStorage.getItem("out-hnd-term")||"all"; }catch(e){ return "all"; } })(),
@@ -3359,7 +3360,7 @@ async function hndLoad(force){
   hd.loading=true; if(!hd.data) hndRender();
   const tryGet=async u=>{ const r=await fetch(u,{cache:"no-store"}); if(!r.ok) throw new Error("HTTP "+r.status); const j=await r.json(); if(!j||!Array.isArray(j.flights)) throw new Error("形式が違います"); return j; };
   try{ let j; try{ j=await tryGet(HND_URL+(HND_URL.includes("?")?"&":"?")+"t="+Math.floor(Date.now()/60000)); }
-    catch(e1){ if(IS_PAGES) throw e1; j=await tryGet("hnd.json"); }   // Claude版：外に取りに行けないときは同梱の控え（更新が遅い）
+    catch(e1){ j=await tryGet(IS_PAGES ? new URL("../../data/hnd.json", location.href).href : "hnd.json"); }   // 取りに行けないときは控え（更新が遅い）
     if(!hd.data || (j.updated||"")>=(hd.data.updated||"")) hd.data=j; hd.err=""; hd.at=Date.now(); }
   catch(e){ hd.err=String(e&&e.message||e); }
   hd.loading=false; if(!$("#v-hnd").hidden) hndRender();
