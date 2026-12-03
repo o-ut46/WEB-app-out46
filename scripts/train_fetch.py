@@ -61,7 +61,7 @@ def main():
     out = {"updated": now.strftime("%Y-%m-%dT%H:%M"), "src_upd": src_upd,
            "source": "Yahoo!路線情報 運行情報（関東）／情報提供：レスキューナウ", "items": items}
     if a < 0:
-        print("section not found; page format changed?", file=sys.stderr); sys.exit(1)
+        print("section not found; page format changed?", len(page), re.sub(r"\s+"," ",text(page))[:1500], file=sys.stderr); sys.exit(1)
     with open(OUT, "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("items", len(items), [ (i["line"], i["status"], i.get("posted")) for i in items ])
 
