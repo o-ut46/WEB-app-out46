@@ -26,7 +26,7 @@ def text(s):
 def main():
     now = dt.datetime.now(JST)
     page = get(AREA)
-    m = re.search(r"(\d+)月(\d+)日\s*(\d+)時(\d+)分更新", page)
+    m = re.search(r"(\d+)月(\d+)日\s*(\d+)時(\d+)分更新", text(page))
     src_upd = f"{now.year}-{int(m[1]):02d}-{int(m[2]):02d}T{int(m[3]):02d}:{int(m[4]):02d}" if m else ""
     # 会社名：見出し（h3）の下の表にある路線
     company = {}; cur = ""
