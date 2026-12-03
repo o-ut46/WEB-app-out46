@@ -88,6 +88,8 @@ nav button.fsbtn{flex:none;background:rgba(255,255,255,.14);color:#fff;font-weig
 nav button{flex:1;background:transparent;color:#c9ced6;border:0;padding:10px 0 12px;font-size:calc(15px*var(--fs,1));
   border-bottom:3px solid transparent;font-weight:600}
 nav #tab-read{font-size:calc(13px*var(--fs,1));letter-spacing:-.3px;white-space:nowrap}
+header nav button:not(.fsbtn){flex:auto;white-space:nowrap;padding-left:2px;padding-right:2px}
+@media (max-width:480px){ header nav{gap:2px} header nav button:not(.fsbtn){font-size:calc(13.5px*min(var(--fs,1),1.1));letter-spacing:-.4px} header nav #tab-read{font-size:calc(12px*min(var(--fs,1),1.1))} }
 nav button.on{color:#fff;border-bottom-color:#4fd1b5}
 main{padding:14px;max-width:760px;margin:0 auto 80px}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
@@ -323,6 +325,29 @@ table.cmp th{white-space:normal;line-height:1.25;vertical-align:bottom;font-size
 .evhit.sm{font-size:calc(12px*var(--fs,1));padding:4px 6px;margin-top:4px}
 .hgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.hgrid .btn{padding:8px 4px}.hgrid small{font-weight:400;font-size:calc(11px*var(--fs,1))}
 #v-map [hidden]{display:none!important}
+#v-hnd:not([hidden]){position:fixed;top:var(--hdr,96px);bottom:0;left:0;right:0;max-width:900px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);z-index:4}
+.hdtop{flex:none;display:flex;gap:5px;padding:6px 6px 0}.hdtop .btn{flex:1;padding:7px 2px;font-size:calc(12px*var(--fs,1));white-space:nowrap}.hdtop #hdReload{flex:0 0 40px}
+.hdinfo{flex:none;font-size:calc(11px*var(--fs,1));color:var(--sub);padding:4px 8px;line-height:1.4}
+.hdinfo b{color:var(--ink)}.hdinfo .old{color:var(--red);font-weight:700}
+.hdcols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:0 5px;min-height:0}
+.hdcol{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:30px;min-width:0}
+.hdh{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:800;font-size:calc(13px*var(--fs,1));padding:4px 2px 5px;display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.hdh small{font-weight:600;color:var(--sub);font-size:calc(11px*var(--fs,1))}.hdh small b{color:var(--red)}
+.hdsec{font-size:calc(11px*var(--fs,1));font-weight:800;color:var(--sub);margin:6px 2px 3px}
+.fl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:5px 6px 6px;margin-bottom:5px;font-size:calc(12px*var(--fs,1));line-height:1.35;cursor:pointer}
+.fl.dl{border-left-color:var(--red);background:rgba(220,38,38,.07)}.fl.cx{opacity:.55}.fl.ar{opacity:.6}
+.fl .r1{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}.fl .tm2{font-size:calc(17px*var(--fs,1));font-weight:800;font-variant-numeric:tabular-nums}
+.fl .sch{color:var(--sub);text-decoration:line-through;font-size:calc(11px*var(--fs,1))}
+.fl .dly{background:var(--red);color:#fff;border-radius:5px;padding:0 4px;font-weight:800;font-size:calc(11px*var(--fs,1))}
+.fl .st{color:var(--sub);font-size:calc(11px*var(--fs,1))}
+.fl .r2{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px;align-items:center}
+.alb{border-radius:4px;padding:0 4px;font-weight:800;font-size:calc(11px*var(--fs,1));background:var(--chip);color:var(--ink);white-space:nowrap}
+.alb.JAL{background:#c8102e;color:#fff}.alb.ANA{background:#13448f;color:#fff}.alb.cs{background:transparent;color:var(--sub);font-weight:600;padding:0 1px}
+.fl .org{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl .r3{display:flex;flex-wrap:wrap;gap:2px 6px;color:var(--sub);font-size:calc(11px*var(--fs,1))}.fl .r3 b{color:var(--ink)}
+.tbd{flex:none;display:inline-block;border-radius:4px;padding:0 4px;font-weight:800;color:#fff;background:#6b7280}.tbd.hT1{background:#c8102e}.tbd.hT2{background:#13448f}.tbd.hT3{background:#0f766e}
+.fl .cmp{margin-top:3px;background:#fff1d6;border-radius:6px;padding:2px 5px;font-size:calc(11px*var(--fs,1));color:#7c4a03}
+.fl .cmp.no{background:var(--chip);color:var(--sub)}
 table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--fs,1));padding-top:12px;background:transparent}
 .fsrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.fsrow .btn{padding:10px 4px}
 .month{flex-wrap:wrap;gap:2px 10px}.month b{white-space:nowrap}
@@ -338,6 +363,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <button id="tab-list">集計一覧</button>
     <button id="tab-map">地図</button>
     <button id="tab-ev">イベント</button>
+    <button id="tab-hnd">羽田</button>
     <button id="btnFs" class="fsbtn" aria-label="この画面の文字の大きさ">Aa</button>
   </nav>
 </header>
@@ -389,6 +415,20 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="evbar"><button class="evarr" id="evPrev">◀</button><div class="evdt" id="evDt"></div><button class="evarr" id="evNext">▶</button></div>
     </div>
     <div id="evVp"><div id="evTrack"></div></div>
+  </section>
+  <!-- 羽田空港の到着便 -->
+  <section id="v-hnd" hidden>
+    <div class="hdtop">
+      <button class="btn ghost sm" id="hdRange"></button>
+      <button class="btn ghost sm" id="hdTerm"></button>
+      <button class="btn ghost sm" id="hdSort"></button>
+      <button class="btn ghost sm" id="hdReload" aria-label="新しくする">↻</button>
+    </div>
+    <div class="hdinfo" id="hdInfo"></div>
+    <div class="hdcols">
+      <div class="hdcol" id="hdD"></div>
+      <div class="hdcol" id="hdI"></div>
+    </div>
   </section>
   <section id="v-map" hidden>
     <div class="row mctl keepdet" style="margin-bottom:6px">
@@ -504,13 +544,14 @@ setHdr();
 document.addEventListener("touchmove",e=>{ if(e.touches.length>1 && !(e.target.closest&&e.target.closest("#mapWrap"))) e.preventDefault(); },{passive:false});
 document.fonts && document.fonts.ready && document.fonts.ready.then(setHdr);
 function show(view){
-  for (const v of ["read","review","list","map","ev"]) $("#v-"+v).hidden = v!==view;
+  for (const v of ["read","review","list","map","ev","hnd"]) $("#v-"+v).hidden = v!==view;
   $("#tab-ev").classList.toggle("on", view==="ev");
+  $("#tab-hnd").classList.toggle("on", view==="hnd");
   $("#tab-read").classList.toggle("on", view==="read"||view==="review");
   $("#tab-list").classList.toggle("on", view==="list");
   $("#tab-map").classList.toggle("on", view==="map");
   if(view!=="map" && typeof stopPlay==="function" && mp.playing) stopPlay();
-  const lk=view==="list"||view==="ev";
+  const lk=view==="list"||view==="ev"||view==="hnd";
   // 一覧・イベントは画面の中だけが動く。前のタブで下までずらしていても、上のタイトルが隠れないよう一番上に戻す
   if(lk) window.scrollTo(0,0);
   document.body.classList.toggle("lock", lk); document.documentElement.classList.toggle("lock", lk); setHdr();
@@ -520,9 +561,10 @@ $("#tab-read").onclick = () => { show(draft ? "review" : "read"); try{ openSetti
 $("#tab-list").onclick = () => { renderList(); show("list"); };
 $("#tab-map").onclick = () => { show("map"); openMap(); };
 $("#tab-ev").onclick = () => { show("ev"); evOpen(); };
+$("#tab-hnd").onclick = () => { show("hnd"); hndOpen(); };
 // 画面を左右にスワイプして「読み取り・一覧・地図・イベント」を行き来する
 // （地図の中・乗車の情報・イベントの日付めくり・スライダー・横にずらせる所は、それぞれの操作を優先）
-(()=>{ const ORDER=["read","list","map","ev"]; let x0=null,y0=0,t0=0;
+(()=>{ const ORDER=["read","list","map","ev","hnd"]; let x0=null,y0=0,t0=0;
   const cur=()=>!$("#v-review").hidden ? "read" : ORDER.find(v=>!$("#v-"+v).hidden);
   const skip=t=>{ if(!t||!t.closest) return true;
     if(t.closest("#mapWrap,#mapInfo,#evVp,#sheet,.sheet,input,textarea,select,[contenteditable],.noswipe")) return true;
@@ -3074,17 +3116,17 @@ const FONTS={s:["小",0.9],m:["標準",1],l:["大",1.15],xl:["特大",1.3]};
 function applyFont(){ const f=(FONTS[settings.font||"m"]||FONTS.m)[1]; document.documentElement.style.setProperty("--fs", f); if(typeof setHdr==="function") setTimeout(setHdr,0); }
 applyFont();
 /* ---------- タブごとの文字の大きさ（設定の「文字の大きさ」が全体の基本。タブごとに上書きできる） ---------- */
-const TAB_NAME={read:"設定・読み込み",list:"集計一覧",map:"地図",ev:"イベント"};
-const curTab=()=>{ for(const v of ["list","map","ev"]) if(!$("#v-"+v).hidden) return v; return "read"; };
+const TAB_NAME={read:"設定・読み込み",list:"集計一覧",map:"地図",ev:"イベント",hnd:"羽田"};
+const curTab=()=>{ for(const v of ["list","map","ev","hnd"]) if(!$("#v-"+v).hidden) return v; return "read"; };
 function applyTabFonts(){ const T=settings.fsTab||{};
-  for(const v of ["read","list","map","ev"]){ const els=[$("#v-"+v)].concat(v==="read"?[$("#v-review")]:[]);
+  for(const v of ["read","list","map","ev","hnd"]){ const els=[$("#v-"+v)].concat(v==="read"?[$("#v-review")]:[]);
     els.forEach(el=>{ if(!el) return; const f=T[v]&&FONTS[T[v]]; if(f) el.style.setProperty("--fs",f[1]); else el.style.removeProperty("--fs"); }); } }
 $("#btnFs").onclick=()=>{ const v=curTab(), T=settings.fsTab||{}, cur=T[v]||"";
   openSheet(`「${TAB_NAME[v]}」の文字の大きさ`,`<div class="muted" style="line-height:1.6;margin-bottom:8px">このタブだけの大きさです。全体の基本は設定の「文字の大きさ」で決めます。</div>`,
     [...Object.entries(FONTS).map(([k,[nm]])=>({label:`${cur===k?"✓ ":""}${nm}`,cls:cur===k?"":"sub",fn:()=>{ settings.fsTab={...T,[v]:k}; saveSettings(); applyTabFonts(); afterFs(); }})),
      {label:`${!cur?"✓ ":""}全体の設定に合わせる（${FONTS[settings.font||"m"][0]}）`,cls:(!cur?"":"sub")+" wide",fn:()=>{ const n={...T}; delete n[v]; settings.fsTab=n; saveSettings(); applyTabFonts(); afterFs(); }},
      {label:"やめる",cls:"ghost"}]); };
-function afterFs(){ try{ if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function") drawMap(); if(!$("#v-ev").hidden && typeof evRender==="function") evRender(0); }catch(e){} }
+function afterFs(){ try{ if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function") drawMap(); if(!$("#v-ev").hidden && typeof evRender==="function") evRender(0); if(!$("#v-hnd").hidden) hndRender(); }catch(e){} }
 applyTabFonts();
 /* ---------- GitHub版での読み取り：自分のAnthropic APIキーでClaudeを直接呼ぶ ----------
    キーはこの端末（このサイトの保存領域）にだけ置き、送り先は api.anthropic.com だけ */
@@ -3187,10 +3229,146 @@ window.addEventListener("storage",e=>{ if(e.key==="out-nippo-gps"||e.key==="out-
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") gpsSync(); });
 setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && !$("#v-map").hidden && document.visibilityState==="visible"; if(on) gpsStart(); else gpsStop(); },2000);
 /* ---------- アドレスの #ev（旧「東京イベント＆クルーズ」から来たとき）でイベントタブを開く ---------- */
-function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} } }
+function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="hnd"){ try{ $("#tab-hnd").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} } }
 setTimeout(openFromHash,0); window.addEventListener("hashchange",openFromHash);
 /* ---------- GitHub Pages で開いたときは、毎日自動で更新される祝日・天気・イベントを読む ---------- */
 const ON_PAGES = /\.github\.io$/.test(location.hostname);
+
+/* ---------- 羽田空港の到着便（国内線・国際線を左右に並べる） ----------
+   便の情報：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）を、GitHubの自動処理が10分ごとに data/hnd.json にまとめたもの
+   乗客数の目安：国内線＝国交省「航空輸送統計年報」の路線別・同じ月の1便あたり旅客数／国際線＝機種の標準的な座席数×国交省の国際線座席利用率 */
+const HND_URL = IS_PAGES ? new URL("../../data/hnd.json", location.href).href : "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd.json";
+const hd = { data:null, err:"", loading:false, at:0,
+  range: (()=>{ try{ return localStorage.getItem("out-hnd-range")||"3"; }catch(e){ return "3"; } })(),
+  term:  (()=>{ try{ return localStorage.getItem("out-hnd-term")||"all"; }catch(e){ return "all"; } })(),
+  sort:  (()=>{ try{ return localStorage.getItem("out-hnd-sort")||"late"; }catch(e){ return "late"; } })(),
+  showArr: false };
+const HD_RANGE={"1":"1時間以内","3":"3時間以内","6":"6時間以内","all":"すべて"};
+const HD_TERM={all:"全ターミナル","1":"第1（T1）","2":"第2（T2）","3":"第3（T3）"};
+const HD_SORT={late:"遅い順",early:"早い順"};
+const hdSave=(k,v)=>{ try{ localStorage.setItem("out-hnd-"+k,v); }catch(e){} };
+const hdMin=t=>{ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(t||""); return m? Date.UTC(+m[1],m[2]-1,+m[3],+m[4]-9,+m[5])/60000 : null; };
+const hdHM=t=>t?t.slice(11,16):"";
+function hdDelay(f){ const s=hdMin(f.s), e=hdMin(f.e); return (s!=null&&e!=null)?Math.round(e-s):0; }
+function hdIsDelay(f){ return !f.c && (hdDelay(f)>=15 || /遅れ|遅延/.test(f.rm||"")); }
+function hdLate(f){ const h=+((f.e||f.s).slice(11,13)); return h>=23||h<5; }
+// 遅延の理由から、帰りの交通費が出る可能性を見分ける（各社の案内：会社都合なら負担、天候・空港混雑などは対象外）
+function hdCause(f){ const r=f.r||"";
+  if(!r) return "unk";
+  if(/天候|気象|雪|風|雷|霧|視界|台風|火山|地震|除雪|凍結/.test(r)) return "wx";
+  if(/混雑|管制|滑走路|空港|順番|待ち|運航制限|航空交通/.test(r)) return "atc";
+  if(/整備|故障|点検|機材の不具合|部品/.test(r)) return "al";
+  return "unk"; }
+function hdOper(f){ const al=f.al||[]; if(f.k==="D" && al.length>1){ const o=al.find(a=>a[0]!=="ANA"&&a[0]!=="JAL"); if(o) return o; } return al[0]||["",""]; }
+function hdComp(f, long){
+  const c=hdCause(f), op=hdOper(f)[0], late=hdLate(f);
+  const amt = op==="ANA" ? (f.k==="I" ? "ANAの案内では上限15,000円" : "ANAが定める範囲（国内線の上限額は案内なし）")
+            : op==="JAL" ? "JALが定める上限額の範囲（金額は公表されていません）" : "運航する航空会社の規定による";
+  if(c==="wx"||c==="atc") return { cls:"no", s:"天候・空港混雑などの理由→交通費は原則自己負担", l:`遅延の理由が「${f.r}」なので、ANA・JALの案内では宿泊費・交通費はお客さまの負担になる扱いです。` };
+  if(c==="al") return { cls:"", s:`${late?"🌙 ":""}会社都合の可能性→終電後なら帰りの交通費が出ることあり（${op==="ANA"&&f.k==="I"?"上限15,000円":op==="JAL"?"上限非公表":"各社規定"}）`,
+    l:`遅延の理由が「${f.r}」で、航空会社に起因する遅延にあたる可能性があります。ANA・JALは、会社に起因する遅延で到着空港から目的地まで公共交通機関が使えない場合、宿泊費または目的地までの交通費（タクシー代など）を支払うと案内しています（領収書が必要・一度立て替え）。金額：${amt}。実際に対象になるかは航空会社が判断します。` };
+  return { cls:"no", s:`理由${f.r?"「"+f.r+"」":"未確定"}→会社都合なら終電後の交通費が出ることあり`, l:`遅延の理由${f.r?"は「"+f.r+"」です":(f.k==="I"?"はこのデータにありません（国際線は理由が載りません）":"はまだ出ていません")}。航空会社に起因する遅延（機材故障など）なら、ANA・JALは公共交通機関が使えない場合に宿泊費または交通費を支払うと案内しています。天候・空港混雑などが理由なら対象外です。金額：${amt}。` };
+}
+function hdList(kind){
+  const D=hd.data; if(!D) return [];
+  const now=Date.now()/60000, lim=hd.range==="all"?1e9:(+hd.range)*60;
+  return D.flights.filter(f=>f.k===kind && (hd.term==="all"||f.t===hd.term)).filter(f=>{
+    const e=hdMin(f.e)||hdMin(f.s);
+    if(f.ar||f.a) return hd.showArr && e>=now-90;
+    if(f.c) return e<=now+lim && e>=now-60;
+    return e<=now+lim && e>=now-90;
+  });
+}
+function hdSortList(a){ const dir=hd.sort==="late"?-1:1;
+  const g=f=>f.ar||f.a?3: f.c?2: hdIsDelay(f)?0:1;
+  return a.sort((x,y)=> g(x)-g(y) || dir*((hdMin(x.e)||0)-(hdMin(y.e)||0))); }
+function hdCard(f,i){
+  const d=hdDelay(f), dl=hdIsDelay(f), arr=f.ar||f.a, al=f.al||[], op=hdOper(f);
+  const badges=[op,...al.filter(a=>a!==op)].map((a,j)=>j===0?`<span class="alb ${esc(a[0])}">${esc(a[0])}${esc(a[1])}</span>`:`<span class="alb cs">${esc(a[0])}${esc(a[1])}</span>`).slice(0,3).join("")+(al.length>3?`<span class="alb cs">他${al.length-3}</span>`:"");
+  const st = f.c?"欠航": arr?(f.a?`到着 ${hdHM(f.a)}`:"到着済み"): dl?"遅れ":(f.rm&&!/^出口/.test(f.rm)?f.rm:"");
+  const cmp = dl&&!arr ? hdComp(f) : null;
+  return `<div class="fl ${dl&&!arr?"dl":""} ${f.c?"cx":""} ${arr?"ar":""}" data-i="${i}">
+    <div class="r1"><span class="tm2">${hdHM(f.e)}</span>${d>=5&&!f.c?`<span class="sch">${hdHM(f.s)}</span><span class="dly">+${d}分</span>`:""}${hdLate(f)&&!arr?"🌙":""}<span class="st">${esc(st)}</span></div>
+    <div class="r2">${badges}</div>
+    <div class="org">${esc(f.o)}${f.v?`<small>（${esc(f.v)}経由）</small>`:""}</div>
+    <div class="r3"><span class="tbd hT${esc(f.t)}">T${esc(f.t)}${f.w==="N"?"北":f.w==="S"?"南":""}</span>${f.x?`<span>出口<b>${esc(f.x)}</b></span>`:""}${f.p?`<span>約<b>${f.p}</b>人</span>`:""}</div>
+    ${cmp?`<div class="cmp ${cmp.cls}">${esc(cmp.s)}</div>`:""}
+  </div>`;
+}
+function hdColumn(kind){
+  const L=hdSortList(hdList(kind)), nd=L.filter(f=>hdIsDelay(f)&&!(f.ar||f.a)).length;
+  const pax=L.filter(f=>!(f.ar||f.a)&&!f.c).reduce((a,f)=>a+(f.p||0),0);
+  let h=`<div class="hdh">${kind==="D"?"国内線":"国際線"}<small>${L.length}便${nd?`・<b>遅延${nd}</b>`:""}${pax?`・約${pax.toLocaleString()}人`:""}</small></div>`;
+  if(!L.length) h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));padding:8px 2px">この範囲の到着便はありません。</div>`;
+  let lastG=null;
+  L.forEach(f=>{ const g=f.ar||f.a?"到着済み":f.c?"欠航":hdIsDelay(f)?"遅延便":"予定どおり"; if(g!==lastG){ h+=`<div class="hdsec">${g}</div>`; lastG=g; } h+=hdCard(f, hd.data.flights.indexOf(f)); });
+  return h;
+}
+function hdButtons(){
+  $("#hdRange").textContent=`${HD_RANGE[hd.range]} ▼`;
+  $("#hdTerm").textContent=`${hd.term==="all"?"全T":"T"+hd.term}${hd.showArr?"・到着済み":""} ▼`;
+  $("#hdSort").textContent=`${HD_SORT[hd.sort]} ▼`;
+}
+function hndRender(){
+  hdButtons();
+  const D=hd.data, info=$("#hdInfo");
+  if(!D){ info.innerHTML = hd.loading?"読み込み中…":`<span class="old">到着便の情報を読み込めませんでした。</span>${esc(hd.err)} ${IS_PAGES?"":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#hnd" target="_blank" rel="noopener" style="color:var(--acc)">GitHub版で開く</a>`}`; $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
+  const age=Math.round(Date.now()/60000-hdMin(D.updated));
+  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を10分ごとに取得・<span class="${age>30?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。遅延便が上・その中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
+  const sd=$("#hdD").scrollTop, si=$("#hdI").scrollTop;
+  $("#hdD").innerHTML=hdColumn("D"); $("#hdI").innerHTML=hdColumn("I");
+  $("#hdD").scrollTop=sd; $("#hdI").scrollTop=si;
+  $("#v-hnd").querySelectorAll(".fl").forEach(el=>el.onclick=()=>hdDetail(D.flights[+el.dataset.i]));
+  const ab=$("#hdAbout"); if(ab) ab.onclick=e=>{ e.preventDefault(); hdAboutSheet(); };
+}
+function hdDetail(f){ if(!f) return;
+  const d=hdDelay(f), dl=hdIsDelay(f), arr=f.ar||f.a, op=hdOper(f);
+  const row=(k,v)=>v?`<tr><th style="text-align:left;color:var(--sub);font-weight:600;padding:3px 10px 3px 0;white-space:nowrap">${k}</th><td style="padding:3px 0">${v}</td></tr>`:"";
+  const pb = f.pb==="R" ? `国交省「航空輸送統計年報」令和7年の${esc(f.o)}線・${+f.s.slice(5,7)}月の1便あたり旅客数（往復の平均）` : f.pb==="S" ? `機種（${esc(f.ac)}）の標準的な座席数の目安×国際線の座席利用率82.6%（国交省 航空輸送統計速報 令和8年8月分）。会社ごとの座席数の違いで大きくずれることがあります` : "";
+  const cmp = dl&&!arr ? hdComp(f) : null;
+  openSheet(`${f.k==="D"?"国内線":"国際線"} ${op[0]}${op[1]}便 ${f.o}から`, `<table style="width:100%;border-collapse:collapse;font-size:calc(14px*var(--fs,1))">
+    ${row("便名", (f.al||[]).map(a=>`${esc(a[0])}${esc(a[1])}${a[2]?`（${esc(a[2])}）`:""}`).join("<br>"))}
+    ${row("運航", `${esc(op[2]||op[0])}${(f.al||[]).length>1?"（ほかは共同運航）":""}`)}
+    ${row("出発地", esc(f.o)+(f.v?`（${esc(f.v)}経由）`:""))}
+    ${row("定刻", hdHM(f.s)+" "+f.s.slice(5,10).replace("-","/"))}
+    ${row(arr?"到着":"到着見込み", `<b>${hdHM(f.a||f.e)}</b>${d?`（定刻より${d>0?"+":""}${d}分）`:""}`)}
+    ${row("状況", esc(f.c?"欠航":f.rm||(arr?"到着済み":"")))}
+    ${row("遅延の理由", esc(f.r))}
+    ${row("ターミナル", `第${esc(f.t)}ターミナル${f.w==="N"?"（北ウイング）":f.w==="S"?"（南ウイング）":""}`)}
+    ${row("到着口", f.x?esc(f.x):"")}
+    ${row("手荷物受取", esc(f.b))}
+    ${row("スポット", esc(f.sp))}
+    ${row("機種", esc(f.ac))}
+    ${row("乗客の目安", f.p?`約${f.p}人<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.5">${pb}</div>`:"")}
+  </table>${cmp?`<div class="evhit" style="margin-top:10px">${esc(cmp.l)}</div>`:""}
+  <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:8px">情報は各航空会社から羽田空港へ提供されたもので、変わることがあります。最新は航空会社・空港の案内で確かめてください。</div>`,
+  [{label:"羽田空港の公式フライト情報を開く",cls:"sub",fn:()=>window.open(f.k==="D"?"https://tokyo-haneda.com/flight/dms_search.html":"https://tokyo-haneda.com/flight/int_search.html","_blank")},{label:"閉じる",cls:"ghost"}]);
+}
+function hdAboutSheet(){
+  openSheet("羽田の到着便について",`<div style="line-height:1.7;font-size:calc(13px*var(--fs,1))">
+  <b>便の情報</b>：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）。GitHubの自動処理が10分ごとに取り込みます（混み具合で遅れることがあります）。共同運航の便は1便にまとめ、運航する会社を色付きで出しています。<br>
+  <b>並び順</b>：遅延便（定刻より15分以上遅れ）→予定どおり→欠航の順。それぞれの中は到着見込みの${HD_SORT[hd.sort]}。🌙は23時〜翌5時の到着です。<br>
+  <b>乗客数の目安</b>：国内線は国土交通省「航空輸送統計年報」令和7年 第3表の、その路線・同じ月の1便あたり旅客数（往復の平均）。国際線は機種の標準的な座席数の目安×国際線の座席利用率82.6%（国交省 航空輸送統計速報 令和8年8月分）。実際の人数ではありません。<br>
+  <b>遅延時の交通費</b>：JAL・ANAは、会社に起因する遅延（機材故障など）で到着後に公共交通機関が使えない場合、宿泊費または目的地までの交通費を支払うと案内しています（立替え・領収書が必要）。悪天候・空港混雑など不測の事態は対象外です。上限はANAの案内で15,000円、JALは「弊社が定める上限金額」で金額は公表されていません。他の会社は各社の規定によります。</div>`,
+  [{label:"JALの案内を開く",cls:"sub",fn:()=>window.open("https://www.jal.co.jp/jp/ja/dom/change/expenses/index.html","_blank")},
+   {label:"ANAの案内を開く",cls:"sub",fn:()=>window.open("https://www.ana.co.jp/ja/my/plan-book/support/refunds-and-rebooking/expenses/","_blank")},
+   {label:"閉じる",cls:"ghost"}]);
+}
+async function hndLoad(force){
+  if(hd.loading) return; if(!force && hd.data && Date.now()-hd.at<90000) return;
+  hd.loading=true; if(!hd.data) hndRender();
+  try{ const r=await fetch(HND_URL+(HND_URL.includes("?")?"&":"?")+"t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw new Error("HTTP "+r.status);
+    const j=await r.json(); if(!j||!Array.isArray(j.flights)) throw new Error("形式が違います"); hd.data=j; hd.err=""; hd.at=Date.now(); }
+  catch(e){ hd.err=String(e&&e.message||e); }
+  hd.loading=false; if(!$("#v-hnd").hidden) hndRender();
+}
+function hndOpen(){ hndRender(); hndLoad(false); }
+$("#hdReload").onclick=()=>hndLoad(true);
+$("#hdRange").onclick=()=>pickSheet("どこまで先の便を出すか",Object.entries(HD_RANGE),hd.range,k=>{ hd.range=k; hdSave("range",k); hndRender(); });
+$("#hdSort").onclick=()=>pickSheet("並び順（遅延便はいつも上）",Object.entries(HD_SORT).map(([k,v])=>[k,v==="遅い順"?"到着の遅い順":"到着の早い順"]),hd.sort,k=>{ hd.sort=k; hdSave("sort",k); hndRender(); });
+$("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries(HD_TERM),["arr", hd.showArr?"✓ 到着済みの便も出す（直近90分）":"到着済みの便も出す（直近90分）"]],hd.term,k=>{ if(k==="arr"){ hd.showArr=!hd.showArr; } else { hd.term=k; hdSave("term",k); } hndRender(); });
+setInterval(()=>{ if(!$("#v-hnd").hidden && !document.hidden){ hndLoad(false); hndRender(); } },60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && !$("#v-hnd").hidden) hndLoad(false); });
 async function loadLiveData(){
   if(!ON_PAGES) return;
   const base=new URL("../../data/", location.href);

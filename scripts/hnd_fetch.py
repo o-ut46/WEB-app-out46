@@ -34,7 +34,7 @@ def seats_for(ac):
     T = {"388": 500, "380": 500, "74H": 360, "748": 360, "744": 380, "77W": 300, "77N": 300, "77I": 300, "773": 300,
          "772": 280, "777": 290, "779": 340, "359": 290, "351": 300, "350": 290, "333": 290, "332": 250, "339": 280,
          "330": 270, "788": 220, "789": 250, "78J": 290, "78X": 290, "763": 220, "76W": 220, "76E": 220, "767": 220,
-         "321": 190, "32Q": 190, "32B": 190, "320": 170, "32N": 175, "32A": 170, "32E": 175, "319": 140,
+         "321": 190, "32Q": 190, "21N": 195, "A321": 190, "A320": 170, "A20N": 175, "A21N": 195, "32B": 190, "320": 170, "32N": 175, "32A": 170, "32E": 175, "319": 140,
          "738": 165, "73H": 165, "7M8": 170, "7M9": 180, "73G": 140, "739": 180, "E90": 95, "E95": 110, "E75": 80, "E70": 76}
     if ac in T: return T[ac]
     if ac.startswith("78"): return 240   # 787の各型
@@ -115,8 +115,7 @@ def main():
                 eta = f"{base}T{et[:2]}:{et[2:]}" if re.match(r"^\d{4}$", et) else None
             arrived = bool(ata) or ("到着" in rem and "予定" not in rem) or "手荷物" in rem
             est = ata or chg or eta or sch
-            if arrived and not cancel and est < keep_from: continue
-            if cancel and sch < keep_from: continue
+            if est < keep_from: continue
             spot = (f.get("スポット番号") or "").strip()
             key = (f.get("出発地空港コード"), sch, f.get("ターミナル区分"), spot or est)
             rec = {"k": kind, "al": als, "o": (f.get("出発地空港和名称") or "").strip(), "oc": (f.get("出発地空港コード") or "").strip(),
@@ -135,7 +134,7 @@ def main():
     for r in flights:
         mon = str(int(r["s"][5:7]))
         if r["k"] == "D":
-            rt = routes.get(r["oc"])
+            rt = routes.get({"SPK": "CTS"}.get(r["oc"], r["oc"]))
             if rt and rt["m"].get(mon):
                 r["p"] = rt["m"][mon]; r["pb"] = "R"
         else:
