@@ -33,7 +33,10 @@ def main():
     for t in re.finditer(r'<h3[^>]*>(.*?)</h3>|href="(?:https://transit\.yahoo\.co\.jp)?/diainfo/(\d+/\d+)"', page, re.S):
         if t.group(1) is not None: cur = text(t.group(1))
         elif cur and t.group(2) not in company: company[t.group(2)] = cur
-    a = page.find("現在運行情報のある路線")
+    a = page.find("mdStatusTroubleLine")
+    if a < 0: a = page.find("のある路線")
+    if a < 0:
+        mm = re.search(r"現在.{0,80}?運行情報.{0,80}?のある路線", page, re.S); a = mm.start() if mm else -1
     items = []
     if a >= 0:
         sec = page[a: page.find("</table>", a)]
@@ -61,7 +64,7 @@ def main():
     out = {"updated": now.strftime("%Y-%m-%dT%H:%M"), "src_upd": src_upd,
            "source": "Yahoo!路線情報 運行情報（関東）／情報提供：レスキューナウ", "items": items}
     if a < 0:
-        print("section not found; page format changed?", len(page), re.sub(r"\s+"," ",text(page))[:1500], file=sys.stderr); sys.exit(1)
+        i=page.find("五日市"); print("section not found; page format changed?", len(page), page[max(0,i-3000):i+200] if i>=0 else page[:3000], file=sys.stderr); sys.exit(1)
     with open(OUT, "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print("items", len(items), [ (i["line"], i["status"], i.get("posted")) for i in items ])
 
