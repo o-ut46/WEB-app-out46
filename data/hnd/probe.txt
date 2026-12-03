@@ -1,0 +1,29 @@
+data/hnd/route2025.xlsx: Microsoft Excel 2007+
+== dms
+HTTP/2 200 
+content-type: application/json
+content-length: 779120
+server: AmazonS3
+date: Thu, 03 Dec 2026 14:39:33 GMT
+last-modified: Thu, 03 Dec 2026 14:38:33 GMT
+x-amz-version-id: qU9LBlYqKR.KKlvNmAnqygWyhqxspmYH
+etag: "814eb28c7cb7f6485cabd1e25c8a7155"
+x-cache: Miss from cloudfront
+via: 1.1 3eb529bb0846d8c00cf9b383bea0278e.cloudfront.net (CloudFront)
+x-amz-cf-pop: IAD61-P7
+x-amz-cf-id: CO170BPjzNq10_1jgHZQ_6KFM4tJRngrheCfdcWEGECKY9SUzxMryg==
+
+== int
+HTTP/2 200 
+content-type: application/json
+content-length: 627019
+server: AmazonS3
+date: Thu, 03 Dec 2026 14:39:34 GMT
+last-modified: Thu, 03 Dec 2026 14:37:03 GMT
+x-amz-version-id: p_a9LhQdm_QuVBFxfAw4lyiZe6PIfzXK
+etag: "0c7e18632aff889acc19460ac95e5cd8"
+x-cache: Miss from cloudfront
+via: 1.1 9d906bb56669bcd0cd160fb76af65bda.cloudfront.net (CloudFront)
+x-amz-cf-pop: IAD61-P7
+x-amz-cf-id: O4E080UX-_wuVlXD97KX0YQ-RC1qJPxwVjPAJBb5rqj4yDrvWdlNqQ==
+
