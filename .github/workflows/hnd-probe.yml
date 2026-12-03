@@ -1,0 +1,27 @@
+name: Haneda probe (route stats + CORS)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        run: |
+          mkdir -p data/hnd
+          curl -sSL -o data/hnd/route2025.xlsx "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040471584&fileKind=0"
+          file data/hnd/route2025.xlsx > data/hnd/probe.txt
+          for k in dms int; do
+            echo "== $k" >> data/hnd/probe.txt
+            curl -sS -D - -o /dev/null -H "Origin: https://o-ut46.github.io" "https://tokyo-haneda.com/app_resource/flight/data/$k/hdacfarv.json" >> data/hnd/probe.txt
+          done
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add data/hnd
+          git commit -m "羽田: 路線別統計と取得確認 [skip ci]" || exit 0
+          git pull --rebase origin main
+          git push
