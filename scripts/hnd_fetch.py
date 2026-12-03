@@ -51,7 +51,7 @@ INT_LF_NOTE = "国交省 航空輸送統計速報（令和8年8月分）国際�
 
 def build_routes():
     """統計の表から、羽田の路線ごと・月ごとの『1便あたりの旅客数』を作る"""
-    if os.path.exists(ROUTES) and (not os.path.exists(XLSX) or os.path.getmtime(ROUTES) >= os.path.getmtime(XLSX)):
+    if os.path.exists(ROUTES) and not os.environ.get("HND_REBUILD"):
         with open(ROUTES, encoding="utf-8") as f: return json.load(f)
     import openpyxl
     wb = openpyxl.load_workbook(XLSX, read_only=True)
