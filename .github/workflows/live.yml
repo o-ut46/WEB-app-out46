@@ -2,6 +2,7 @@ name: Live info (Haneda arrivals & train status)
 on:
   schedule:
     - cron: '7 * * * *'      # 原則1時間に1回
+    - cron: '37 * * * *'     # GitHubの定期実行は抜けることがあるので30分ずらして予備
   workflow_dispatch:
     inputs:
       target:
