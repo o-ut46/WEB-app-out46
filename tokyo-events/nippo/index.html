@@ -2576,7 +2576,7 @@ function evKind(e){
   if(isCr(e)) return "cruise";
   if(e.k==="dinner"||/ディナーショー|Dinner Show|Dinner Concert/i.test(c)) return "dinner";
   if(e.k==="zepp") return "live";
-  if(e.k==="sports") return "sports";
+  if(["sports","jleague","npb","rugby","bleague","sumo"].includes(e.k)) return "sports";
   if(e.k==="stage"||/舞台|演劇|ミュージカル|歌舞伎|宝塚|落語|狂言|文楽|バレエ|オペラ/.test(c)) return "stage";
   if(e.k==="bigsight"||/展示会|見本市|EXPO|エキスポ|フェア/.test(c)) return "expo";
   if(/野球|プロレス|ボクシング|格闘|スポーツ|バスケ|バレー|相撲|試合/.test(c)||e.k==="hall") return "sports";
@@ -3632,7 +3632,9 @@ setupSwitch();
 async function loadLiveData(){
   if(!ON_PAGES) return;
   const base=new URL("../../data/", location.href);
-  const get=async n=>{ const r=await fetch(new URL(n,base),{cache:"no-cache"}); if(!r.ok) throw r.status; return r.json(); };
+  // いつも最新が出る保管庫（raw）を先に読み、だめなら公開ページの控え
+  const get=async n=>{ for(const u of [`https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/${n}?t=${Math.floor(Date.now()/600000)}`, new URL(n,base).href]){
+      try{ const r=await fetch(u,{cache:"no-cache"}); if(r.ok) return await r.json(); }catch(e){} } throw 0; };
   let changed=false;
   try{ const c=await get("nippo-calendar.json"); if(c && c.holidays && (c.updated||"")>=((window.NIPPO_CAL||{}).updated||"")){ window.NIPPO_CAL=c; changed=true; } }catch(e){}
   try{ const v=await get("tokyo-events.json"); if(v && Array.isArray(v.events) && (v.updated||"")>=((window.NIPPO_EVENTS||{}).updated||"")){ delete v.cache; window.NIPPO_EVENTS=v; changed=true; } }catch(e){}
