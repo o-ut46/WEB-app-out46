@@ -796,6 +796,54 @@ def sumo():
                 day += dt.timedelta(days=1); n += 1
     return out
 
+# ---------- バレーボール SVリーグ・SV.LEAGUE GROWTH（公式の日程結果ページ。都内の会場の試合だけ） ----------
+SV_TOKYO = [("有明コロシアム", "有明コロシアム", "江東区有明"), ("有明アリーナ", "有明アリーナ", "江東区有明"),
+            ("代々木競技場第一", "国立代々木競技場 第一体育館", "渋谷区神南"), ("代々木競技場第二", "国立代々木競技場 第二体育館", "渋谷区神南"),
+            ("東京体育館", "東京体育館", "渋谷区千駄ケ谷"), ("大田区総合体育館", "大田区総合体育館", "大田区東蒲田"),
+            ("墨田区総合体育館", "墨田区総合体育館", "墨田区錦糸"), ("武蔵野の森", "武蔵野の森総合スポーツプラザ", "調布市西町"),
+            ("TOYOTA ARENA TOKYO", "TOYOTA ARENA TOKYO", "江東区青海"), ("トヨタアリーナ東京", "TOYOTA ARENA TOKYO", "江東区青海"),
+            ("立川立飛", "アリーナ立川立飛", "立川市泉町"), ("エスフォルタアリーナ八王子", "エスフォルタアリーナ八王子", "八王子市狭間町"),
+            ("青山学院記念館", "青山学院記念館", "渋谷区渋谷"), ("駒沢", "駒沢オリンピック公園総合運動場体育館", "世田谷区駒沢公園"),
+            ("日本武道館", "日本武道館", "千代田区北の丸公園"), ("東京武道館", "東京武道館", "足立区綾瀬"),
+            ("両国国技館", "両国国技館", "墨田区横網"), ("町田市立総合体育館", "町田市立総合体育館", "町田市南成瀬"),
+            ("府中市総合体育館", "府中市総合体育館", "府中市新町"), ("品川区総合体育館", "品川区総合体育館", "品川区北品川")]
+SV_VENUES = set()
+def svleague():
+    out, seen = [], set()
+    base = "https://www.svleague.jp/match/"
+    season = TODAY.year if TODAY.month >= 7 else TODAY.year - 1
+    for path, lg in (("sv/men", "SV男子"), ("sv/women", "SV女子"), ("svg/men", "GROWTH男子"), ("svg/women", "GROWTH女子")):
+        for y, mo in months_ahead(3):
+            if mo in (6, 7, 8, 9): continue
+            q = f"{base}{path}/?s={season}&y={y}&m={mo}"
+            days = sorted({int(x) for x in re.findall(r'id="div_day_(\d+)"', get(q, tries=2))})
+            for dd in days:
+                d = iso(y, mo, dd)
+                if d < KEEP_FROM.isoformat(): continue
+                h = get(f"{q}&d={dd}&mode=ajax", tries=2)
+                for blk in re.split(r"<dt>", h)[1:]:
+                    vm = re.search(r'<p class="reset">\s*<a[^>]*>(.*?)</a>', blk, re.S)
+                    ven = nk(html.unescape(re.sub(r"<[^>]+>", "", vm[1]))) if vm else ""
+                    SV_VENUES.add(ven)
+                    hit = next((x for x in SV_TOKYO if x[0] in ven), None)
+                    if not hit: continue
+                    teams = [nk(html.unescape(t)) for t in re.findall(r'emblem\.png"*>\s*<b>(.*?)</b>', blk)]
+                    if len(teams) < 2: continue
+                    tm = re.search(r'GAME START\s*<em>\s*(\d{1,2}):(\d{2})', blk)
+                    sec = nk(re.sub(r"<[^>]+>|\s+", " ", (re.search(r"<b>(.*?)</b>", blk, re.S) or [None, ""])[1]))
+                    mid = re.search(r"/match/detail/(\d+)/", blk)
+                    key = (d, lg, teams[0], teams[1])
+                    if key in seen: continue
+                    seen.add(key)
+                    e = ev(d, f"バレー {lg} {teams[0]} vs {teams[1]}", hit[1], hit[2], hhmm(tm[1], tm[2]) if tm else "", "", "バレー",
+                           "SVリーグ公式", f"https://www.svleague.jp/match/detail/{mid[1]}/" if mid else q)
+                    e["sl"] = "試合開始"
+                    if sec: e["t"] += f"（{sec}）"
+                    out.append(e)
+                if not LOCAL: time.sleep(0.4)
+    log("svleague venues", sorted(SV_VENUES))
+    return out
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -808,7 +856,7 @@ def main():
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
                      ("zepp", zepp), ("dinner", dinner), ("stage", stage), ("sports", sports),
-                     ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("sumo", sumo),
+                     ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
         try:
@@ -821,10 +869,10 @@ def main():
     events = []
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "jleague", "npb", "rugby", "bleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if not r: r = old.get(name, [])
-        elif name in ("walker", "cruise", "dinner", "stage", "sports", "bleague"):
+        elif name in ("walker", "cruise", "dinner", "stage", "sports", "bleague", "svleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
             have = {key(e) for e in r}
@@ -857,11 +905,12 @@ if __name__ == "__main__":
     if os.environ.get("ONLY"):   # 動作確認用：指定した情報源だけを取得して表示する
         res = {}
         for n in os.environ["ONLY"].split(","):
-            fn = {"jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+            fn = {"jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
             log(n, len(res[n]) if isinstance(res[n], list) else res[n])
+        if SV_VENUES: res["_sv_venues"] = sorted(SV_VENUES)
         os.makedirs("probe", exist_ok=True)
         json.dump(res, open("probe/only.json", "w"), ensure_ascii=False, indent=1)
     else:
