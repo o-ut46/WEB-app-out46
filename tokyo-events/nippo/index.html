@@ -2576,7 +2576,7 @@ function evKind(e){
   if(isCr(e)) return "cruise";
   if(e.k==="dinner"||/ディナーショー|Dinner Show|Dinner Concert/i.test(c)) return "dinner";
   if(e.k==="zepp") return "live";
-  if(["sports","jleague","npb","rugby","bleague","sumo"].includes(e.k)) return "sports";
+  if(["sports","jleague","npb","rugby","bleague","svleague","sumo"].includes(e.k)) return "sports";
   if(e.k==="stage"||/舞台|演劇|ミュージカル|歌舞伎|宝塚|落語|狂言|文楽|バレエ|オペラ/.test(c)) return "stage";
   if(e.k==="bigsight"||/展示会|見本市|EXPO|エキスポ|フェア/.test(c)) return "expo";
   if(/野球|プロレス|ボクシング|格闘|スポーツ|バスケ|バレー|相撲|試合/.test(c)||e.k==="hall") return "sports";
