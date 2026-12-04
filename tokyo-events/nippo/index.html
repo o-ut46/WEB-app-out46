@@ -2110,6 +2110,11 @@ function openSettings(){
     <input type="password" id="setApiKey" placeholder="${apiKey()?"保存済み（変えるときだけ入力）":"sk-ant-…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setApiSave" style="flex:1">このキーを使う</button>${apiKey()?`<button class="btn ghost" id="setApiDel">キーを消す</button>`:""}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">${apiKey()?"✓ キーが保存されています。読み取りの精度の「速さ優先・標準・高精度」は、それぞれ Haiku・Sonnet・Opus を使います。":"まだキーがありません。"}</div>`}
+    <h3>羽田・電車をその場で取る中継（Cloudflare Workers）</h3>
+    <div class="muted" style="line-height:1.6;margin-bottom:6px">中継のアドレス（https://〜.workers.dev）を入れると、羽田・電車のタブを開いたときと「↻ 更新」を押したときに、その場で最新の情報を取ります（1〜2秒）。つながらないときは、これまでどおりGitHubの1時間ごとの結果を使います。</div>
+    <input type="url" id="setRelay" placeholder="https://kaitaku-relay.〜.workers.dev" value="${esc(relayUrl())}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:6px"><button class="btn sub" id="setRelaySave" style="flex:1">保存して試す</button>${relayUrl()?`<button class="btn ghost" id="setRelayDel">使わない</button>`:""}</div>
+    <div class="muted" id="setRelayMsg" style="margin-top:6px">${relayUrl()?"✓ 中継を使っています。":"まだ中継のアドレスがありません。"}</div>
     <h3>更新ボタン用のGitHubトークン（羽田・電車）</h3>
     <div class="muted" style="line-height:1.6;margin-bottom:6px">羽田・電車の情報は1時間に1回、自動で検索します。タブの「↻ 更新」を押したときにその場で検索させるには、GitHubのトークンが要ります（無料）。<br>作り方：GitHub（github.com）にログイン → 右上のアイコン → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token。Repository access で「Only select repositories」→ <b>WEB-app-out46</b>、Permissions の <b>Actions</b> を「Read and write」にして作成し、出てきた github_pat_… をここに貼ります。トークンはこの端末にだけ保存し、GitHub以外には送りません。</div>
     <input type="password" id="setGhTok" placeholder="${ghToken()?"保存済み（変えるときだけ入力）":"github_pat_…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -2196,6 +2201,16 @@ document.addEventListener("click",e=>{
   if(rw){ const k=rw.dataset.readway;
     if(k==="api" && !apiKey()){ toast("先に下の欄にAPIキーを入れてください"); $("#setApiKey")&&$("#setApiKey").focus(); return; }
     settings.readWay=k; saveSettings(); if(k==="api") useApiKey(); setStatus(useOcr()?"アプリの中で読み取ります（無料）。":"Claude（APIキー）で読み取ります。"); renderQueue(); openSettings(); }
+  if(e.target.id==="setRelaySave"){ const v=($("#setRelay").value||"").trim().replace(/\/+$/,""); const m=$("#setRelayMsg");
+    if(!/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(v)){ toast("https:// から始まるアドレスを入れてください"); return; }
+    m.textContent="つながるか試しています…";
+    fetchT(v+"/hnd",{cache:"no-store"},15000).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status))).then(j=>{
+      if(!j||!Array.isArray(j.flights)) throw new Error(j&&j.error||"中身が違います");
+      try{ localStorage.setItem(RELAY_LS,v); }catch(err){}
+      m.innerHTML=`✓ つながりました（羽田の到着便 ${j.flights.length}便・${esc(String(j.updated).slice(11,16))}時点）。保存しました。`; hd.at=0; hndLoad(true); try{ trnLoad(true); }catch(_){}
+    }).catch(err=>{ m.textContent="つながりませんでした："+(err&&err.name==="AbortError"?"時間切れ":(err&&err.message||err))+"（アドレスと、Workerを保存・公開したかを確かめてください）"; });
+    return; }
+  if(e.target.id==="setRelayDel"){ try{ localStorage.setItem(RELAY_LS,""); }catch(err){} toast("中継を使わないようにしました"); openSettings(); return; }
   if(e.target.id==="setGhSave"){ const v=($("#setGhTok").value||"").trim(); if(!/^(github_pat_|ghp_)/.test(v)){ toast("github_pat_ から始まるトークンを入れてください"); return; }
     try{ localStorage.setItem(GH_TOK_LS,v); }catch(err){ toast("保存できませんでした"); return; } $("#setGhTok").value=""; toast("トークンを保存しました"); openSettings(); }
   if(e.target.id==="setGhDel"){ try{ localStorage.removeItem(GH_TOK_LS); }catch(err){} toast("トークンを消しました"); openSettings(); }
@@ -3490,13 +3505,13 @@ hnd:["羽田",`
 <li>各便に航空会社（JAL・ANAなど）、ターミナル、到着口、乗客の目安を表示。タップで詳細と、遅延時に帰りの交通費が出る可能性（航空会社都合の遅延のとき）を出します。</li>
 <li>「▼」で何時間先まで出すか、ターミナルを選べます。</li></ul>
 <h3>乗客の目安</h3><ul><li>国内線は国交省の統計の路線・月ごとの1便あたり旅客数、国際線は機種の座席数×搭乗率。実際の人数ではありません。</li></ul>
-<h3>更新のタイミング</h3><div class="upd">羽田空港の公式フライト情報を<b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>を押すと、その場で取り込みを頼みます（設定にGitHubトークンが必要。ないときは最新の取り込み結果を読み直すだけ）。上に「○分前に更新」と出ます。</div>`],
+<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。中継がないとき・つながらないときは、次のとおりです。<br>羽田空港の公式フライト情報を<b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>を押すと、その場で取り込みを頼みます（設定にGitHubトークンが必要。ないときは最新の取り込み結果を読み直すだけ）。上に「○分前に更新」と出ます。</div>`],
 trn:["電車運行情報",`
 <h3>できること</h3><ul>
 <li>関東の鉄道の運転見合わせ・遅延・運転再開などの情報を、掲載の新しい順に見られます。</li>
 <li>「▼」で全部・運転見合わせ・遅延・その他に絞れます。タップで詳しい内容が出ます。</li></ul>
 <h3>情報元</h3><ul><li>Yahoo!路線情報（関東）。情報提供はレスキューナウ。</li></ul>
-<h3>更新のタイミング</h3><div class="upd"><b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>でその場で取り込みを頼めます（設定にGitHubトークンが必要）。</div>`]};
+<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。中継がないとき・つながらないときは、次のとおりです。<br><b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>でその場で取り込みを頼めます（設定にGitHubトークンが必要）。</div>`]};
 function helpSheet(k){
   k=HELP[k]?k:"read"; const [t,h]=HELP[k];
   openSheet(`？ 使い方：${t}`, `<div class="hlp">${h}</div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:10px">ほかのタブの使い方：</div>`,
@@ -3631,9 +3646,15 @@ const ON_PAGES = /\.github\.io$/.test(location.hostname);
 const GH_REPO="o-ut46/WEB-app-out46", GH_TOK_LS="out-nippo-ghtoken";
 const ghToken=()=>{ try{ return localStorage.getItem(GH_TOK_LS)||""; }catch(e){ return ""; } };
 const LIVE_FILE={hnd:"data/hnd.json", train:"data/train.json"};
+// Cloudflare Workers の中継：あればアプリを開いたとき・「更新」を押したときにその場で取る（なければGitHubの1時間ごとの結果）
+const RELAY_LS="out-nippo-relay", RELAY_DEFAULT="";
+const relayUrl=()=>{ let v=""; try{ v=localStorage.getItem(RELAY_LS); }catch(e){} if(v==null) v=RELAY_DEFAULT; return String(v||"").trim().replace(/\/+$/,""); };
+const liveFresh={};
+function fetchT(u,opt,ms){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms||12000); return fetch(u,{...opt,signal:c.signal}).finally(()=>clearTimeout(t)); }
 async function liveGet(kind, fallback){
-  const f=LIVE_FILE[kind], tk=ghToken();
+  const f=LIVE_FILE[kind], tk=ghToken(), rl=relayUrl();
   const tries=[];
+  if(rl){ const fr=liveFresh[kind]; liveFresh[kind]=0; tries.push(()=>fetchT(`${rl}/${kind}${fr?"?fresh=1":""}`,{cache:"no-store"},12000)); }
   if(tk) tries.push(()=>fetch(`https://api.github.com/repos/${GH_REPO}/contents/${f}?ref=main`,{cache:"no-store",headers:{Authorization:"Bearer "+tk,Accept:"application/vnd.github.raw+json"}}));
   tries.push(()=>fetch(`https://raw.githubusercontent.com/${GH_REPO}/main/${f}?t=${Math.floor(Date.now()/60000)}`,{cache:"no-store"}));
   if(fallback) tries.push(()=>fetch(fallback,{cache:"no-store"}));
@@ -3643,6 +3664,9 @@ async function liveGet(kind, fallback){
 const liveBusy={};
 async function liveRefresh(kind, reload, btn){
   if(liveBusy[kind]) return;
+  if(relayUrl()){ liveBusy[kind]=1; const lab=btn?btn.textContent:""; if(btn){ btn.disabled=true; btn.textContent="取得中…"; }
+    try{ liveFresh[kind]=1; await reload(); toast("最新の情報にしました"); }catch(e){ toast("更新できませんでした"); }
+    finally{ liveBusy[kind]=0; if(btn){ btn.disabled=false; btn.textContent=lab; } } return; }
   const tk=ghToken();
   if(!tk){ await reload(); openSheet("最新の情報を読み直しました",`<div class="muted" style="line-height:1.7">情報の検索は、GitHubの自動処理が<b>1時間に1回</b>行っています。いま読み直したのは、その最新の結果です。<br>ボタンを押したときにその場で検索させるには、設定の「更新ボタン用のGitHubトークン」を入れてください（作り方も設定に書いてあります）。</div>`); return; }
   liveBusy[kind]=1; const lab=btn?btn.textContent:""; if(btn){ btn.disabled=true; btn.textContent="検索中…"; }
@@ -3733,7 +3757,7 @@ function hndRender(){
   const D=hd.data, info=$("#hdInfo");
   if(!D){ info.innerHTML = hd.loading?"読み込み中…":`<span class="old">到着便の情報を読み込めませんでした。</span>${esc(hd.err)} ${IS_PAGES?"":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#hnd" target="_blank" rel="noopener" style="color:var(--acc)">GitHub版で開く</a>`}`; $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
-  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を1時間ごとに取得・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。遅延便が上・その中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
+  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに取得"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。遅延便が上・その中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
   const sd=$("#hdD").scrollTop, si=$("#hdI").scrollTop;
   $("#hdD").innerHTML=hdColumn("D"); $("#hdI").innerHTML=hdColumn("I");
   $("#hdD").scrollTop=sd; $("#hdI").scrollTop=si;
@@ -3823,7 +3847,7 @@ $("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizHnd").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 setInterval(()=>{ if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden) return; hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); hsBtn(); },30000);
 async function hndLoad(force){
-  if(hd.loading) return; if(!force && hd.data && Date.now()-hd.at<5*60000) return;
+  if(hd.loading) return; if(!force && hd.data && Date.now()-hd.at<(relayUrl()?2:5)*60000) return;
   hd.loading=true; if(!hd.data) hndRender();
   try{ const j=await liveGet("hnd", IS_PAGES ? new URL("../../data/hnd.json", location.href).href : "hnd.json");
     if(!j||!Array.isArray(j.flights)) throw new Error("形式が違います");
@@ -3851,7 +3875,7 @@ function trnRender(){
   if(!D){ info.innerHTML=tr.loading?"読み込み中…":`<span class="old">運行情報を読み込めませんでした。</span>${esc(tr.err)}`; box.innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   const L=(D.items||[]).filter(trMatch);
-  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を1時間ごとに検索・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
+  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに検索"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
   box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
     return `<div class="tc st${c}" data-i="${(D.items||[]).indexOf(it)}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }).join("")
     : `<div class="muted" style="padding:16px 4px">${(D.items||[]).length?"この種類の情報はありません。":"いま関東の鉄道に遅延・運転見合わせなどの情報はありません。"}</div>`;
@@ -3860,7 +3884,7 @@ function trnRender(){
       [{label:"Yahoo!路線情報で見る",cls:"sub",fn:()=>window.open(it.url,"_blank")},{label:"閉じる",cls:"ghost"}]); });
 }
 async function trnLoad(force){
-  if(tr.loading) return; if(!force && tr.data && Date.now()-tr.at<5*60000) return;
+  if(tr.loading) return; if(!force && tr.data && Date.now()-tr.at<(relayUrl()?2:5)*60000) return;
   tr.loading=true; if(!tr.data) trnRender();
   try{ const j=await liveGet("train", IS_PAGES ? new URL("../../data/train.json", location.href).href : "train.json"); if(!j||!Array.isArray(j.items)) throw new Error("形式が違います");
     if(!tr.data || (j.updated||"")>=(tr.data.updated||"")) tr.data=j; tr.err=""; tr.at=Date.now(); }
