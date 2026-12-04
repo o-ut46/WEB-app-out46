@@ -229,6 +229,9 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 .vs-thumb span{position:absolute;right:34px;top:50%;transform:translateY(-50%);background:rgba(27,30,36,.9);color:#fff;font-size:12px;font-weight:700;padding:3px 7px;border-radius:7px;white-space:nowrap;pointer-events:none}
 .vs-tk{position:absolute;right:16px;transform:translateY(-50%);font-size:10px;font-weight:700;color:#2a2a2a;background:rgba(255,255,255,.8);border-radius:4px;padding:0 3px;white-space:nowrap;pointer-events:none}
 .mukae{color:#2f7cf6;font-weight:800;margin-left:3px}
+.hndpop{position:absolute;left:10px;bottom:12px;z-index:550;border:0;border-radius:12px;background:rgba(27,30,36,.9);color:#fff;padding:6px 10px;font-size:calc(12px*var(--fs,1));line-height:1.3;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
+.hsl{width:100%;border-collapse:collapse;font-size:calc(13px*var(--fs,1))}.hsl th,.hsl td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:right;white-space:nowrap}.hsl th:first-child,.hsl td:first-child{text-align:left}.hsl tr.hot td{background:rgba(192,57,43,.12);font-weight:700}.hsl small{color:var(--sub);font-weight:400}
 .mapzoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .mapzoom button{width:40px;height:40px;border-radius:10px;border:0;background:var(--field);box-shadow:0 1px 3px rgba(0,0,0,.2);font-size:calc(20px*var(--fs,1));font-weight:700;color:var(--ink)}
 a.btn{text-decoration:none}
@@ -485,6 +488,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="mapclock play-only"><div id="mapCDate">--/--</div><b id="mapClock">--:--:--</b><div><span id="mapState"></span>　<span id="mapElapsed"></span></div></div>
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
+      <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button></div>
     </div>
@@ -2986,6 +2990,7 @@ function applyMapMode(){
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
   $("#mapMode").textContent = ana ? "📊 解析モード ▼" : biz ? "🚕 営業モード ▼" : "▶ 再生モード ▼";
   if(typeof bizButtons==="function") bizButtons();
+  if(biz) setTimeout(()=>{ try{ hsBtn(); hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); }catch(e){} },0);
   if(typeof fButtons==="function") fButtons();
   $("#anaKind").textContent = `対象：${ANA_KIND[mp.anaKind]} ▾`;
   $("#mapBand").hidden = ana;
@@ -3564,6 +3569,55 @@ function hdAboutSheet(){
    {label:"ANAの案内を開く",cls:"sub",fn:()=>window.open("https://www.ana.co.jp/ja/my/plan-book/support/refunds-and-rebooking/expenses/","_blank")},
    {label:"閉じる",cls:"ghost"}]);
 }
+/* ---------- 営業モードの羽田ボタン・お知らせ（今から1時間ごとの到着便数と乗客の目安） ---------- */
+const HS_ALERT=10;   // 1時間の到着便（国内＋国際）がこの数以上ならお知らせ
+function hsSlots(n){
+  const D=hd.data; if(!D) return [];
+  const now=Math.floor(Date.now()/60000), out=[];
+  for(let i=0;i<n;i++){
+    const a=now+i*60, b=a+60, o={a,b,D:0,I:0,pD:0,pI:0,kD:0,kI:0};
+    for(const f of D.flights){ if(f.c||f.ar||f.a) continue; const t=hdMin(f.e)||hdMin(f.s); if(t==null||t<a||t>=b) continue;
+      o[f.k]++; if(f.p){ o["p"+f.k]+=f.p; o["k"+f.k]++; } }
+    out.push(o);
+  }
+  return out;
+}
+const hsHM=m=>{ const d=new Date(m*60000); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+const hsPax=(p,k,n)=>n?(k?`約${p.toLocaleString()}人${k<n?`<small>（${k}/${n}便分）</small>`:""}`:"<small>不明</small>"):"—";
+const hsAge=()=>hd.data?Math.round(Date.now()/60000-hdMin(hd.data.updated)):null;
+function hsText(o){ return `${hsHM(o.a)}〜${hsHM(o.b)}　国内線${o.D}便${o.kD?`（約${o.pD.toLocaleString()}人）`:""}　国際線${o.I}便${o.kI?`（約${o.pI.toLocaleString()}人）`:""}`; }
+function hsTable(L){
+  return `<table class="hsl"><tr><th>時間帯</th><th>国内線</th><th>国際線</th><th>合計</th></tr>${L.map((o,i)=>`<tr class="${o.D+o.I>=HS_ALERT?"hot":""}"><td>${i?`${i}〜${i+1}時間後`:"今から1時間"}<br><small>${hsHM(o.a)}〜${hsHM(o.b)}</small></td><td>${o.D}便<br>${hsPax(o.pD,o.kD,o.D)}</td><td>${o.I}便<br>${hsPax(o.pI,o.kI,o.I)}</td><td><b>${o.D+o.I}便</b><br>${(o.kD||o.kI)?`約${(o.pD+o.pI).toLocaleString()}人`:""}</td></tr>`).join("")}</table>`;
+}
+function hsNote(){ const ag=hsAge();
+  return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:8px">羽田空港公式のフライト情報（${ag==null?"":ag<=1?"いま":ag+"分前"}に取得）。欠航・到着済みの便は数えません。到着の見込み時刻で分けています。人数は1便ごとの目安（国内線は国交省の統計の路線別平均、国際線は機種の座席数×搭乗率）の合計で、実際の人数ではありません。赤い行は1時間に${HS_ALERT}便以上。${ag!=null&&ag>90?`<br><b style="color:#c0392b">情報が${Math.floor(ag/60)}時間以上前のものです。遅延・欠航が反映されていないことがあります。</b>`:""}</div>`; }
+function hsSheet(){
+  if(!hd.data){ hndLoad(false).then(()=>{ if(hd.data) hsSheet(); else toast("羽田の情報を読み込めませんでした"); }); return; }
+  const L=hsSlots(6).filter((o,i)=>i<3||o.D+o.I>0);
+  openSheet("✈ 羽田空港の到着便（これから）", hsTable(L)+hsNote(),
+    [{label:"羽田タブで便ごとに見る",cls:"sub",fn:()=>$("#tab-hnd").click()},{label:"閉じる",cls:"ghost"}]);
+}
+function hsBtn(){
+  const el=$("#bizHndS"), b=$("#bizHnd"); if(!el) return;
+  if(!hd.data){ el.textContent=hd.loading?"読み込み中…":"タップで読み込み"; b.classList.remove("hot"); return; }
+  const o=hsSlots(1)[0], n=o.D+o.I;
+  el.innerHTML=`1時間で <b>${n}</b>便<br>国内${o.D}・国際${o.I}${(o.kD||o.kI)?`・約${(o.pD+o.pI).toLocaleString()}人`:""}`;
+  b.classList.toggle("hot", n>=HS_ALERT);
+}
+// 1時間に10便以上の時間帯が出たら、営業モードでポップアップでお知らせ（同じ時間帯は1時間に1回まで）
+function hsCheck(){
+  if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden || !hd.data) return;
+  const L=hsSlots(2), hot=L.filter(o=>o.D+o.I>=HS_ALERT); if(!hot.length) return;
+  const now=Date.now(); let last=0; try{ last=+localStorage.getItem("out-hnd-alert")||0; }catch(e){}
+  if(now-last<60*60000 || !$("#sheetBg").hidden) return;
+  try{ localStorage.setItem("out-hnd-alert", String(now)); }catch(e){}
+  openSheet("✈ 羽田の到着便が多い時間帯です",
+    `<div style="line-height:1.8;font-size:calc(14px*var(--fs,1))">${hot.map(o=>`<div class="evhit" style="margin-bottom:6px"><b>${hsHM(o.a)}〜${hsHM(o.b)}</b><br>国内線 <b>${o.D}便</b>${o.kD?`　乗客 約${o.pD.toLocaleString()}人`:""}<br>国際線 <b>${o.I}便</b>${o.kI?`　乗客 約${o.pI.toLocaleString()}人`:""}</div>`).join("")}</div>`+hsNote(),
+    [{label:"これからの時間帯を見る",cls:"sub",fn:hsSheet},{label:"閉じる",cls:"ghost"}]);
+}
+$("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
+["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizHnd").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+setInterval(()=>{ if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden) return; hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); hsBtn(); },30000);
 async function hndLoad(force){
   if(hd.loading) return; if(!force && hd.data && Date.now()-hd.at<5*60000) return;
   hd.loading=true; if(!hd.data) hndRender();
