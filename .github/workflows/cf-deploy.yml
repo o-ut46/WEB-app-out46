@@ -1,0 +1,29 @@
+name: Deploy Cloudflare relay
+# cloudflare/ の中継プログラムを Cloudflare Workers に入れる。
+# 要るもの：リポジトリの Secrets に CLOUDFLARE_API_TOKEN（Cloudflareの「Edit Cloudflare Workers」で作ったトークン）
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["cloudflare/worker.js", "cloudflare/wrangler.toml"]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "CLOUDFLARE_API_TOKEN がありません（GitHubの Settings → Secrets and variables → Actions に入れてください）"; exit 1; fi
+          if [ -n "$ACC" ]; then export CLOUDFLARE_ACCOUNT_ID="$ACC"; fi
+          npx --yes wrangler@4 deploy
+      - name: Check
+        run: |
+          sleep 5
+          curl -s -m 30 "https://kaitaku-reley.2nnvz4g8m7.workers.dev/" ; echo

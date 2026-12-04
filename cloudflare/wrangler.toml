@@ -1,0 +1,5 @@
+# かいタクマップの中継（Cloudflare Workers）の設定。GitHubの「Deploy Cloudflare relay」から自動で入れる
+name = "kaitaku-reley"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
