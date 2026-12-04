@@ -42,7 +42,8 @@ def lines_l(s, base=""):
         inner = re.sub(r"<br\s*/?>", "\n", m[2], flags=re.I)
         parts = [x for x in re.sub(r"<[^>]+>", "\n", inner).split("\n")]
         return "\n" + "\n".join(x + ("\x02" + h if h and x.strip() else "") for x in parts) + "\n"
-    s = re.sub(r'<a\b[^>]*?href\s*=\s*["\']([^"\']*)["\'][^>]*>(.*?)</a>', rep, s, flags=re.S | re.I)
+    s = re.sub(r'<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))[^>]*>(.*?)</a>',
+               lambda m: rep([None, m[1] or m[2] or m[3] or "", m[4]]), s, flags=re.S | re.I)
     s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
     s = html.unescape(re.sub(r"<[^>]+>", "\n", s)).replace("\xa0", " ")
     L, H = [], []
@@ -107,7 +108,7 @@ def bigsight():
                     if mt: s, x = hhmm(*mt.groups()[:2]), hhmm(*mt.groups()[2:])
             out.append(ev(d0, title, "東京ビッグサイト" + (f"（{hall}）" if hall else ""), "江東区有明", s, x, "展示会", "東京ビッグサイト",
                           "https://www.bigsight.jp/visitor/event/", e=d1))
-            w = next((H[q] for q in range(max(0, k - 1), j) if site_ok(H[q], "https://www.bigsight.jp/visitor/event/")), "")
+            w = next((H[q] for q in range(max(0, k - 1), j) if site_ok(H[q], "https://www.bigsight.jp/visitor/event/") and "/visitor/event/search" not in H[q]), "")
             if w: out[-1]["w"] = w
         if len(out) == n0: break
         if not LOCAL: time.sleep(1.5)
@@ -149,7 +150,8 @@ def ariake():
         L, H = lines_l(get(f"https://ariake-arena.tokyo/event/{slug}"), f"https://ariake-arena.tokyo/event/{slug}")
         for i, l in enumerate(L):
             if l != "公演時間": continue
-            w = next((H[q] for q in range(i + 1, min(i + 30, len(L))) if L[q] == "公式サイト" and site_ok(H[q])), "") or next((H[q] for q in (i - 2, i - 1) if site_ok(H[q], "https://ariake-arena.tokyo/event/")), "")
+            nx = next((q for q in range(i + 1, len(L)) if L[q] == "公演時間"), len(L))
+            w = next((H[q + 1] for q in range(i + 1, min(nx, len(L) - 1)) if L[q] == "公式サイト" and site_ok(H[q + 1])), "") or next((H[q] for q in (i - 2, i - 1) if site_ok(H[q], "https://ariake-arena.tokyo/event/")), "")
             title = L[i - 1]; artist = L[i - 2] if i >= 2 else ""
             name = title if artist in title or re.match(r"\d", artist) else f"{artist}　{title}"
             for q in range(i + 1, min(i + 8, len(L))):
