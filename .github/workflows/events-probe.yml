@@ -1,0 +1,24 @@
+name: Events probe (debug)
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'sources (comma)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        env:
+          ONLY: ${{ inputs.only }}
+        run: python3 scripts/tokyo_events.py 2>&1 | tail -40
+      - name: Push to probe branch
+        run: |
+          cd probe && git init -q && git checkout -q -b probe-data && git add -A
+          git -c user.name=bot -c user.email=bot@example.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-data

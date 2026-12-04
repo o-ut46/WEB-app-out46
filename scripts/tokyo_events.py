@@ -627,6 +627,159 @@ def dinner(): return eplus_list("event/dinner-show/tokyo", "ディナーショ�
 def stage(): return eplus_list("play/kanto/tokyo", "舞台", 45, 60)
 def sports(): return eplus_list("sports/kanto/tokyo", "スポーツ", 15, 120)
 
+# ======================================================================
+#  スポーツの試合（各リーグ・団体の公式日程から、東京都内の会場の試合だけ）
+# ======================================================================
+import unicodedata
+def nk(x): return unicodedata.normalize("NFKC", x or "").strip()
+def cells(row):
+    return [nk(re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", c)))) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+
+# ---------- Jリーグ（J.League Data Site） ----------
+J_STADIUM = [("国立", "国立競技場（MUFGスタジアム）", "新宿区霞ヶ丘町"), ("味スタ", "味の素スタジアム", "調布市西町"),
+             ("西が丘", "味の素フィールド西が丘", "北区西が丘"), ("駒沢", "駒沢オリンピック公園陸上競技場", "世田谷区駒沢公園"),
+             ("Gスタ", "町田GIONスタジアム", "町田市野津田町"), ("町田", "町田GIONスタジアム", "町田市野津田町"),
+             ("AGF", "AGFフィールド", "調布市西町"), ("夢の島", "夢の島競技場", "江東区夢の島"), ("江戸川", "江戸川区陸上競技場", "江戸川区清新町")]
+def jleague():
+    out = []
+    for y in (TODAY.year - (1 if TODAY.month < 7 else 0), TODAY.year + (0 if TODAY.month < 7 else 1)):
+        page = get(f"https://data.j-league.or.jp/SFMS01/search?competition_years={y}")
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
+            c = cells(row)
+            if len(c) < 9: continue
+            m = re.match(r"(\d{2})/(\d{2})/(\d{2})", c[3])
+            if not m: continue
+            d = iso(2000 + int(m[1]), m[2], m[3])
+            if d < KEEP_FROM.isoformat(): continue
+            st = next((x for x in J_STADIUM if x[0] in c[8]), None)
+            if not st: continue
+            ko = re.match(r"(\d{1,2}):(\d{2})", c[4])
+            e = ev(d, f"{c[1]} {c[5]} vs {c[7]}", st[1], st[2], hhmm(ko[1], ko[2]) if ko else "", "", "サッカー", "Jリーグ公式",
+                   "https://data.j-league.or.jp/SFMS01/")
+            e["sl"] = "キックオフ"
+            out.append(e)
+        if not LOCAL: time.sleep(1.5)
+    return out
+
+# ---------- プロ野球（NPB公式の日程詳細） ----------
+NPB_TOKYO = {"東京ドーム": ("東京ドーム", "文京区後楽"), "神宮": ("明治神宮野球場", "新宿区霞ヶ丘町")}
+NPB_HOME = {"巨人": "東京ドーム", "ヤクルト": "神宮"}
+def npb():
+    out = []
+    for y in (TODAY.year, TODAY.year + 1):
+        for mo in range(3, 12):
+            if dt.date(y, mo, 28) < KEEP_FROM: continue
+            page = get(f"https://npb.jp/games/{y}/schedule_{mo:02d}_detail.html", tries=1)
+            if not page: continue
+            for md, row in re.findall(r'<tr id="date(\d{4})"[^>]*>(.*?)</tr>', page, re.S):
+                t1 = re.search(r'class="team1">(.*?)</div>', row, re.S); t2 = re.search(r'class="team2">(.*?)</div>', row, re.S)
+                if not (t1 and t2): continue
+                h, a = nk(re.sub(r"<[^>]+>", "", t1[1])), nk(re.sub(r"<[^>]+>", "", t2[1]))
+                pl = re.search(r'class="place">(.*?)</div>', row, re.S); tm = re.search(r'class="time">(.*?)</div>', row, re.S)
+                place = re.sub(r"\s+", "", nk(re.sub(r"<[^>]+>", "", pl[1]))) if pl else ""
+                when = nk(re.sub(r"<[^>]+>", "", tm[1])) if tm else ""
+                tent = False
+                if not place and h in NPB_HOME: place, tent = NPB_HOME[h], True   # 球場がまだ発表されていない
+                if place not in NPB_TOKYO: continue
+                d = iso(y, md[:2], md[2:])
+                if d < KEEP_FROM.isoformat(): continue
+                v, area = NPB_TOKYO[place]
+                mt = re.match(r"(\d{1,2}):(\d{2})", when)
+                e = ev(d, f"プロ野球 {h} vs {a}" + ("（球場・時刻は未発表。本拠地の予定）" if tent else ""), v, area,
+                       hhmm(mt[1], mt[2]) if mt else "", "", "野球", "NPB公式", f"https://npb.jp/games/{y}/schedule_{mo:02d}_detail.html")
+                e["sl"] = "試合開始"
+                out.append(e)
+            if not LOCAL: time.sleep(1.0)
+    return out
+
+# ---------- ラグビー リーグワン（公式の日程） ----------
+def league_one():
+    out = []
+    L = lines(get("https://league-one.jp/schedule/"))
+    yr = TODAY.year
+    for i, l in enumerate(L):
+        m = re.match(r"\((\d{4})\.\d{2}\.\d{2}", l)
+        if m: yr = int(m[1]); continue
+        if not l.endswith("(東京都)") or i + 7 >= len(L): continue
+        md = re.fullmatch(r"(\d{1,2})\.(\d{1,2})", L[i + 1]); tm = re.fullmatch(r"(\d{1,2}):(\d{2})", L[i + 3])
+        if not md: continue
+        y = yr + (1 if int(md[1]) < 6 and TODAY.month > 8 and yr == TODAY.year and int(md[1]) < TODAY.month - 6 else 0)
+        d = iso(y, md[1], md[2])
+        if d < KEEP_FROM.isoformat(): continue
+        venue = l[:-len("(東京都)")].strip()
+        home, away = L[i + 4], L[i + 6]
+        area = {"秩父宮ラグビー場": "港区北青山", "味の素スタジアム": "調布市西町", "江戸川区陸上競技場": "江戸川区清新町",
+                "駒沢オリンピック公園陸上競技場": "世田谷区駒沢公園", "スピアーズえどりくフィールド": "江戸川区清新町"}.get(venue, "")
+        e = ev(d, f"ラグビー リーグワン {home} vs {away}", venue, area, hhmm(tm[1], tm[2]) if tm else "", "", "ラグビー", "リーグワン公式",
+               "https://league-one.jp/schedule/")
+        e["sl"] = "キックオフ"
+        out.append(e)
+    return out
+
+# ---------- バスケットボール Bリーグ（公式の日程。B.PREMIER・B.ONE・B.NEXT） ----------
+def bleague():
+    out, seen = [], set()
+    base = "https://www.bleague.jp/schedule/"
+    season = TODAY.year if TODAY.month >= 7 else TODAY.year - 1
+    mons = [(TODAY.month + i - 1) % 12 + 1 for i in range(2)]
+    for tab, event in ((1, 2), (2, 7), (3, 15)):
+        for mo in mons:
+            if mo in (6, 7, 8): continue
+            L = lines(get(f"{base}?tab={tab}&year={season}&event={event}&club=&mon={mo:02d}"))
+            days = sorted({int(L[i + 1]) for i in range(len(L) - 1) if L[i] == f"{mo}/" and re.fullmatch(r"\d{1,2}", L[i + 1])})
+            for dd in days:
+                idx = ""
+                for _ in range(5):
+                    q = f"{base}?data_format=json&year={season}&mon={mo:02d}&day={dd:02d}&event={event}&club=&tab={tab}&ha=&fb=" + (f"&index={idx}" if idx else "")
+                    try: js = json.loads(get(q, tries=2) or "{}")
+                    except Exception: js = {}
+                    for t in js.get("topics", []) or []:
+                        T = [x for x in lines(t)]
+                        k = next((j for j, x in enumerate(T) if " | " in x), None)
+                        if k is None or k < 2: continue
+                        pref, ven = [nk(x) for x in T[k].split(" | ", 1)]
+                        if pref != "東京都": continue
+                        tm = re.fullmatch(r"(\d{1,2}):(\d{2})", T[k + 1]) if k + 1 < len(T) else None
+                        y = season + (1 if mo < 7 else 0)
+                        d = iso(y, mo, dd)
+                        key = (d, T[k - 2], T[k - 1])
+                        if key in seen or d < KEEP_FROM.isoformat(): continue
+                        seen.add(key)
+                        lg = {1: "B.PREMIER", 2: "B.ONE", 3: "B.NEXT"}[tab]
+                        e = ev(d, f"バスケ {lg} {T[k - 2]} vs {T[k - 1]}", ven, "", hhmm(tm[1], tm[2]) if tm else "", "", "バスケ", "Bリーグ公式",
+                               f"{base}?tab={tab}&year={season}&event={event}&mon={mo:02d}")
+                        e["sl"] = "試合開始"
+                        out.append(e)
+                    idx = js.get("index") or ""
+                    if not idx: break
+                if not LOCAL: time.sleep(0.6)
+    return out
+
+# ---------- 大相撲（日本相撲協会の本場所の年間日程。東京の場所＝両国国技館） ----------
+def sumo():
+    out = []
+    L = lines(get("https://www.sumo.or.jp/Admission/schedule/"))
+    yr = None
+    for i, l in enumerate(L):
+        m = re.match(r"令和(\d+)年\s*本場所日程", l)
+        if m: yr = 2018 + int(m[1]); continue
+        if yr and l in ("一月場所", "五月場所", "九月場所"):
+            ds = [re.match(r"(\d{1,2})/(\d{1,2})", x) for x in L[i + 1:i + 12]]
+            ds = [x for x in ds if x]
+            if len(ds) < 3: continue
+            # 並び：前売り開始日・初日・千秋楽
+            d0 = dt.date(yr, int(ds[1][1]), int(ds[1][2])); d1 = dt.date(yr, int(ds[2][1]), int(ds[2][2]))
+            day = d0; n = 1
+            while day <= d1:
+                if day >= KEEP_FROM:
+                    lab = "初日" if n == 1 else "千秋楽" if day == d1 else f"{n}日目"
+                    e = ev(day.isoformat(), f"大相撲{l}（{lab}）", "両国国技館", "墨田区横網", "", "18:00", "大相撲", "日本相撲協会公式",
+                           "https://www.sumo.or.jp/Admission/schedule/")
+                    e["xl"] = "打ち出し（目安）"
+                    out.append(e)
+                day += dt.timedelta(days=1); n += 1
+    return out
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -639,6 +792,7 @@ def main():
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
                      ("zepp", zepp), ("dinner", dinner), ("stage", stage), ("sports", sports),
+                     ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
         try:
@@ -651,10 +805,10 @@ def main():
     events = []
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "jleague", "npb", "rugby", "bleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if not r: r = old.get(name, [])
-        elif name in ("walker", "cruise", "dinner", "stage", "sports"):
+        elif name in ("walker", "cruise", "dinner", "stage", "sports", "bleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
             have = {key(e) for e in r}
@@ -687,7 +841,7 @@ if __name__ == "__main__":
     if os.environ.get("ONLY"):   # 動作確認用：指定した情報源だけを取得して表示する
         res = {}
         for n in os.environ["ONLY"].split(","):
-            fn = {"port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+            fn = {"jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
