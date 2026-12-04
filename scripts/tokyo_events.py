@@ -830,7 +830,7 @@ def svleague():
                     teams = [nk(html.unescape(t)) for t in re.findall(r'emblem\.png"*>\s*<b>(.*?)</b>', blk)]
                     if len(teams) < 2: continue
                     tm = re.search(r'GAME START\s*<em>\s*(\d{1,2}):(\d{2})', blk)
-                    sec = nk(re.sub(r"<[^>]+>|\s+", " ", (re.search(r"<b>(.*?)</b>", blk, re.S) or [None, ""])[1]))
+                    sec = re.sub(r"\s+", " ", nk(re.sub(r"<[^>]+>|\s+", " ", (re.search(r"<b>(.*?)</b>", blk, re.S) or [None, ""])[1])))
                     mid = re.search(r"/match/detail/(\d+)/", blk)
                     key = (d, lg, teams[0], teams[1])
                     if key in seen: continue
