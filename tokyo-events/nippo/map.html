@@ -452,6 +452,21 @@ function padded(H){
   return H.map(p=>{ const dy=p[0]-c[0], dx=(p[1]-c[1])*0.81, d=Math.hypot(dy,dx)||1e-6, k=0.0015/d; return [p[0]+dy*k, p[1]+(dx*k)/0.81]; });
 }
 function clearAna(){ anaLayers.forEach(l=>map.removeLayer(l)); anaLayers=[]; }
+// 送り先分析：アプリから届いた「乗せた場所→送り先」を線と丸で描く
+let destLayers=[];
+function showDest(D){
+  destLayers.forEach(l=>map.removeLayer(l)); destLayers=[];
+  if(!D || !D.dests || !D.dests.length) return;
+  const max=Math.max(...D.dests.map(o=>o.n)), pts=[];
+  for(const o of D.dests.slice().reverse()){
+    if(D.from) destLayers.push(L.polyline([D.from,o.ll],{color:"#e8590c",weight:2+o.n/max*7,opacity:.7,interactive:false}).addTo(map));
+  }
+  D.dests.forEach((o,i)=>{ pts.push(o.ll); const r=Math.round(16+o.n/max*14);
+    destLayers.push(L.marker(o.ll,{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],
+      html:`<div style="position:absolute;left:${-r/2}px;top:${-r/2}px;width:${r}px;height:${r}px;border-radius:50%;background:#e8590c;border:2px solid #fff;color:#fff;font-weight:800;font-size:${Math.max(11,r*0.45)}px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.4)">${o.n}</div>${i<8?`<div style="position:absolute;left:-60px;width:120px;top:${r/2+1}px;text-align:center;font-size:11px;font-weight:700;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff">${i+1}.${esc(o.t.replace(/^.+?[区市]/,""))}</div>`:""}`})}).addTo(map)); });
+  if(D.from){ pts.push(D.from); destLayers.push(L.circleMarker(D.from,{radius:9,color:"#fff",weight:2,fillColor:"#1d4ed8",fillOpacity:1,interactive:false}).addTo(map)); }
+  try{ map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14}); }catch(e){}
+}
 function showAna(A){
   stop(); clearDay(); clearAna(); clearBiz(); anaData=A; anaSel=null; st.day=null;
   document.body.classList.add("ana");
@@ -626,6 +641,7 @@ if(/[?&]embed=full\b/.test(location.search) && window.parent!==window) document.
 function toParent(m){ try{ if(window.parent!==window) window.parent.postMessage({src:"nippo-map",...m},"*"); }catch(e){} }
 window.addEventListener("message", e=>{
   const m=e.data; if(!m || typeof m!=="object" || m.src!=="nippo-app" || e.source!==window.parent) return;
+  if(m.type==="ana-dest") showDest(m.dest);
   if(m.type==="ana-sel" && anaData){ const o=anaData.items.find(x=>x.t===m.town)||null; anaPick(o,true);
     if(o && o.pg && o.pg.getBounds) try{ map.fitBounds(o.pg.getBounds(),{padding:[30,30],maxZoom:15}); }catch(_){} }
 });
