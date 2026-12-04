@@ -271,7 +271,7 @@ def walker(cache):
     for k, e in found.items():
         c = cache.get(k)
         if (c is None or ("w:" + k) not in cache) and n < 150:
-            L, H = lines_l(get(e["u"], tries=2), e["u"]); n += 1
+            L, H = lines_l(get(e["u"] + "data.html", tries=2), e["u"] + "data.html"); n += 1   # 詳細データ：開催時間と公式サイト
             c = ""
             for i, l in enumerate(L):
                 if l == "開催時間" and i + 1 < len(L): c = L[i + 1][:120]; break
