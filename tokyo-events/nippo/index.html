@@ -271,6 +271,10 @@ table.cmp td.n{white-space:nowrap;padding-left:10px}
 .t3.on{color:var(--ink);border-bottom-color:var(--c)}
 .t3.off{opacity:.45}
 .ted{border-left:4px solid var(--c);padding:10px 0 0 10px;margin-top:8px}
+.ted .btn{padding:5px 10px;min-height:32px;font-size:calc(13px*var(--fs,1));border-radius:8px}
+.ted .rg .btn{padding:5px 8px}.ted .rg,.ted .pre{margin-top:5px;gap:4px}
+.ted .pchip,.ted .tg{padding:4px 8px;font-size:calc(12px*var(--fs,1))}
+.wdc.hb{font-size:calc(11px*var(--fs,1));letter-spacing:-.5px}.wdc.hb.on{color:var(--red)}.wdc.hs{border-style:dashed}.wdc.hs.on{border-style:solid;background:var(--solid);color:#fff}
 .rg{display:flex;align-items:center;gap:6px;margin-top:8px}.rg .btn{flex:1;padding:10px 8px}.rg span{color:var(--sub)}
 .pre{display:flex;gap:6px;margin-top:8px}
 .pchip,.tg{border:1px solid var(--line2);background:var(--field);border-radius:999px;padding:7px 10px;font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--sub)}
@@ -1505,6 +1509,15 @@ const agName=k=>(ag.tabs[k]&&ag.tabs[k].title)||`集計${k+1}`;
 const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} };
 const catOf=d=> holiday(d) ? 7 : holiday(addDays(d,1)) ? 8 : wday(d);
 const wdOn=(t,k)=>t.wd[k]??true;
+// 祝日を含む（祝日も曜日どおりに数える）。前の版の「祝から」の設定を引き継ぐ
+const hincOn=t=>t.hinc ?? (t.wd[7] ?? true);
+// 集計に入れる日か：曜日ボタン・祝日を含む・祝日の曜日（祝日ボタン）・連休
+function dayPass(t,d){
+  if(t.rk && t.rk.length){ const L=renkyuList(); if(!t.rk.some(id=>{ const x=L.find(x=>x.id===id); return x && d>=x.from && d<=x.to; })) return false; }
+  const w=wday(d);
+  if(!holiday(d)) return wdOn(t,w);
+  return (hincOn(t) && wdOn(t,w)) || !!(t.hwd && t.hwd[w]);
+}
 /* ---------- 名前別の切り替え（一覧・集計に効く） ---------- */
 const nameKey0=v=>String(v||"").replace(/[\s　]+/g," ").trim();
 // まとめた名前（読み違い・フルネームと名字だけ など）は、選んだ名前に寄せて数える
@@ -1554,7 +1567,7 @@ function tabDates(t){
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
   else { const day=t.day||ds[ds.length-1]; f=d=>d===day; }
-  return ds.filter(d=>f(d) && wdOn(t,catOf(d)) && dayOk(d));
+  return ds.filter(d=>f(d) && dayPass(t,d) && dayOk(d));
 }
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
@@ -1565,7 +1578,31 @@ function tabPeriod(t){
   if(t.unit==="week"){ const w=t.week||weekStart(Object.keys(reports).sort().pop()||iso(new Date())); return `${jpDate(w)}(日)〜${jpDate(addDays(w,6))}(土)`; }
   const day=t.day||Object.keys(reports).sort().pop(); return day? jpDate(day,true)+(holiday(day)?`・${holiday(day)}`:"") : "日を選択";
 }
-function tabWdLabel(t){ const on=WD8.map((w,i)=>wdOn(t,i)?w:null).filter(Boolean); return on.length===WD8.length ? "" : on.length? `（${on.join("・")}のみ）` : "（曜日なし）"; }
+function tabWdLabel(t){ const W=WD8.slice(0,7), on=W.filter((w,i)=>wdOn(t,i)), hw=W.filter((w,i)=>t.hwd&&t.hwd[i]), p=[];
+  if(on.length<7) p.push(on.length?on.join("・"):"曜日なし");
+  if(!hincOn(t)) p.push("祝日を除く");
+  if(hw.length) p.push("祝日の"+hw.join("・"));
+  if(t.rk&&t.rk.length){ const L=renkyuList(); p.push(t.rk.map(id=>{ const x=L.find(x=>x.id===id); return x?rkLabel(x):"連休"; }).join("・")); }
+  return p.length?`（${p.join("／")}）`:""; }
+// 祝日ボタン：祝日の曜日と、連休を選ぶ
+function holSheet(i){
+  const t=ag.tabs[i], W=WD8.slice(0,7);
+  const all=Object.keys(reports).filter(d=>dayOk(d)), hol=all.filter(d=>holiday(d));
+  const hc=W.map((w,k)=>hol.filter(d=>wday(d)===k).length);
+  const L=renkyuList(), rc=x=>all.filter(d=>d>=x.from&&d<=x.to).length;
+  const rks=L.map(x=>({x,c:rc(x)})).filter(o=>o.c||(t.rk||[]).includes(o.x.id)).reverse();
+  openSheet(`集計${i+1}：祝日と連休`,`<div class="muted" style="line-height:1.6;margin-bottom:8px">選んだ曜日に当たる<b>祝日</b>を集計に入れます（例：祝日の月曜と火曜）。曜日のボタンや「祝日含む」と組み合わせられます。<b>連休</b>を選ぶと、その期間の乗務だけを集計します。かっこ内は日報のある乗務の数です。</div>
+   <div style="font-weight:700;margin:4px 0">祝日の曜日</div>
+   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${W.map((w,k)=>`<label class="btn sub" style="flex-direction:column;gap:2px;padding:6px 0;min-height:0"><input type="checkbox" data-hw="${k}" ${t.hwd&&t.hwd[k]?"checked":""}><span style="color:${k===0?"var(--red)":k===6?"#1d4ed8":"inherit"}">${w}</span><small class="muted">${hc[k]}</small></label>`).join("")}</div>
+   <div style="font-weight:700;margin:10px 0 4px">連休</div>
+   ${rks.length?`<div style="display:grid;gap:4px">${rks.map(({x,c})=>`<label class="btn sub" style="justify-content:flex-start;gap:8px;padding:7px 10px;min-height:0;text-align:left"><input type="checkbox" data-rk="${esc(x.id)}" ${(t.rk||[]).includes(x.id)?"checked":""}> 🏖 ${esc(rkLabel(x))}<small class="muted">（${c}乗務）</small></label>`).join("")}</div>`:`<div class="muted">日報のある連休はありません。連休は設定で足せます。</div>`}`,
+   [{label:"決める",fn:()=>{}, keep:true},{label:"全部外す",cls:"sub",keep:true},{label:"やめる",cls:"ghost"}]);
+  const bs=[...document.querySelectorAll("#sheet .acts button")];
+  bs[0].onclick=()=>{ const hw=W.map((w,k)=>!!document.querySelector(`[data-hw="${k}"]`)?.checked);
+    t.hwd=hw.some(Boolean)?hw:null; const rk=[...document.querySelectorAll("[data-rk]:checked")].map(e=>e.dataset.rk); t.rk=rk.length?rk:null;
+    closeSheet(); saveAg(); renderSummary(); };
+  bs[1].onclick=()=>document.querySelectorAll("#sheet [data-hw],#sheet [data-rk]").forEach(c=>c.checked=false);
+}
 function tabLabel(i){ const t=ag.tabs[i]; return tabPeriod(t)+tabWdLabel(t); }
 function tabShort(i){ return `集計${i+1}`; }
 
@@ -1640,7 +1677,7 @@ function renderTabEditor(i){
       <button class="tg ${t.on?"on":""}" data-act="on">${t.on?"比較に使う":"比較に使わない"}</button>
     </div>
     ${range}
-    <div class="wdr">${WD8.map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0||k>=7?"r":k===6?"b":""} ${k>=7?"wide":""}" data-wd="${k}" ${k===7?'title="祝日に出庫した日"':k===8?'title="翌日が祝日の日（祝前日に出庫）"':""}>${w}</button>`).join("")}</div>
+    <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))||(t.rk&&t.rk.length)?"on":""}" data-act="hol" title="祝日の曜日・連休を選ぶ">${(t.rk&&t.rk.length)?"🏖連休":"祝日"} ▾</button></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
       <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
@@ -1703,7 +1740,9 @@ function renderSummary(){
   const dsList=Object.keys(reports).sort().reverse().map(d=>[d,jpDate(d,true)+(holiday(d)?`・${holiday(d)}`:"")]);
   box.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
-    if(!["on","title","copy"].includes(a)) t.dp=null;
+    if(!["on","title","copy","hinc","hol"].includes(a)) t.dp=null;
+    if(a==="hinc"){ t.hinc=!hincOn(t); upd(); return; }
+    if(a==="hol"){ holSheet(i); return; }
     if(a==="unit") pickSheet(`集計${i+1}の単位`,Object.entries(UNITS).map(([k,v])=>[k,v+"で集計"]),t.unit,k=>{ t.unit=k; upd(); });
     else if(a==="on"){ t.on=!t.on; upd(); }
     else if(a==="title"){ openSheet(`集計${i+1}のタイトル`,`<div class="muted" style="margin-bottom:8px;line-height:1.6">比較表やグラフの名前に使います（例：去年の同じ月、雨の日、夜勤）。空にすると「集計${i+1}」に戻ります。</div><input type="text" id="agTitle" maxlength="20" value="${esc(t.title||"")}" style="width:100%">`,
@@ -3323,6 +3362,7 @@ list:["集計一覧",`
 <h3>できること</h3><ul>
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
 <li>「集計1」「集計2」…のように複数の集計を作って並べて比べられます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>のボタンで選べます。曜日でも絞れます。</li>
+<li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
