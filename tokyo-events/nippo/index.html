@@ -76,7 +76,9 @@ html,body{margin:0;background:var(--pagebg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
   font-size:calc(15px*var(--fs,1));-webkit-text-size-adjust:100%}
 /* アプリの一番上（タイトルとタブ）はいつも固定。中身はその下から始まる */
-header{position:fixed;top:0;left:0;right:0;z-index:700;background:var(--hdrbg);color:#fff;padding:max(12px,env(safe-area-inset-top)) 14px 0}
+header{position:fixed;top:0;left:0;right:0;z-index:700;background:var(--hdrbg);color:#fff;padding:max(12px,calc(env(safe-area-inset-top) + 8px)) 14px 0}
+/* ホーム画面から開いたiPadでは、時計・電池の帯と画面の上の操作の場所に重ならないよう、タイトルの行を下げる */
+@media (display-mode:standalone) and (min-width:700px){header{padding-top:max(52px,calc(env(safe-area-inset-top) + 20px))}}
 header h1{font-size:calc(17px*var(--fs,1));margin:0 0 10px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
 .verb{font-size:calc(11px*min(var(--fs,1),1.1));font-weight:800;border-radius:999px;padding:2px 8px;letter-spacing:0;background:#4fd1b5;color:#10211c}.verb.cl{background:#d97757;color:#fff}
 .hlogo{width:calc(30px*var(--fs,1));height:calc(30px*var(--fs,1));border-radius:24%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.55)}
@@ -353,7 +355,8 @@ table.cmp th{white-space:normal;line-height:1.25;vertical-align:bottom;font-size
 .hdinfo b{color:var(--ink)}.hdinfo .old{color:var(--red);font-weight:700}
 .hdcols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:0 5px;min-height:0}
 .hdcol{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:30px;min-width:0}
-.hdh{position:sticky;top:0;z-index:2;background:var(--bg);font-weight:800;font-size:calc(13px*var(--fs,1));padding:4px 2px 5px;display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.hdh{position:sticky;top:0;z-index:3;background:var(--pagebg,#f4f5f7);font-weight:800;font-size:calc(13px*var(--fs,1));padding:4px 2px 5px;display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+html[data-theme="space"] .hdh{background:#0b0d1f}
 .hdh small{font-weight:600;color:var(--sub);font-size:calc(11px*var(--fs,1))}.hdh small b{color:var(--red)}
 .hdsec{font-size:calc(11px*var(--fs,1));font-weight:800;color:var(--sub);margin:6px 2px 3px}
 .fl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:5px 6px 6px;margin-bottom:5px;font-size:calc(12px*var(--fs,1));line-height:1.35;cursor:pointer}
