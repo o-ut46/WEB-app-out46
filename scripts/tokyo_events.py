@@ -31,6 +31,32 @@ def lines(s):
     s = html.unescape(re.sub(r"<[^>]+>", "\n", s)).replace("\xa0", " ")
     return [re.sub(r"[ \t　]+", " ", l).strip() for l in s.split("\n") if l.strip()]
 
+from urllib.parse import urljoin
+def lines_l(s, base=""):
+    """lines() と同じ行の並びに、その行が入っているリンク先（なければ空）を添えて返す"""
+    s = re.sub(r"<(script|style|noscript)\b.*?</\1>", "", s, flags=re.S | re.I)
+    def rep(m):
+        h = html.unescape(m[1]).strip()
+        if h.startswith(("javascript:", "#", "mailto:", "tel:")): h = ""
+        elif h: h = urljoin(base, h)
+        inner = re.sub(r"<br\s*/?>", "\n", m[2], flags=re.I)
+        parts = [x for x in re.sub(r"<[^>]+>", "\n", inner).split("\n")]
+        return "\n" + "\n".join(x + ("\x02" + h if h and x.strip() else "") for x in parts) + "\n"
+    s = re.sub(r'<a\b[^>]*?href\s*=\s*["\']([^"\']*)["\'][^>]*>(.*?)</a>', rep, s, flags=re.S | re.I)
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+    s = html.unescape(re.sub(r"<[^>]+>", "\n", s)).replace("\xa0", " ")
+    L, H = [], []
+    for l in s.split("\n"):
+        t, _, h = l.partition("\x02")
+        t = re.sub(r"[ \t　]+", " ", t).strip()
+        if t: L.append(t); H.append(h.strip())
+    return L, H
+def site_ok(u, own=""):
+    """一覧ページ自身や、ただのトップ・チケット案内ではない、そのイベントのページらしいか"""
+    if not u or not u.startswith("http"): return False
+    if own and u.rstrip("/") == own.rstrip("/"): return False
+    return True
+
 def hhmm(h, m="00"): return f"{int(h):02d}:{int(m):02d}"
 def iso(y, m, d): return dt.date(int(y), int(m), int(d)).isoformat()
 def year_for(m, base=TODAY):
@@ -56,7 +82,7 @@ def ev(d, t, v, a="", s="", x="", c="", src="", u="", e=None):
 def bigsight():
     out = []
     for p in range(1, 12):
-        L = lines(get(f"https://www.bigsight.jp/visitor/event/search.php?page={p}"))
+        L, H = lines_l(get(f"https://www.bigsight.jp/visitor/event/search.php?page={p}"), "https://www.bigsight.jp/visitor/event/")
         if not L: break
         n0 = len(out)
         for i, l in enumerate(L):
@@ -81,6 +107,8 @@ def bigsight():
                     if mt: s, x = hhmm(*mt.groups()[:2]), hhmm(*mt.groups()[2:])
             out.append(ev(d0, title, "東京ビッグサイト" + (f"（{hall}）" if hall else ""), "江東区有明", s, x, "展示会", "東京ビッグサイト",
                           "https://www.bigsight.jp/visitor/event/", e=d1))
+            w = next((H[q] for q in range(max(0, k - 1), j) if site_ok(H[q], "https://www.bigsight.jp/visitor/event/")), "")
+            if w: out[-1]["w"] = w
         if len(out) == n0: break
         if not LOCAL: time.sleep(1.5)
     return out
@@ -89,7 +117,7 @@ def bigsight():
 def dome_like(path, venue, area, src):
     out = []
     for y, m in months_ahead(6):
-        L = lines(get(f"https://www.tokyo-dome.co.jp/{path}?date={y}-{m:02d}"))
+        L, H = lines_l(get(f"https://www.tokyo-dome.co.jp/{path}?date={y}-{m:02d}"), f"https://www.tokyo-dome.co.jp/{path}")
         cur = None
         for i, l in enumerate(L):
             md = re.fullmatch(r"(\d{1,2})月(\d{1,2})日（.）", l)
@@ -104,6 +132,8 @@ def dome_like(path, venue, area, src):
                 out.append(ev(cur, title, venue, area, hhmm(mt[2], mt[3]), "", cat if len(cat) <= 8 else "", src,
                               f"https://www.tokyo-dome.co.jp/{path}"))
                 if op: out[-1]["o"] = hhmm(*op.groups())
+                w = next((H[q] for q in (i - 1, i, i + 1, i + 2) if q < len(H) and site_ok(H[q], f"https://www.tokyo-dome.co.jp/{path}")), "")
+                if w: out[-1]["w"] = w
         if not LOCAL: time.sleep(1.5)
     # 同じ日・同じタイトルの重複を除く
     seen, res = set(), []
@@ -116,9 +146,10 @@ def dome_like(path, venue, area, src):
 def ariake():
     out = []
     for slug in ["", "next/", "two/", "three/"]:
-        L = lines(get(f"https://ariake-arena.tokyo/event/{slug}"))
+        L, H = lines_l(get(f"https://ariake-arena.tokyo/event/{slug}"), f"https://ariake-arena.tokyo/event/{slug}")
         for i, l in enumerate(L):
             if l != "公演時間": continue
+            w = next((H[q] for q in range(i + 1, min(i + 30, len(L))) if L[q] == "公式サイト" and site_ok(H[q])), "") or next((H[q] for q in (i - 2, i - 1) if site_ok(H[q], "https://ariake-arena.tokyo/event/")), "")
             title = L[i - 1]; artist = L[i - 2] if i >= 2 else ""
             name = title if artist in title or re.match(r"\d", artist) else f"{artist}　{title}"
             for q in range(i + 1, min(i + 8, len(L))):
@@ -130,6 +161,7 @@ def ariake():
                 e = ev(iso(year_for(mo), mo, da), name, "有明アリーナ", "江東区有明", hhmm(mt[5], mt[6]), "", "", "有明アリーナ",
                        "https://ariake-arena.tokyo/event/")
                 if mt[3]: e["o"] = hhmm(mt[3], mt[4])
+                if w: e["w"] = w
                 out.append(e)
         if not LOCAL: time.sleep(1.5)
     return out
@@ -138,7 +170,7 @@ def ariake():
 def garden():
     out = []
     for y, m in months_ahead(5):
-        L = lines(get(f"https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/schedule/?date={y}-{m:02d}"))
+        L, H = lines_l(get(f"https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/schedule/?date={y}-{m:02d}"), "https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/schedule/")
         try: st = L.index("すべて") + 1
         except ValueError: continue
         i = st
@@ -156,6 +188,8 @@ def garden():
                 y0 = year_for(d0[0], dt.date(y, m, 15)); y1 = year_for(d1[0], dt.date(y, m, 15))
                 out.append(ev(iso(y0, *d0), name, "東京ガーデンシアター", "江東区有明", "", "", cat, "東京ガーデンシアター",
                               "https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/schedule/", e=iso(y1, *d1)))
+                w = next((H[q] for q in range(i, min(i + 3, len(H))) if site_ok(H[q], "https://www.shopping-sumitomo-rd.com/tokyo_garden_theater/schedule/")), "")
+                if w: out[-1]["w"] = w
                 i += 3
             elif L[i] in ("東京ガーデンシアター",) and i > st + 5:
                 break
@@ -172,7 +206,7 @@ def garden():
 def forum():
     out = []
     for y, m in months_ahead(4):
-        L = lines(get(f"https://www.t-i-forum.co.jp/visitors/event/?year={y}&month={m}"))
+        L, H = lines_l(get(f"https://www.t-i-forum.co.jp/visitors/event/?year={y}&month={m}"), "https://www.t-i-forum.co.jp/visitors/event/")
         cur = None
         for i, l in enumerate(L):
             md = re.fullmatch(r"(\d{4})年(\d{2})月(\d{2})日（.）", l)
@@ -183,17 +217,21 @@ def forum():
                     t += " " + L[i + 2]
                 out.append(ev(cur, t, "東京国際フォーラム", "千代田区丸の内", "", "", "", "東京国際フォーラム",
                               "https://www.t-i-forum.co.jp/visitors/event/"))
+                if site_ok(H[i + 1], "https://www.t-i-forum.co.jp/visitors/event/"): out[-1]["w"] = H[i + 1]
             if l in ("ページトップへ", "このページのトップへ"): cur = None
         if not LOCAL: time.sleep(1.5)
     # 連続する日をまとめる
-    by = {}
-    for e in out: by.setdefault(e["t"], []).append(e["d"])
+    by, wo = {}, {}
+    for e in out:
+        by.setdefault(e["t"], []).append(e["d"])
+        if e.get("w"): wo[e["t"]] = e["w"]
     res = []
     for t, ds in by.items():
         ds = sorted(set(ds)); start = prev = ds[0]
         for d in ds[1:] + [None]:
             if d and dt.date.fromisoformat(d) - dt.date.fromisoformat(prev) == dt.timedelta(days=1): prev = d; continue
             res.append(ev(start, t, "東京国際フォーラム", "千代田区丸の内", "", "", "", "東京国際フォーラム", "https://www.t-i-forum.co.jp/visitors/event/", e=prev))
+            if wo.get(t): res[-1]["w"] = wo[t]
             if d: start = prev = d
     return res
 
@@ -230,12 +268,17 @@ def walker(cache):
     n = 0
     for k, e in found.items():
         c = cache.get(k)
-        if c is None and n < 120:
-            L = lines(get(e["u"], tries=2)); n += 1
+        if (c is None or ("w:" + k) not in cache) and n < 150:
+            L, H = lines_l(get(e["u"], tries=2), e["u"]); n += 1
             c = ""
             for i, l in enumerate(L):
                 if l == "開催時間" and i + 1 < len(L): c = L[i + 1][:120]; break
-            if L: cache[k] = c
+            w = ""
+            for i, l in enumerate(L):
+                if l in ("URL", "公式サイト", "ホームページ", "公式HP", "関連URL", "WEBサイト", "Webサイト"):
+                    w = next((H[q] for q in range(i, min(i + 3, len(H))) if site_ok(H[q]) and "walkerplus.com" not in H[q]), "")
+                    if w: break
+            if L: cache[k] = c; cache["w:" + k] = w
             if not LOCAL: time.sleep(1.0)
         if c:
             mt = re.search(r"(\d{1,2})[:：](\d{2})\s*[〜～~\-－]\s*(\d{1,2})[:：](\d{2})", c)
@@ -244,6 +287,7 @@ def walker(cache):
                 m1 = re.search(r"(\d{1,2})[:：](\d{2})", c)
                 if m1: e["s"] = hhmm(*m1.groups())
             e["h"] = c
+        if cache.get("w:" + k): e["w"] = cache["w:" + k]
     return list(found.values())
 
 # ---------- 東京港の客船（クルーズ）入出港 ----------
@@ -567,7 +611,7 @@ def zepp():
     out = []
     for slug, name, area in [("haneda", "Zepp Haneda", "大田区羽田空港"), ("divercity", "Zepp DiverCity", "江東区青海"), ("shinjuku", "Zepp Shinjuku", "新宿区歌舞伎町")]:
         for y, m in months_ahead(4):
-            L = lines(get(f"https://www.zepp.co.jp/hall/{slug}/schedule/?_y={y}&_m={m}"))
+            L, H = lines_l(get(f"https://www.zepp.co.jp/hall/{slug}/schedule/?_y={y}&_m={m}"), f"https://www.zepp.co.jp/hall/{slug}/schedule/")
             for i in range(len(L) - 8):
                 if not (re.fullmatch(r"20\d\d", L[i]) and re.fullmatch(r"\d{1,2}\.\d{1,2}", L[i + 1]) and re.fullmatch(r"[A-Z]{3}", L[i + 2])): continue
                 try: j = L.index("[OPEN]", i)
@@ -584,6 +628,8 @@ def zepp():
                 e = ev(iso(L[i], mo, da), name_, name, area, hhmm(*st.split(":")) if st else "", "", "ライブ", name,
                        f"https://www.zepp.co.jp/hall/{slug}/schedule/")
                 if op: e["o"] = hhmm(*op.split(":"))
+                w = next((H[q] for q in range(i + 3, j) if site_ok(H[q], f"https://www.zepp.co.jp/hall/{slug}/schedule/")), "")
+                if w: e["w"] = w
                 out.append(e)
             if not LOCAL: time.sleep(1.2)
     seen, res = set(), []
@@ -597,7 +643,7 @@ def eplus_list(path, cat, maxpages, limit_days, pstyle="/p{}"):
     out = []
     until = (TODAY + dt.timedelta(days=limit_days)).isoformat()
     for p in range(1, maxpages + 1):
-        L = lines(get(f"https://eplus.jp/sf/{path}" + (pstyle.format(p) if p > 1 else ""), tries=4))
+        L, H = lines_l(get(f"https://eplus.jp/sf/{path}" + (pstyle.format(p) if p > 1 else ""), tries=4), "https://eplus.jp/")
         n0 = len(out); last = ""
         for i in range(len(L) - 5):
             if not re.fullmatch(r"(20\d\d)/", L[i]): continue
@@ -614,6 +660,8 @@ def eplus_list(path, cat, maxpages, limit_days, pstyle="/p{}"):
             e = ev(d, title, venue[:-5], "", hhmm(a[2], a[3]) if a else "", "", cat, "イープラス", f"https://eplus.jp/sf/{path}")
             if a and a[1] != "開演": e["sl"] = a[1]
             if o: e["o"] = hhmm(o[2], o[3]); e["ol"] = o[1]
+            w = next((H[q] for q in range(i, k + 2) if site_ok(H[q], f"https://eplus.jp/sf/{path}") and "/sf/" in H[q]), "")
+            if w: e["w"] = w
             out.append(e)
         if len(out) == n0 and p > 1: break
         if last and last > until: break
@@ -905,7 +953,9 @@ if __name__ == "__main__":
     if os.environ.get("ONLY"):   # 動作確認用：指定した情報源だけを取得して表示する
         res = {}
         for n in os.environ["ONLY"].split(","):
-            fn = {"jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+            fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
+                  "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
+                  "zepp": zepp, "dinner": dinner, "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
