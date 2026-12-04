@@ -643,7 +643,8 @@ J_STADIUM = [("国立", "国立競技場（MUFGスタジアム）", "新宿区�
 def jleague():
     out = []
     for y in (TODAY.year - (1 if TODAY.month < 7 else 0), TODAY.year + (0 if TODAY.month < 7 else 1)):
-        page = get(f"https://data.j-league.or.jp/SFMS01/search?competition_years={y}")
+        page = get(f"https://data.j-league.or.jp/SFMS01/search?competition_years={y}"
+                   "&competition_frame_ids=1&competition_frame_ids=2&competition_frame_ids=3&competition_frame_ids=11&competition_frame_ids=40&tv_relay_station_name=")
         for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S):
             c = cells(row)
             if len(c) < 9: continue
@@ -717,6 +718,11 @@ def league_one():
     return out
 
 # ---------- バスケットボール Bリーグ（公式の日程。B.PREMIER・B.ONE・B.NEXT） ----------
+B_VENUE = {"トヨタA": ("TOYOTA ARENA TOKYO", "江東区青海"), "代々木第一": ("国立代々木競技場 第一体育館", "渋谷区神南"),
+           "代々木第二": ("国立代々木競技場 第二体育館", "渋谷区神南"), "青学記念館": ("青山学院記念館", "渋谷区渋谷"),
+           "大田区総合": ("大田区総合体育館", "大田区東蒲田"), "エスフォルタ": ("エスフォルタアリーナ八王子", "八王子市狭間町"),
+           "立川立飛": ("アリーナ立川立飛", "立川市泉町"), "武蔵野": ("武蔵野の森総合スポーツプラザ", "調布市西町"),
+           "有明アリーナ": ("有明アリーナ", "江東区有明"), "東京体育館": ("東京体育館", "渋谷区千駄ケ谷")}
 def bleague():
     out, seen = [], set()
     base = "https://www.bleague.jp/schedule/"
@@ -738,6 +744,7 @@ def bleague():
                         k = next((j for j, x in enumerate(T) if " | " in x), None)
                         if k is None or k < 2: continue
                         pref, ven = [nk(x) for x in T[k].split(" | ", 1)]
+                        ven, area = B_VENUE.get(ven, (ven, ""))
                         if pref != "東京都": continue
                         tm = re.fullmatch(r"(\d{1,2}):(\d{2})", T[k + 1]) if k + 1 < len(T) else None
                         y = season + (1 if mo < 7 else 0)
@@ -746,7 +753,7 @@ def bleague():
                         if key in seen or d < KEEP_FROM.isoformat(): continue
                         seen.add(key)
                         lg = {1: "B.PREMIER", 2: "B.ONE", 3: "B.NEXT"}[tab]
-                        e = ev(d, f"バスケ {lg} {T[k - 2]} vs {T[k - 1]}", ven, "", hhmm(tm[1], tm[2]) if tm else "", "", "バスケ", "Bリーグ公式",
+                        e = ev(d, f"バスケ {lg} {T[k - 2]} vs {T[k - 1]}", ven, area, hhmm(tm[1], tm[2]) if tm else "", "", "バスケ", "Bリーグ公式",
                                f"{base}?tab={tab}&year={season}&event={event}&mon={mo:02d}")
                         e["sl"] = "試合開始"
                         out.append(e)
@@ -764,11 +771,16 @@ def sumo():
         m = re.match(r"令和(\d+)年\s*本場所日程", l)
         if m: yr = 2018 + int(m[1]); continue
         if yr and l in ("一月場所", "五月場所", "九月場所"):
-            ds = [re.match(r"(\d{1,2})/(\d{1,2})", x) for x in L[i + 1:i + 12]]
-            ds = [x for x in ds if x]
-            if len(ds) < 3: continue
-            # 並び：前売り開始日・初日・千秋楽
-            d0 = dt.date(yr, int(ds[1][1]), int(ds[1][2])); d1 = dt.date(yr, int(ds[2][1]), int(ds[2][2]))
+            # 並び：会場・前売り開始日・番付発表・初日・千秋楽（日付の前に「令和N年」）
+            ds, ey = [], yr
+            for x in L[i + 1:i + 12]:
+                mm = re.match(r"令和(\d+)年", x)
+                if mm: ey = 2018 + int(mm[1]); continue
+                mm = re.match(r"(\d{1,2})/(\d{1,2})", x)
+                if mm: ds.append(dt.date(ey, int(mm[1]), int(mm[2])))
+                if len(ds) == 4: break
+            if len(ds) < 4: continue
+            d0, d1 = ds[2], ds[3]
             day = d0; n = 1
             while day <= d1:
                 if day >= KEEP_FROM:
