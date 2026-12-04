@@ -12,9 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download
+        env:
+          URLS: ${{ inputs.urls }}
         run: |
           mkdir -p probe; i=0
-          for u in ${{ inputs.urls }}; do i=$((i+1)); curl -sSL -m 40 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1" -H "Accept-Language: ja" -o probe/p$i.html "$u" || true; echo "p$i $u $(wc -c < probe/p$i.html)" >> probe/index.txt; done
+          for u in $URLS; do i=$((i+1)); curl -sSL -m 40 -A "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1" -H "Accept-Language: ja" -o probe/p$i.html "$u" || true; echo "p$i $u $(wc -c < probe/p$i.html)" >> probe/index.txt; done
           cat probe/index.txt
       - name: Push to probe branch
         run: |
