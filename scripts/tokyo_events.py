@@ -270,7 +270,7 @@ def walker(cache):
     n = 0
     for k, e in found.items():
         c = cache.get(k)
-        if (c is None or ("w:" + k) not in cache) and n < 150:
+        if (c is None or ("w2:" + k) not in cache) and n < 150:
             L, H = lines_l(get(e["u"] + "data.html", tries=2), e["u"] + "data.html"); n += 1   # 詳細データ：開催時間と公式サイト
             c = ""
             for i, l in enumerate(L):
@@ -280,7 +280,7 @@ def walker(cache):
                 if l in ("URL", "公式サイト", "ホームページ", "公式HP", "関連URL", "WEBサイト", "Webサイト"):
                     w = next((H[q] for q in range(i, min(i + 3, len(H))) if site_ok(H[q]) and "walkerplus.com" not in H[q]), "")
                     if w: break
-            if L: cache[k] = c; cache["w:" + k] = w
+            if L: cache[k] = c; cache["w2:" + k] = w
             if not LOCAL: time.sleep(1.0)
         if c:
             mt = re.search(r"(\d{1,2})[:：](\d{2})\s*[〜～~\-－]\s*(\d{1,2})[:：](\d{2})", c)
@@ -289,7 +289,7 @@ def walker(cache):
                 m1 = re.search(r"(\d{1,2})[:：](\d{2})", c)
                 if m1: e["s"] = hhmm(*m1.groups())
             e["h"] = c
-        if cache.get("w:" + k): e["w"] = cache["w:" + k]
+        if cache.get("w2:" + k): e["w"] = cache["w2:" + k]
     return list(found.values())
 
 # ---------- 東京港の客船（クルーズ）入出港 ----------
