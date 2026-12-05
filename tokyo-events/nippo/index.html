@@ -3929,12 +3929,12 @@ function setupSwitch(){
   const vb=$("#verBadge"); vb.textContent=onGh?"GitHub版":"Claude版"; vb.classList.toggle("cl",!onGh);
   b.innerHTML = onGh ? "Claude<br>版へ" : "GitHub<br>版へ";
   b.onclick=()=>openSheet(onGh?"Claude版を開く":"GitHub版を開く",
-    `<div class="muted" style="line-height:1.7">${onGh?"写真の読み取りはClaude版がいちばん正確です（APIキーなし・月額プランの範囲）。Claudeにログインした状態で開きます。":"ふだんの地図・集計・羽田は、ホーム画面に置けるGitHub版が便利です。"}<br>日報は自動では移りません。移すときは「集計一覧」→「📄 日報」で書き出して、もう一方の同じ場所で読み込んでください。</div>`,
-    [{label:onGh?"Claude版を開く":"GitHub版を開く",fn:()=>window.open(onGh?URL_CL:URL_GH,"_blank")},{label:"やめる",cls:"ghost"}]);
+    `<a class="btn" href="${onGh?URL_CL:URL_GH}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-bottom:10px">${onGh?"Claude版を開く":"GitHub版を開く"} ↗</a>
+     <div class="muted" style="line-height:1.7">${onGh?"写真の読み取りはClaude版がいちばん正確です（APIキーなし・月額プランの範囲）。Claudeにログインした状態で開きます。":"ふだんの地図・集計・羽田は、ホーム画面に置けるGitHub版が便利です。ホーム画面に置いたGitHub版があれば、このままホーム画面に戻ってそのアイコンから開くのが確実です。"}<br>開かないときは、このアドレスをSafariで開いてください：<br><span style="user-select:all;-webkit-user-select:all;word-break:break-all;color:var(--acc)">${onGh?URL_CL:URL_GH}</span><br>日報は自動では移りません。移すときは「集計一覧」→「📄 日報」で書き出して、もう一方の同じ場所で読み込んでください。</div>`,
+    [{label:"閉じる",cls:"ghost"}]);
   $("#usageNote").innerHTML=`<b>📌 使い分け</b><div class="ug"><span>🗺 ふだん</span><span>地図・集計・羽田は <b>GitHub版</b>（ホーム画面のアプリ）</span><span>📷 読み取り</span><span>写真を読み取るときだけ <b>Claude版</b>（APIキーなし・正確）</span></div>
     <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">${onGh?"いま開いているのはGitHub版です。":"いま開いているのはClaude版です。"}読み取った日報は「集計一覧」→「📄 日報」の書き出し・読み込みで移せます。</div>
-    ${onGh?`<button class="btn sub" id="usageGo">📷 Claude版を開いて読み取る</button>`:""}`;
-  const g=$("#usageGo"); if(g) g.onclick=()=>window.open(URL_CL,"_blank");
+    ${onGh?`<a class="btn sub" href="${URL_CL}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">📷 Claude版を開いて読み取る ↗</a>`:`<a class="btn sub" href="${URL_GH}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">🗺 GitHub版に戻る ↗</a>`}`;
 }
 setupSwitch();
 async function loadLiveData(){
