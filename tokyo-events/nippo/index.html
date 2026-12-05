@@ -3647,7 +3647,7 @@ const GH_REPO="o-ut46/WEB-app-out46", GH_TOK_LS="out-nippo-ghtoken";
 const ghToken=()=>{ try{ return localStorage.getItem(GH_TOK_LS)||""; }catch(e){ return ""; } };
 const LIVE_FILE={hnd:"data/hnd.json", train:"data/train.json"};
 // Cloudflare Workers の中継：あればアプリを開いたとき・「更新」を押したときにその場で取る（なければGitHubの1時間ごとの結果）
-const RELAY_LS="out-nippo-relay", RELAY_DEFAULT="";
+const RELAY_LS="out-nippo-relay", RELAY_DEFAULT="https://kaitaku-reley.2nnvz4g8m7.workers.dev";
 const relayUrl=()=>{ let v=""; try{ v=localStorage.getItem(RELAY_LS); }catch(e){} if(v==null) v=RELAY_DEFAULT; return String(v||"").trim().replace(/\/+$/,""); };
 const liveFresh={};
 function fetchT(u,opt,ms){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms||12000); return fetch(u,{...opt,signal:c.signal}).finally(()=>clearTimeout(t)); }
