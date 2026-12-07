@@ -1375,7 +1375,7 @@ const wxLoading={};
 function loadWxYears(){
   const ys=new Set(); try{ Object.keys(reports).forEach(d=>{ ys.add(+d.slice(0,4)); ys.add(+addDays(d,1).slice(0,4)); }); }catch(e){ return; }
   const need=[...ys].filter(y=>!(window.NIPPO_WX&&window.NIPPO_WX[y]) && !wxLoading[y] && y>=2016);
-  need.forEach(y=>{ wxLoading[y]=1; const sc=document.createElement("script"); sc.src = y<new Date().getFullYear() ? `wx-${y}.js?v=1` : `wx-${y}.js`;   // 過去の年は変わらないので端末から出す
+  need.forEach(y=>{ wxLoading[y]=1; const sc=document.createElement("script"); sc.src = y<new Date().getFullYear() ? `wx-${y}.js?v=2` : `wx-${y}.js`;   // 過去の年は変わらないので端末から出す
     sc.onload=()=>{ clearTimeout(loadWxYears.t); loadWxYears.t=setTimeout(()=>{ try{ if(!$("#v-list").hidden) renderList(); }catch(e){} },150); };
     sc.onerror=()=>{ wxLoading[y]=2; }; document.head.appendChild(sc); });
 }
