@@ -1402,18 +1402,17 @@ function wxCompareSheet(){
   if(!hasWx()){ toast("天気のデータがまだありません"); return; }
   const tabs=ag.tabs.map((tb,k)=>tb.on?k:null).filter(k=>k!=null);
   const uni=[...new Set(tabs.flatMap(k=>tabDates(ag.tabs[k])))];
-  const view=k=>{ const ds = k==="all" ? uni : tabDates(ag.tabs[k]); const {T,B}=wxSummary(ds), cs=Object.keys(WXC).filter(c=>T[c].h);
-    if(!cs.length) return `<div class="muted" style="padding:10px 0">この集計には天気の分かる乗務がありません。</div>`;
+  const view=k=>{ const ds = k==="all" ? uni : tabDates(ag.tabs[k]); const {T,B}=wxSummary(ds), cs=Object.keys(WXC);
     const pr=(o)=>o.h?Math.round(o.n/o.h*100)/100:null, yh=o=>o.h?Math.round(o.f/o.h):null, av=o=>o.n?Math.round(o.f/o.n):null;
     const base=T.dry.h?T.dry:null, diff=(v,b)=>b==null||v==null||!b?"":`<br><small style="color:${v>=b?"#16a34a":"#dc2626"}">${v>=b?"+":""}${Math.round((v/b-1)*100)}%</small>`;
     let h=`<table class="cmp"><tr><th></th>${cs.map(c=>`<th style="color:${WXC[c][1]}">${WXC[c][0]}</th>`).join("")}</tr>
-      <tr><td>乗務していた時間</td>${cs.map(c=>`<td class="n">${T[c].h}時間</td>`).join("")}</tr>
-      <tr><td>乗車回数</td>${cs.map(c=>`<td class="n">${T[c].n}回</td>`).join("")}</tr>
-      <tr><td><b>1時間あたり乗車回数</b></td>${cs.map(c=>`<td class="n"><b>${pr(T[c])??"—"}回</b>${c!=="dry"&&base?diff(pr(T[c]),pr(base)):""}</td>`).join("")}</tr>
-      <tr><td><b>1時間あたり売上</b></td>${cs.map(c=>`<td class="n"><b>${yh(T[c])!=null?yen(yh(T[c]))+"円":"—"}</b>${c!=="dry"&&base?diff(yh(T[c]),yh(base)):""}</td>`).join("")}</tr>
-      <tr><td>平均単価</td>${cs.map(c=>`<td class="n">${av(T[c])!=null?yen(av(T[c]))+"円":"—"}${c!=="dry"&&base?diff(av(T[c]),av(base)):""}</td>`).join("")}</tr></table>`;
+      <tr><td>乗務していた時間</td>${cs.map(c=>`<td class="n">${T[c].h?T[c].h+"時間":""}</td>`).join("")}</tr>
+      <tr><td>乗車回数</td>${cs.map(c=>`<td class="n">${T[c].h?T[c].n+"回":""}</td>`).join("")}</tr>
+      <tr><td><b>1時間あたり乗車回数</b></td>${cs.map(c=>`<td class="n"><b>${pr(T[c])!=null?pr(T[c])+"回":""}</b>${c!=="dry"&&base?diff(pr(T[c]),pr(base)):""}</td>`).join("")}</tr>
+      <tr><td><b>1時間あたり売上</b></td>${cs.map(c=>`<td class="n"><b>${yh(T[c])!=null?yen(yh(T[c]))+"円":""}</b>${c!=="dry"&&base?diff(yh(T[c]),yh(base)):""}</td>`).join("")}</tr>
+      <tr><td>平均単価</td>${cs.map(c=>`<td class="n">${av(T[c])!=null?yen(av(T[c]))+"円":""}${c!=="dry"&&base?diff(av(T[c]),av(base)):""}</td>`).join("")}</tr></table>`;
     h+=`<div style="font-weight:700;margin:12px 0 4px">時間帯ごとの1時間あたり売上</div><table class="cmp"><tr><th></th>${cs.map(c=>`<th style="color:${WXC[c][1]}">${WXC[c][0].split("（")[0]}</th>`).join("")}</tr>
-      ${BAND_DEF.map(([nm,a,b],i)=>`<tr><td>${nm}<small class="muted">（${a}〜${b}時）</small></td>${cs.map(c=>{ const o=B[i][c]; return `<td class="n">${o.h?`${yen(Math.round(o.f/o.h))}円<br><small class="muted">${Math.round(o.n/o.h*10)/10}回/時・${o.h}時間</small>`:"—"}</td>`; }).join("")}</tr>`).join("")}</table>`;
+      ${BAND_DEF.map(([nm,a,b],i)=>`<tr><td>${nm}<small class="muted">（${a}〜${b}時）</small></td>${cs.map(c=>{ const o=B[i][c]; return `<td class="n">${o.h?`${yen(Math.round(o.f/o.h))}円<br><small class="muted">${Math.round(o.n/o.h*10)/10}回/時・${o.h}時間</small>`:""}</td>`; }).join("")}</tr>`).join("")}</table>`;
     return h; };
   const opts=[["all",`比較に使っている集計すべて（${uni.length}乗務・同じ日は1回）`],...tabs.map(k=>[String(k),`${agName(k)}（${tabDates(ag.tabs[k]).length}乗務）`])];
   let cur="all";
@@ -1596,15 +1595,17 @@ function defTab(i){ const now=ymNow();
   return [{on:true,auto:"today",unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
           {on:true,auto:"3d",unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(9).fill(true)},
           {on:true,auto:"7d",unit:"month",preset:"3m",wd:Array(9).fill(true)},
-          {on:false,unit:"month",preset:"6m",wd:Array(9).fill(true)},
-          {on:false,unit:"month",preset:"12m",wd:Array(9).fill(true)},
-          {on:false,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)}][i]; }
+          {on:true,unit:"month",preset:"6m",wd:Array(9).fill(true)},
+          {on:true,unit:"month",preset:"12m",wd:Array(9).fill(true)},
+          {on:true,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)}][i]; }
 let ag={metric:"fare", axis:"band", active:0, tabs:Array.from({length:AGN},(_,i)=>defTab(i))};
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
 // 集計1〜3は自動：1＝今日と同じ曜日（今日が祝日なら祝日）、2＝直近3日、3＝直近7日
 if(!ag.autoV){ ["today","3d","7d"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.autoV=1; }
 // 集計4＝当月（設定の締め日で区切った、今日を含む月）
 if(ag.autoV<2){ const t=ag.tabs[3]; t.auto="month"; t.on=true; t.title=""; ag.autoV=2; }
+// 比較は原則すべて出す（集計1〜6を全部「比較に使う」に）。データのない集計は空欄
+if(ag.autoV<3){ ag.tabs.forEach(t=>t.on=true); ag.autoV=3; }
 const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月"};
 const WJ="日月火水木金土";
 function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[wday(d)]+"曜"+(holiday(d)?"（祝）":""); }
@@ -1831,7 +1832,7 @@ function renderSummary(){
     const start=+(Object.entries(deps).sort((a,b)=>b[1]-a[1])[0]?.[0] ?? 6);
     const order=Array.from({length:24},(_,k)=>(start+k)%24);
     groups=order.map(h=>`${h}`);
-    series=sel.map(s=>({label:agName(s.k),color:s.color,vals:order.map(h=>metricVal(s.st.hr[h],metric,s.st.days)),
+    series=sel.map(s=>({label:agName(s.k),color:s.color,vals:order.map(h=>s.st.days?metricVal(s.st.hr[h],metric,s.st.days):null),
       rvals:rl?order.map(h=>rainVal(s.st.hrR[h],metric,s.st.days)):null}));
     line={vals:order.map(h=>ust.hr[h].count), days:uni.length, rvals:rl?order.map(h=>ust.hrR[h].count):null};
   }
@@ -1855,7 +1856,7 @@ function renderSummary(){
    <div class="card">
     <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">比較表<span class="cmptitles">${sel.map(s=>`<span><i style="background:${s.color}"></i>${s.k+1}${ag.tabs[s.k].title?` ${esc(ag.tabs[s.k].title)}`:""}</span>`).join("")}</span></h2>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>${esc(agName(s.k))}</th>`).join("")}</tr>
-      ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${f(s.st)}</td>`).join("")}</tr>`).join("")}</table></div>
+      ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${s.st.days?f(s.st):""}</td>`).join("")}</tr>`).join("")}</table></div>
     <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
   const upd=()=>{ saveAg(); renderSummary(); };
