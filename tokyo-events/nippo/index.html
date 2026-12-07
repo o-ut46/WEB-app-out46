@@ -491,6 +491,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     </div>
     <div class="row ana-only mctl" style="margin-bottom:6px">
       <button class="btn ghost" id="anaKind" style="flex:1"></button>
+      <button class="btn ghost" id="anaMet" style="flex:.8"></button>
       <button class="btn ghost" id="anaMap" style="flex:1"></button>
     </div>
     <div class="row mfil" style="margin-bottom:6px">
@@ -2784,7 +2785,7 @@ async function encodeAna(){
     const dst=anaFlows(o).slice(0,8).map(b=>[b.t,b.n,Math.round(b.f/b.n),Math.round(b.km/b.n*10)/10]);
     return {t:o.town,n:o.n,f:o.fare,ch,rg:kn.length?`${Math.min(...kn)}〜${Math.max(...kn)}丁目`:"",P,dst,dw:mp.anaKind!=="drop"?"よく送る行き先":"よく乗せてくる出発地"};
   }).filter(o=>o.P.length);
-  return packHash({a:1, d:mp.date, kind:ANA_KIND[mp.anaKind], range:fLabel(), days:anaDates().length, items});
+  return packHash({a:1, m:mp.anaMet||"n", d:mp.date, kind:ANA_KIND[mp.anaKind], range:fLabel(), days:anaDates().length, items});
 }
 async function encodeDay(date){
   const r=reports[date]; if(!r) return "";
@@ -3027,7 +3028,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n"})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -3134,39 +3135,69 @@ function hull(P){
   for(const p of pts.slice().reverse()){ while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0) up.pop(); up.push(p); }
   return lo.slice(0,-1).concat(up.slice(0,-1));
 }
+/* ---------- 町の区切り（ボロノイ）：丁目の点ごとに「いちばん近い点」の範囲を作り、同じ町の範囲をつなげる。
+   町どうしが重ならず、境目がはっきりする。点から約450mより遠い所は切る ---------- */
+function townCells(items, RAD){
+  RAD=RAD||0.0042; const K=0.81, S=[], seen={};
+  items.forEach((o,ti)=>{ for(const p of o.P){ let la=+p[0], ln=+p[1]; if(!isFinite(la)||!isFinite(ln)) continue;
+    let key=la.toFixed(5)+","+ln.toFixed(5); while(seen[key]){ la+=0.00003; ln+=0.00003; key=la.toFixed(5)+","+ln.toFixed(5); } seen[key]=1;
+    S.push({x:ln*K, y:la, ti}); } });
+  const G={}, C=RAD*2, gk=(x,y)=>Math.floor(x/C)+"|"+Math.floor(y/C);
+  S.forEach((s,i)=>{ (G[gk(s.x,s.y)] ||= []).push(i); });
+  const N=20, out=items.map(()=>({rings:[], edges:[]}));
+  S.forEach((s,i)=>{
+    let P=Array.from({length:N},(_,j)=>{ const a=j/N*Math.PI*2; return {x:s.x+Math.cos(a)*RAD, y:s.y+Math.sin(a)*RAD, e:-1}; });
+    const gx=Math.floor(s.x/C), gy=Math.floor(s.y/C);
+    for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) for(const j of (G[(gx+dx)+"|"+(gy+dy)]||[])){
+      if(j===i) continue; const n=S[j], vx=n.x-s.x, vy=n.y-s.y; if(vx*vx+vy*vy>4*RAD*RAD) continue;
+      const mx=(s.x+n.x)/2, my=(s.y+n.y)/2, f=p=>(p.x-mx)*vx+(p.y-my)*vy;
+      const Q=[]; for(let k=0;k<P.length;k++){ const a=P[(k+P.length-1)%P.length], b=P[k], fa=f(a), fb=f(b);
+        const cut=()=>{ const t=fa/(fa-fb); return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t}; };
+        if(fa<=0&&fb<=0) Q.push(b);
+        else if(fa<=0&&fb>0) Q.push({...cut(), e:b.e});
+        else if(fa>0&&fb<=0){ Q.push({...cut(), e:j}); Q.push(b); } }
+      P=Q; if(P.length<3) break; }
+    if(P.length<3) return;
+    const o=out[s.ti]; o.rings.push(P.map(p=>[p.y,p.x/K]));
+    for(let k=0;k<P.length;k++){ const a=P[(k+P.length-1)%P.length], b=P[k];
+      if(b.e===-1 || S[b.e].ti!==s.ti) o.edges.push([[a.y,a.x/K],[b.y,b.x/K]]); }
+  });
+  return out;
+}
+// 色分け：回数か、地域別単価（平均料金）
+const ANA_MET={n:"回数",avg:"単価"};
+const ANA_STEPS_N=[[5,"#123a8c","〜5回"],[10,"#2563eb","6〜10回"],[20,"#5ab4ff","11〜20回"],[30,"#22a85a","21〜30回"],[Infinity,"#f2c200","31回〜"]];
+const ANA_STEPS_Y=[[2000,"#123a8c","〜2千円"],[3000,"#2563eb","〜3千円"],[4000,"#5ab4ff","〜4千円"],[6000,"#22a85a","〜6千円"],[Infinity,"#f2c200","6千円〜"]];
+const anaSteps=m=>m==="avg"?ANA_STEPS_Y:ANA_STEPS_N;
+const anaVal=(n,f,m)=>m==="avg"?(n?f/n:0):n;
+const anaColM=(n,f,m)=>anaSteps(m).find(s=>anaVal(n,f,m)<=s[0])[1];
+function anaPtsLL(o){
+  let P=(geo["T|"+o.town]||[]).map(p=>[p[1],p[2]]);
+  if(!P.length) P=[...new Set(o.rides.map(r=>normAddr(mp.anaKind!=="drop"?r.x.from:r.x.to)))].map(a=>geo[a]).filter(Boolean).map(v=>[v[0],v[1]]);
+  return P; }
 function anaShapes(list){
-  return list.map(o=>{
-    let P=(geo["T|"+o.town]||[]).map(p=>prj(p[1],p[2]));
-    if(!P.length){ // 町の丁目が分からないときは、乗せた住所の位置だけで
-      const own=[...new Set(o.rides.map(r=>normAddr(mp.anaKind!=="drop"?r.x.from:r.x.to)))].map(a=>geo[a]).filter(Boolean).map(v=>prj(v[0],v[1]));
-      P=own;
-    }
-    if(!P.length) return null;
-    const H=hull(P); const cx=H.reduce((s,p)=>s+p[0],0)/H.length, cy=H.reduce((s,p)=>s+p[1],0)/H.length;
-    return {...o, H, c:[cx,cy], est:!!geo["T|"+o.town]};
-  }).filter(Boolean);
+  const L=list.map(o=>({o,P:anaPtsLL(o)})).filter(x=>x.P.length);
+  const C=townCells(L.map(x=>({t:x.o.town,P:x.P})));
+  return L.map((x,i)=>{ const pp=x.P.map(p=>prj(p[0],p[1])); const H=hull(pp);
+    const c=[pp.reduce((s,p)=>s+p[0],0)/pp.length, pp.reduce((s,p)=>s+p[1],0)/pp.length];
+    const rings=C[i].rings.map(r=>r.map(p=>prj(p[0],p[1]))), edges=C[i].edges.map(e=>e.map(p=>prj(p[0],p[1])));
+    return {...x.o, H, c, rings, edges, est:!!geo["T|"+x.o.town]}; });
 }
 // 回数で色分け：〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色
 const ANA_STEPS=[[5,"#123a8c","〜5回"],[10,"#2563eb","6〜10回"],[20,"#5ab4ff","11〜20回"],[30,"#22a85a","21〜30回"],[Infinity,"#f2c200","31回〜"]];
-function anaColor(n){
-  const c=ANA_STEPS.find(s=>n<=s[0])[1];
+function anaColor(n,f){
+  const c=anaColM(n,f??0,mp.anaMet);
   return {f:c+"88", s:c, solid:c};
 }
 function drawAna(g,u){
-  const shapes=mp.ana||[]; const max=Math.max(1,...shapes.map(o=>o.n)); const PAD=2.4; // 約250m
-  // 回数の少ない町を下、多い町を上に
-  for(const o of shapes.slice().reverse()){
-    const col=anaColor(o.n), sel=mp.anaSel===o.town;
-    const pts=o.H.map(p=>p.join(",")).join(" ");
-    const shape = o.H.length>=3 ? `<polygon points="${pts}"`:(o.H.length===2?`<polyline points="${pts}"`:`<circle cx="${o.H[0][0]}" cy="${o.H[0][1]}" r="0.01"`);
-    g+=`<g opacity="${sel?0.95:0.8}" data-town="${esc(o.town)}">${shape} fill="${col.f}" stroke="${col.f}" stroke-width="${PAD*2}" stroke-linejoin="round" stroke-linecap="round" data-town="${esc(o.town)}"/></g>`;
-    if(sel) g+=`${shape} fill="none" stroke="${col.s}" stroke-width="${u*0.5}" stroke-linejoin="round" stroke-dasharray="${u} ${u*0.6}" pointer-events="none"/>`;
-  }
-  for(const o of shapes){
-    const col=anaColor(o.n), fs=u*(2.6+Math.min(2.2,o.n/max*2.2));
-    g+=`<text x="${o.c[0]}" y="${o.c[1]+fs*0.35}" font-size="${fs}" font-weight="800" text-anchor="middle" fill="${col.s}" stroke="var(--mapbg)" stroke-width="${u*0.6}" paint-order="stroke" pointer-events="none">${o.n}</text>`;
-    if(o.n/max>0.25 || shapes.length<=12) g+=`<text x="${o.c[0]}" y="${o.c[1]+fs*0.35+u*2.6}" font-size="${u*2.1}" text-anchor="middle" fill="var(--ink)" stroke="var(--mapbg)" stroke-width="${u*0.45}" paint-order="stroke" pointer-events="none">${esc(townShort(o.town))}</text>`;
-  }
+  // 町ごとに色を塗る（吹き出し・数字はなし。境目は白い線でくっきり）
+  const shapes=mp.ana||[], P=a=>a.map(p=>p[0].toFixed(2)+","+p[1].toFixed(2));
+  for(const o of shapes){ if(!o.rings||!o.rings.length) continue; const col=anaColor(o.n,o.fare).solid;
+    g+=`<path d="${o.rings.map(r=>"M"+P(r).join("L")+"Z").join("")}" fill="${col}" fill-opacity="${mp.anaSel===o.town?0.85:0.62}" stroke="${col}" stroke-width="${u*0.08}" data-town="${esc(o.town)}"/>`; }
+  let ed=""; for(const o of shapes) for(const e of o.edges||[]) ed+=`M${P(e).join("L")}`;
+  if(ed) g+=`<path d="${ed}" fill="none" stroke="#fff" stroke-width="${u*0.28}" stroke-linecap="round" pointer-events="none" opacity=".9"/>`;
+  const sel=shapes.find(o=>o.town===mp.anaSel);
+  if(sel){ let d=""; for(const e of sel.edges||[]) d+=`M${P(e).join("L")}`; g+=`<path d="${d}" fill="none" stroke="#111" stroke-width="${u*0.6}" stroke-linecap="round" pointer-events="none"/>`; }
   return g;
 }
 
@@ -3283,7 +3314,7 @@ function anaInfo(){
   const total=raw.reduce((s,o)=>s+o.n,0);
   const sel=raw.find(o=>o.town===mp.anaSel);
   let h=`<div class="d1"><b>${esc(ANA_KIND[mp.anaKind])}</b><span class="muted">${anaDates().length}乗務・${total}回</span></div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 4px">${esc(fLabel())}</div>`;
-  h+=`<div class="analeg">${ANA_STEPS.map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+  h+=`<div class="analeg"><b style="margin-right:4px">${ANA_MET[mp.anaMet||"n"]}</b>${anaSteps(mp.anaMet).map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
   const dsel = mp.anaKind==="dest" ? destSel() : null;
   if(mp.anaKind==="dest"){ h+=destSearchHtml(); h+= dsel ? destBlock(dsel) : `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">地図の色の付いた地域（乗せた場所）をタップするか、上の欄で検索すると、そこから送った先を多い順に出します。</div>`; }
   else if(sel){
@@ -3343,6 +3374,7 @@ function applyMapMode(){
   if(biz) setTimeout(()=>{ try{ hsBtn(); hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); }catch(e){} },0);
   if(typeof fButtons==="function") fButtons();
   $("#anaKind").textContent = `対象：${ANA_KIND[mp.anaKind]} ▾`;
+  $("#anaMet").textContent = `色：${ANA_MET[mp.anaMet||"n"]} ▾`;
   $("#mapBand").hidden = ana;
 }
 $("#mapMode").onclick=()=>openSheet("地図の表示",
@@ -3442,6 +3474,11 @@ async function dlDelete(i){
 }
 $("#anaKind").onclick=()=>openSheet("色付けする場所",
   "",[...Object.entries(ANA_KIND).map(([k,v])=>({label:v,cls:k===mp.anaKind?"":"sub",fn:()=>{ mp.anaKind=k; mp.anaSel=null; mp.destQ=""; mp.destGeo=null; saveAna(); applyMapMode(); anaBuild(); }})),{label:"やめる",cls:"ghost"}]);
+$("#anaMet").onclick=()=>openSheet("地域の色分け",
+  `<div class='muted' style='line-height:1.6;margin-bottom:8px'>町ごとの色を、乗車の<b>回数</b>で分けるか、<b>地域別単価</b>（その町の平均料金）で分けるかを選びます。色の順は同じ（濃い青→青→水色→緑→黄色）で、黄色ほど多い・高いです。</div>`,
+  [{label:"回数（〜5回／〜10回／〜20回／〜30回／31回〜）",cls:(mp.anaMet||"n")==="n"?"":"sub",fn:()=>{ mp.anaMet="n"; saveAna(); applyMapMode(); drawMap(); anaInfo(); updateMapLink(); }},
+   {label:"単価（〜2千円／〜3千円／〜4千円／〜6千円／6千円〜）",cls:mp.anaMet==="avg"?"":"sub",fn:()=>{ mp.anaMet="avg"; saveAna(); applyMapMode(); drawMap(); anaInfo(); updateMapLink(); }},
+   {label:"やめる",cls:"ghost"}]);
 $("#anaMap").onclick=()=>openSheet("解析の地図の表示",
   `<div class='muted' style='line-height:1.6;margin-bottom:8px'>詳しい地図は道路と町名が入った地図です。表示には通信が必要です。表示できないときは簡易地図に戻してください。</div>`,
   [{label:"🗺 詳しい地図で表示",cls:mp.anaDetail!==false?"":"sub",fn:()=>{ mp.anaDetail=true; mp.anaFrameFail=false; mp.anaFrameOk=false; try{ localStorage.removeItem("out-nippo-framefail"); }catch(e){} saveAna(); applyMapMode(); updateMapLink(); }},
@@ -3679,7 +3716,7 @@ list:["集計一覧",`
 map:["地図",`
 <h3>3つのモード（上の「▼」で切り替え）</h3><ul>
 <li><b>▶ 再生モード</b>：選んだ日の乗車を時刻の順に地図で追います。実車線（青）・空車線（赤）・乗車・降車の表示を切り替えられます。</li>
-<li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
+<li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
@@ -3785,6 +3822,7 @@ window.addEventListener("message", e=>{
   const m=e.data; if(!m || typeof m!=="object" || m.src!=="nippo-map") return;
   const fr=$("#anaFrame"); if(!fr || e.source!==fr.contentWindow) return;
   if(m.type==="ready"){ mp.anaFrameOk=true; clearTimeout(mp.anaFrameT); if(mp.destGeo) setTimeout(destSend,50); }
+  if(m && m.src==="nippo-map" && m.type==="ana-met" && (m.m==="n"||m.m==="avg")){ mp.anaMet=m.m; saveAna(); const b=$("#anaMet"); if(b) b.textContent=`色：${ANA_MET[mp.anaMet]} ▾`; if(mp.mode==="ana"){ anaInfo(); } }
   if(m.type==="ana-pick" && mp.mode==="ana"){ mp.anaSel=m.town||null; if(mp.anaSel) mp.destQ=""; anaInfo(); destShow(); const box=$("#mapInfo"); if(box&&mp.anaSel) box.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 });
 /* ---------- 現在地（GPS）：ホーム画面のGitHub版だけ。地図に青い点、営業モードで近い順・距離 ---------- */

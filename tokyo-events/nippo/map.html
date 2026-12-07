@@ -102,6 +102,7 @@ body.full .vs{top:calc(60px + env(safe-area-inset-top))}
 .empty[hidden]{display:none}
 .empty{position:absolute;inset:0;z-index:600;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub);background:var(--bg);line-height:1.7}
 body.ana .chip,body.ana .panel .ctl,body.ana #sl,body.ana .ends,body.ana #bBand{display:none}
+.metb{border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;border-radius:8px;padding:2px 8px;font-size:calc(12px*var(--fs,1));margin-right:6px;font-weight:700}
 .anal{position:absolute;transform:translate(-50%,-50%);background:#fff;border:2px solid;border-radius:10px;padding:1px 6px;text-align:center;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3);line-height:1.15}
 .anal b{display:block;font-size:calc(15px*var(--fs,1))}.anal span{font-size:calc(10px*var(--fs,1));color:#444}
 .leg{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:calc(12px*var(--fs,1));margin:4px 0}.leg i,.arow i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
@@ -434,8 +435,44 @@ function stepDay(k){ const days=loadDays(); const ks=Object.keys(days).sort(); c
 $("#bPrev").onclick=()=>stepDay(-1); $("#bNext").onclick=()=>stepDay(1);
 
 /* ---------- 解析モード（町ごとの回数） ---------- */
-const ANA_STEPS=[[5,"#123a8c","〜5回"],[10,"#2563eb","6〜10回"],[20,"#5ab4ff","11〜20回"],[30,"#22a85a","21〜30回"],[Infinity,"#f2c200","31回〜"]];
-const anaCol=n=>ANA_STEPS.find(x=>n<=x[0])[1];
+/* ---------- 町の区切り（ボロノイ）：丁目の点ごとに「いちばん近い点」の範囲を作り、同じ町の範囲をつなげる。
+   町どうしが重ならず、境目がはっきりする。点から約450mより遠い所は切る ---------- */
+function townCells(items, RAD){
+  RAD=RAD||0.0042; const K=0.81, S=[], seen={};
+  items.forEach((o,ti)=>{ for(const p of o.P){ let la=+p[0], ln=+p[1]; if(!isFinite(la)||!isFinite(ln)) continue;
+    let key=la.toFixed(5)+","+ln.toFixed(5); while(seen[key]){ la+=0.00003; ln+=0.00003; key=la.toFixed(5)+","+ln.toFixed(5); } seen[key]=1;
+    S.push({x:ln*K, y:la, ti}); } });
+  const G={}, C=RAD*2, gk=(x,y)=>Math.floor(x/C)+"|"+Math.floor(y/C);
+  S.forEach((s,i)=>{ (G[gk(s.x,s.y)] ||= []).push(i); });
+  const N=20, out=items.map(()=>({rings:[], edges:[]}));
+  S.forEach((s,i)=>{
+    let P=Array.from({length:N},(_,j)=>{ const a=j/N*Math.PI*2; return {x:s.x+Math.cos(a)*RAD, y:s.y+Math.sin(a)*RAD, e:-1}; });
+    const gx=Math.floor(s.x/C), gy=Math.floor(s.y/C);
+    for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) for(const j of (G[(gx+dx)+"|"+(gy+dy)]||[])){
+      if(j===i) continue; const n=S[j], vx=n.x-s.x, vy=n.y-s.y; if(vx*vx+vy*vy>4*RAD*RAD) continue;
+      const mx=(s.x+n.x)/2, my=(s.y+n.y)/2, f=p=>(p.x-mx)*vx+(p.y-my)*vy;
+      const Q=[]; for(let k=0;k<P.length;k++){ const a=P[(k+P.length-1)%P.length], b=P[k], fa=f(a), fb=f(b);
+        const cut=()=>{ const t=fa/(fa-fb); return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t}; };
+        if(fa<=0&&fb<=0) Q.push(b);
+        else if(fa<=0&&fb>0) Q.push({...cut(), e:b.e});
+        else if(fa>0&&fb<=0){ Q.push({...cut(), e:j}); Q.push(b); } }
+      P=Q; if(P.length<3) break; }
+    if(P.length<3) return;
+    const o=out[s.ti]; o.rings.push(P.map(p=>[p.y,p.x/K]));
+    for(let k=0;k<P.length;k++){ const a=P[(k+P.length-1)%P.length], b=P[k];
+      if(b.e===-1 || S[b.e].ti!==s.ti) o.edges.push([[a.y,a.x/K],[b.y,b.x/K]]); }
+  });
+  return out;
+}
+// 色分け：回数か、地域別単価（平均料金）
+const ANA_MET={n:"回数",avg:"単価"};
+const ANA_STEPS_N=[[5,"#123a8c","〜5回"],[10,"#2563eb","6〜10回"],[20,"#5ab4ff","11〜20回"],[30,"#22a85a","21〜30回"],[Infinity,"#f2c200","31回〜"]];
+const ANA_STEPS_Y=[[2000,"#123a8c","〜2千円"],[3000,"#2563eb","〜3千円"],[4000,"#5ab4ff","〜4千円"],[6000,"#22a85a","〜6千円"],[Infinity,"#f2c200","6千円〜"]];
+const anaSteps=m=>m==="avg"?ANA_STEPS_Y:ANA_STEPS_N;
+const anaVal=(n,f,m)=>m==="avg"?(n?f/n:0):n;
+const anaColM=(n,f,m)=>anaSteps(m).find(s=>anaVal(n,f,m)<=s[0])[1];
+let anaMet="n";
+const anaCol=o=>anaColM(o.n,o.f||0,anaMet);
 let anaLayers=[], anaData=null, anaSel=null;
 function hullLL(P){
   const pts=[...new Map(P.map(p=>[p.join(","),p])).values()].map(p=>[p[1],p[0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
@@ -468,34 +505,39 @@ function showDest(D){
   try{ map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14}); }catch(e){}
 }
 function showAna(A){
-  stop(); clearDay(); clearAna(); clearBiz(); anaData=A; anaSel=null; st.day=null;
+  stop(); clearDay(); clearAna(); clearBiz(); anaData=A; anaSel=null; st.day=null; if(A.m) anaMet=A.m;
   document.body.classList.add("ana");
-  const items=A.items.slice().sort((a,b)=>a.n-b.n);
-  const all=[];
-  for(const o of items){
-    const H=padded(hullLL(o.P)); all.push(...H);
-    const c=[o.P.reduce((s,p)=>s+p[0],0)/o.P.length, o.P.reduce((s,p)=>s+p[1],0)/o.P.length];
-    const col=anaCol(o.n);
-    const pg=L.polygon(H,{color:col,weight:2,fillColor:col,fillOpacity:.45,smoothFactor:1}).addTo(map);
-    pg.on("click",()=>anaPick(o));
-    const lb=L.marker(c,{icon:L.divIcon({className:"",html:`<div class="anal" style="border-color:${col}"><b>${o.n}</b><span>${esc(o.t.replace(/^.+?[区市]/,""))}</span></div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(map);
-    lb.on("click",()=>anaPick(o));
-    o.pg=pg; anaLayers.push(pg,lb);
-  }
-  if(all.length) map.fitBounds(L.latLngBounds(all),{padding:[20,20]});
+  anaDrawAll(true);
   $("#bDate").textContent=`${md(A.d)} 基準`;
   $("#clk").textContent=A.kind; $("#cdate").textContent=A.range; $("#el").textContent=""; $("#st").textContent=`${A.days}乗務`;
   anaInfo();
 }
-function anaPick(o, fromApp){ anaSel=o; anaData.items.forEach(x=>x.pg&&x.pg.setStyle({weight:x===o?5:2,dashArray:x===o?"6 4":null})); anaInfo();
+// 町ごとに色を塗る（吹き出しなし）。境目は白い線、選んだ町は黒い線
+let anaEdge=null, anaSelL=null;
+function anaDrawAll(fit){
+  clearAna(); anaSelL=null; const A=anaData; if(!A) return;
+  const C=townCells(A.items.map(o=>({t:o.t,P:o.P}))), all=[];
+  A.items.forEach((o,i)=>{ o.cell=C[i]; if(!C[i].rings.length) return; const col=anaCol(o);
+    const pg=L.polygon(C[i].rings,{stroke:true,color:col,weight:.5,fillColor:col,fillOpacity:.55,smoothFactor:0}).addTo(map);
+    pg.on("click",()=>anaPick(o)); o.pg=pg; anaLayers.push(pg); C[i].rings.forEach(r=>all.push(...r)); });
+  const E=A.items.flatMap(o=>o.cell?o.cell.edges:[]);
+  if(E.length){ anaEdge=L.polyline(E,{color:"#fff",weight:2,opacity:.95,interactive:false,smoothFactor:0}).addTo(map); anaLayers.push(anaEdge); }
+  anaSelDraw();
+  if(fit && all.length) map.fitBounds(L.latLngBounds(all),{padding:[20,20]});
+}
+function anaSelDraw(){ if(anaSelL){ map.removeLayer(anaSelL); anaSelL=null; }
+  if(anaSel&&anaSel.cell&&anaSel.cell.edges.length){ anaSelL=L.polyline(anaSel.cell.edges,{color:"#111",weight:4,interactive:false,smoothFactor:0}).addTo(map); anaLayers.push(anaSelL); }
+  (anaData?anaData.items:[]).forEach(x=>x.pg&&x.pg.setStyle({fillOpacity:x===anaSel?.8:.55})); }
+function anaPick(o, fromApp){ anaSel=o; anaSelDraw(); anaInfo();
   if(EMBED && !fromApp) toParent({type:"ana-pick", town:o?o.t:null}); }
 function anaInfo(){
   const A=anaData, tot=A.items.reduce((s,o)=>s+o.n,0), list=A.items.slice().sort((a,b)=>b.n-a.n);
   let h=`<div class="h"><span>${esc(A.range)}の${esc(A.kind)}</span><span>${A.days}乗務・${tot}回</span></div>
-   <div class="leg">${ANA_STEPS.map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+   <div class="leg"><button class="metb" id="anaMetB">色：${anaMet==="avg"?"単価":"回数"} ▾</button>${anaSteps(anaMet).map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
   if(anaSel){ const o=anaSel; h+=`<div style="margin:6px 0;padding:8px;background:var(--card);border-radius:8px"><b>${esc(o.t)}</b>　${o.n}回・${yen(o.f)}円（平均${yen(Math.round(o.f/o.n))}円）<div class="s">${esc(o.ch||"")}${o.rg?`<br>囲んだ範囲：${esc(o.rg)}`:""}</div>${(o.dst&&o.dst.length)?`<div class="s" style="margin-top:6px"><b>${esc(o.dw||"よく送る行き先")}</b><table style="width:100%;border-collapse:collapse;margin-top:3px;font-size:inherit"><tr style="opacity:.7"><td>${o.dw&&o.dw.includes("出発")?"出発地":"行き先"}</td><td style="text-align:right">回数</td><td style="text-align:right">割合</td><td style="text-align:right">平均料金</td><td style="text-align:right">平均km</td></tr>${o.dst.map(([t,n,f,k])=>`<tr style="border-top:1px solid rgba(128,128,128,.25)"><td>${esc(t)}</td><td style="text-align:right">${n}</td><td style="text-align:right">${Math.round(n/o.n*100)}%</td><td style="text-align:right">${Number(f).toLocaleString()}円</td><td style="text-align:right">${k!=null?k:"–"}</td></tr>`).join("")}</table></div>`:""}</div>`; }
-  h+=list.slice(0,15).map((o,i)=>`<div class="arow" data-i="${A.items.indexOf(o)}"><span><i style="background:${anaCol(o.n)}"></i>${i+1}. ${esc(o.t)}</span><span>${o.n}回・${yen(o.f)}円</span></div>`).join("");
+  h+=list.slice(0,15).map((o,i)=>`<div class="arow" data-i="${A.items.indexOf(o)}"><span><i style="background:${anaCol(o)}"></i>${i+1}. ${esc(o.t)}</span><span>${o.n}回・平均${yen(Math.round(o.f/o.n))}円</span></div>`).join("");
   $("#info").innerHTML=h;
+  const mb=$("#anaMetB"); if(mb) mb.onclick=()=>sheet("地域の色分け",[{label:"回数で色分け",cls:anaMet==="n"?"acc":"sub",fn:()=>{ anaMet="n"; anaDrawAll(false); anaInfo(); toParent({type:"ana-met",m:"n"}); }},{label:"単価（平均料金）で色分け",cls:anaMet==="avg"?"acc":"sub",fn:()=>{ anaMet="avg"; anaDrawAll(false); anaInfo(); toParent({type:"ana-met",m:"avg"}); }},{label:"やめる",cls:"ghost"}]);
   $("#info").querySelectorAll("[data-i]").forEach(r=>r.onclick=()=>{ const o=A.items[+r.dataset.i]; anaPick(o); if(o.pg) map.fitBounds(o.pg.getBounds(),{maxZoom:15}); });
 }
 
