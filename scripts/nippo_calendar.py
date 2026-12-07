@@ -10,6 +10,7 @@ OUT = "data/nippo-calendar.json"
 START = dt.date(2025, 11, 1)          # nippo-calendar.json に入れる天気の始まり
 OLDEST = dt.date(2016, 1, 1)          # 年ごとの天気はここまでさかのぼる
 BACKFILL = int(os.environ.get("WX_BACKFILL", "150"))   # 1回の実行でさかのぼって取る日数
+SNOWFIX = int(os.environ.get("WX_SNOWFIX", "400"))     # 1回の実行で雪の欄を取り直す日数（12〜3月）
 WXDIR = "data/wx"
 APPDIR = "tokyo-events/nippo"
 JST = dt.timezone(dt.timedelta(hours=9))
@@ -56,8 +57,10 @@ def weather_day(d):
         if not hour.isdigit():
             continue
         alt = re.search(r'alt="([^"]*)"', tds[14]) if len(tds) > 14 else None
+        # [降水量mm, 気温℃, 日照時間h, 天気, 降雪cm, 積雪cm]（降雪・積雪は気象庁の表の「雪」欄）
         rows.append([num(strip(tds[3])), num(strip(tds[4])), num(strip(tds[10])),
-                     (alt.group(1) if alt else strip(tds[14]) if len(tds) > 14 else "")])
+                     (alt.group(1) if alt else strip(tds[14]) if len(tds) > 14 else ""),
+                     num(strip(tds[12])) if len(tds) > 13 else None, num(strip(tds[13])) if len(tds) > 13 else None])
     return rows
 
 def main():
@@ -77,7 +80,8 @@ def main():
     while d <= today:
         key = d.isoformat()
         recent = (today - d).days <= 3
-        if recent or key not in wx or len(wx.get(key) or []) < 24:
+        old = (wx.get(key) or [[0]*6])[0]
+        if recent or key not in wx or len(wx.get(key) or []) < 24 or (len(old) < 6 and d.month in (12, 1, 2, 3)):
             try:
                 rows = weather_day(d)
                 if not first_logged:
@@ -114,13 +118,27 @@ def main():
             time.sleep(0.7)
         except Exception as e:
             print("backfill failed", d, e); time.sleep(3)
+    # 雪の欄がない前の取り込み分（12〜3月だけ。東京で雪が降る時期）を取り直す
+    snow_todo = sorted(k for y in years.values() for k, v in y.items()
+                       if int(k[5:7]) in (12, 1, 2, 3) and v and len(v[0]) < 6 and k not in wx)
+    snow_got = 0
+    for k in snow_todo[:SNOWFIX]:
+        d = dt.date.fromisoformat(k)
+        try:
+            rows = weather_day(d)
+            if rows:
+                years[d.year][k] = rows; snow_got += 1
+            time.sleep(0.6)
+        except Exception as e:
+            print("snow refetch failed", k, e); time.sleep(3)
+    print("snow refetch:", snow_got, "left:", max(0, len(snow_todo) - snow_got))
     for y, v in years.items():
         v = dict(sorted(v.items()))
         with open(os.path.join(WXDIR, f"{y}.json"), "w", encoding="utf-8") as f:
             json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
         if os.path.isdir(APPDIR):
             with open(os.path.join(APPDIR, f"wx-{y}.js"), "w", encoding="utf-8") as f:
-                f.write("/* 気象庁「過去の気象データ」東京 1時間ごとの値（降水量mm・気温℃・日照時間・天気） */\n"
+                f.write("/* 気象庁「過去の気象データ」東京 1時間ごとの値（降水量mm・気温℃・日照時間・天気・降雪cm・積雪cm） */\n"
                         f"(window.NIPPO_WX=window.NIPPO_WX||{{}})[{y}]=" + json.dumps(v, ensure_ascii=False, separators=(",", ":")) + ";\n")
     print("backfill days:", got, "years:", sorted(years))
     data.update({"updated": dt.datetime.now(JST).isoformat(timespec="minutes"),

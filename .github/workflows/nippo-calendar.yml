@@ -8,6 +8,10 @@ on:
         description: "さかのぼって取る天気の日数（1回分）"
         required: false
         default: "150"
+      snowfix:
+        description: "雪の欄を取り直す冬の日数（1回分）"
+        required: false
+        default: "400"
 permissions:
   contents: write
 jobs:
@@ -22,6 +26,7 @@ jobs:
       - name: Fetch holidays and weather
         env:
           WX_BACKFILL: ${{ github.event.inputs.backfill || '150' }}
+          WX_SNOWFIX: ${{ github.event.inputs.snowfix || '400' }}
         run: python scripts/nippo_calendar.py
       - name: Commit
         run: |
