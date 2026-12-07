@@ -1379,7 +1379,8 @@ function loadWxYears(){
     sc.onload=()=>{ clearTimeout(loadWxYears.t); loadWxYears.t=setTimeout(()=>{ try{ if(!$("#v-list").hidden) renderList(); }catch(e){} },150); };
     sc.onerror=()=>{ wxLoading[y]=2; }; document.head.appendChild(sc); });
 }
-const isRain = w => !!w && ((w[0]!=null && w[0]>=0.5) || /雨|雪|みぞれ|雷/.test(w[3]||""));
+// 雨＝その1時間の降水量が1mm以上（1mm未満は小雨として雨に数えない）
+const isRain = w => !!w && w[0]!=null && w[0]>=1;
 // 雪：その時間に降雪がある・積雪が残っている・天気が雪（気象庁 東京の「雪」欄）
 const isSnow = w => !!w && ((w[4]!=null && w[4]>0) || (w[5]!=null && w[5]>0) || /雪/.test(w[3]||""));
 // 折れ線の天気の分け方：雪／雨（1時間に1mm以上）／晴れ・くもり・小雨（1mm未満）
@@ -1844,7 +1845,7 @@ function renderSummary(){
       <button class="btn ${ag.rainLayer?"":"ghost"} sm" id="agRain" style="flex:.8" title="雨・雪の時間の分と、天気ごとの乗車回数を重ねる">☔❄ 天気${ag.rainLayer?"✓":""}</button>
     </div>
     <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band",rl?(line=wxLine()):line):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
-    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨・雪の時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span>${(line.multi||[]).map(l=>`<span><i style="background:${l.color};height:4px;border-radius:2px;vertical-align:middle;outline:1px solid ${l.color==="#ffffff"?"#334155":"transparent"}"></i>${esc(l.label)}の1時間あたり乗車回数（${l.hours}時間分）</span>`).join("")}<span>（折れ線は左の内側の目盛り「回/時」）</span>`:""}${!rl&&uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
+    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨（1時間1mm以上）の時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span>${(line.multi||[]).map(l=>`<span><i style="background:${l.color};height:4px;border-radius:2px;vertical-align:middle;outline:1px solid ${l.color==="#ffffff"?"#334155":"transparent"}"></i>${esc(l.label)}の1時間あたり乗車回数（${l.hours}時間分）</span>`).join("")}<span>（折れ線は左の内側の目盛り「回/時」）</span>`:""}${!rl&&uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
    </div>`;
   $("#aggMid").innerHTML=`
    <div class="card">
@@ -1855,7 +1856,7 @@ function renderSummary(){
     <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">比較表<span class="cmptitles">${sel.map(s=>`<span><i style="background:${s.color}"></i>${s.k+1}${ag.tabs[s.k].title?` ${esc(ag.tabs[s.k].title)}`:""}</span>`).join("")}</span></h2>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>${esc(agName(s.k))}</th>`).join("")}</tr>
       ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${f(s.st)}</td>`).join("")}</tr>`).join("")}</table></div>
-    <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量0.5mm以上の時間を「雨」としています。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
+    <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
@@ -1940,7 +1941,7 @@ function openDetail(dt){
   const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
   const nearMap=new Map(ridesNear(r).map(n=>[n.x,n]));
   let rows = r.rides.map(x=>`<tr><td>${x.no??""}</td>
-    <td>${esc(x.on)}<br>${esc(x.off)}${(()=>{ const c=calHour(r,x.on); const w=c&&wxAt(c.date,c.h); return w?`<br><span class="muted">${isRain(w)?(w[0]>=0.5?`☔${w[0]}mm`:"☔雨"):(w[3]?esc(w[3]):"")}</span>`:""; })()}</td>
+    <td>${esc(x.on)}<br>${esc(x.off)}${(()=>{ const c=calHour(r,x.on); const w=c&&wxAt(c.date,c.h); return w?`<br><span class="muted">${isRain(w)?`☔${w[0]}mm`:(w[3]?esc(w[3]):"")}</span>`:""; })()}</td>
     <td>${esc(x.from)}<br>→ ${esc(x.to)}${x.via?`<br><span class="muted">経由 ${esc(x.via)}</span>`:""}${(()=>{ const n=nearMap.get(x); return n?n.hits.map(h=>`<div class="evhit sm">🎫 ${esc(h.e.t)}<br><span class="muted">${esc(h.why)}</span></div>`).join(""):""; })()}</td>
     <td class="n">${x.km??"—"}km<br><b>${x.fare!=null?yen(x.fare):"—"}</b><br>${x.pickup?'<span class="tag">迎車</span>':'<span class="tag g">一般</span>'}</td></tr>`).join("");
   let brk = (r.breaks||[]).map(b=>`<tr><td>${esc(b.start)}〜${esc(b.end)}</td><td class="n">${hm(span(b.start,b.end))}</td><td>${esc(b.place)}</td></tr>`).join("");
@@ -3603,7 +3604,7 @@ list:["集計一覧",`
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>（昨日まで）のボタンで選べます。曜日でも絞れます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
 <li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
-<li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨・雪の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量0.5mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
+<li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨（1時間1mm以上）の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量1mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
 <li>上のグラフの<b>黒い折れ線</b>は<b>乗車回数</b>です（右の目盛り）。比較に使っている集計の日報を全部合わせて数え、同じ日が複数の集計に入っていても1回だけ数えます。点をタップすると回数と1乗務あたりの回数が出ます。</li>
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
