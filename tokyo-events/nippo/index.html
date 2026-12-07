@@ -1444,9 +1444,10 @@ function metricVal(o, metric, days){
 const man=v=> v>=100000 ? `${(Math.round(v/1000)/10).toLocaleString("ja-JP")}万円` : `${yen(v)}円`;
 const fmtV=(v,metric)=> metric==="count" ? `${v}回` : metric==="dist" ? `${v}km` : `${yen(v)}円`;
 
-function chartSVG(groups, series, metric, wide){
-  // groups: [label], series: [{label,color,vals:[]}]
-  const W=wide?Math.max(360,groups.length*(series.length*7+8)+52):360, H=200, L=44, R=8, T=10, B=28;
+function chartSVG(groups, series, metric, wide, line){
+  // groups: [label], series: [{label,color,vals:[]}], line: {vals:[],label}（乗車回数の折れ線・右の目盛り）
+  const lineOn=!!(line && line.vals.some(v=>v));
+  const W=wide?Math.max(360,groups.length*(series.length*7+8)+52):360, H=200, L=44, R=lineOn?34:8, T=10, B=28;
   const max=Math.max(1,...series.flatMap(s=>s.vals.filter(v=>v!=null)));
   const nice=(()=>{ const p=Math.pow(10,Math.floor(Math.log10(max))); const n=[1,2,2.5,5,10].map(k=>k*p).find(v=>v>=max/4)||p; return n; })();
   const top=Math.ceil(max/nice)*nice;
@@ -1464,15 +1465,16 @@ function chartSVG(groups, series, metric, wide){
     g+=`<text x="${L+gw*i+gw/2}" y="${H-10}" text-anchor="middle" font-size="${wide?10:11}" fill="#52514e">${esc(lab)}${wide&&i===0?"時":""}</text>`;
   });
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#9aa0a6" stroke-width="1"/>`;
-  // 選んでいる集計の平均を折れ線で重ねる（2つ以上のとき）
-  const live=series.filter(s=>s.vals.some(v=>v)); // 乗務のない集計は平均に入れない
-  if(live.length>=2){
-    const av=groups.map((_,i)=>{ const v=live.map(s=>s.vals[i]).filter(v=>v!=null); return v.length?v.reduce((a,b)=>a+b,0)/v.length:null; });
+  // 乗車回数の折れ線（選んだ集計の全データ・同じ日は1回だけ）。右の目盛りで読む
+  if(lineOn){
+    const lm=Math.max(1,...line.vals.filter(v=>v!=null)); const ln=(()=>{ const p=Math.pow(10,Math.floor(Math.log10(lm))); return [1,2,2.5,5,10].map(k=>k*p).find(v=>v>=lm/4)||p; })();
+    const ltop=Math.ceil(lm*1.18/ln)*ln, ly=v=>T+(H-T-B)*(1-v/ltop);
+    for(let v=0; v<=ltop+1e-9; v+=ln) g+=`<text x="${W-R+4}" y="${ly(v)+4}" font-size="10" fill="#1f2937">${Math.round(v)}${v===ltop?"回":""}</text>`;
     let d="", pen=false;
-    av.forEach((v,i)=>{ if(v==null){ pen=false; return; } const x=L+gw*i+gw/2; d+=`${pen?"L":"M"}${x.toFixed(1)},${y(v).toFixed(1)} `; pen=true; });
-    if(d) g+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><path d="${d}" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    av.forEach((v,i)=>{ if(v==null) return; const x=L+gw*i+gw/2;
-      g+=`<circle cx="${x}" cy="${y(v)}" r="3.2" fill="#1f2937" stroke="#fff" stroke-width="1.5"/><circle cx="${x}" cy="${y(v)}" r="9" fill="transparent" data-tip="平均（${live.length}つの集計）｜${esc(groups[i])}${wide?"時":""}：${fmtV(Math.round(v),metric)}"/>`; });
+    line.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } const x=L+gw*i+gw/2; d+=`${pen?"L":"M"}${x.toFixed(1)},${ly(v).toFixed(1)} `; pen=true; });
+    g+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><path d="${d}" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    line.vals.forEach((v,i)=>{ if(v==null) return; const x=L+gw*i+gw/2;
+      g+=`<text x="${x}" y="${ly(v)-6}" text-anchor="middle" font-size="9" font-weight="700" fill="#1f2937" stroke="#fff" stroke-width="2.5" paint-order="stroke">${v}</text><circle cx="${x}" cy="${ly(v)}" r="3.2" fill="#1f2937" stroke="#fff" stroke-width="1.5"/><circle cx="${x}" cy="${ly(v)}" r="9" fill="transparent" data-tip="乗車回数（全データ）｜${esc(groups[i])}${wide?"時":""}：${v}回${line.days?`（1乗務あたり${Math.round(v/line.days*10)/10}回）`:""}"/>`; });
   }
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="比較グラフ">${g}</svg>`;
 }
@@ -1733,11 +1735,14 @@ function renderSummary(){
   const i=ag.active, t=ag.tabs[i];
   const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
   const metric=ag.metric, axis = ag.metric==="dist" ? "wday" : ag.axis;
-  let groups, series;
+  // 比較に使う集計の全データ（同じ日が複数の集計に入っていても1回だけ数える）
+  const uni=[...new Set(ag.tabs.flatMap(tb=>tb.on?tabDates(tb):[]))], ust=stats(uni);
+  let groups, series, line;
   if(axis==="wday"){
     groups=WD8;
     const m = metric==="fare" ? "fare" : metric;
     series=sel.map(s=>({label:agName(s.k),color:s.color,vals:s.st.wd.map(o=>o.days?metricVal(o,m,o.days):null)}));
+    line={vals:ust.wd.map(o=>o.days?o.count:null), days:uni.length};
   } else {
     // 出庫時刻のいちばん多い時間から並べる（日をまたぐ勤務でも流れどおりに見える）
     const deps={}; Object.values(reports).forEach(r=>{ const m=tmin(r.departTime); if(m!=null){ const h=Math.floor(m/60); deps[h]=(deps[h]||0)+1; } });
@@ -1745,6 +1750,7 @@ function renderSummary(){
     const order=Array.from({length:24},(_,k)=>(start+k)%24);
     groups=order.map(h=>`${h}`);
     series=sel.map(s=>({label:agName(s.k),color:s.color,vals:order.map(h=>metricVal(s.st.hr[h],metric,s.st.days))}));
+    line={vals:order.map(h=>ust.hr[h].count), days:uni.length};
   }
   const rows=statRows();
   $("#aggTop").innerHTML=`
@@ -1753,8 +1759,8 @@ function renderSummary(){
       <button class="btn ghost sm" id="agMetric" style="flex:1.3">${METRICS[metric]} ▼</button>
       <button class="btn ghost sm" id="agAxis" style="flex:1">${AXES[axis]} ▼</button>
     </div>
-    <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band"):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
-    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${sel.length>=2?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝選んだ${sel.length}つの集計の平均</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
+    <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band",line):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
+    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
    </div>`;
   $("#aggMid").innerHTML=`
    <div class="card">
@@ -3510,7 +3516,7 @@ list:["集計一覧",`
 <li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>（昨日まで）のボタンで選べます。曜日でも絞れます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
-<li>上のグラフの<b>黒い折れ線</b>は、比較に使っている集計（乗務のあるもの）の平均です。点をタップすると値が出ます。</li>
+<li>上のグラフの<b>黒い折れ線</b>は<b>乗車回数</b>です（右の目盛り）。比較に使っている集計の日報を全部合わせて数え、同じ日が複数の集計に入っていても1回だけ数えます。点をタップすると回数と1乗務あたりの回数が出ます。</li>
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
