@@ -272,6 +272,9 @@ table.cmp td.n{white-space:nowrap;padding-left:10px}
 .t3 i{width:10px;height:10px;border-radius:2px;background:var(--c)}
 .t3.on{color:var(--ink);border-bottom-color:var(--c)}
 .t3.off{opacity:.45}
+.t3 .ck{flex:none;width:16px;height:16px;border-radius:4px;border:2px solid var(--c);background:var(--c);color:#fff;font-size:11px;line-height:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;position:relative}
+.t3 .ck::after{content:"";position:absolute;inset:-12px -8px}
+.t3.off .ck{background:transparent}
 .ted{border-left:4px solid var(--c);padding:10px 0 0 10px;margin-top:8px}
 .ted .btn{padding:5px 10px;min-height:32px;font-size:calc(13px*var(--fs,1));border-radius:8px}
 .ted .rg .btn{padding:5px 8px}.ted .rg,.ted .pre{margin-top:5px;gap:4px}
@@ -1606,6 +1609,8 @@ if(!ag.autoV){ ["today","3d","7d"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a
 if(ag.autoV<2){ const t=ag.tabs[3]; t.auto="month"; t.on=true; t.title=""; ag.autoV=2; }
 // 比較は原則すべて出す（集計1〜6を全部「比較に使う」に）。データのない集計は空欄
 if(ag.autoV<3){ ag.tabs.forEach(t=>t.on=true); ag.autoV=3; }
+// 直近3日・1週間・ひと月のボタンをやめ、連休は「期間」として選ぶ形に
+if(ag.autoV<4){ ag.tabs.forEach(t=>{ t.dp=null; if(t.rk&&t.rk.length){ t.rkp=t.rk[0]; } t.rk=null; }); ag.autoV=4; }
 const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月"};
 const WJ="日月火水木金土";
 function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[wday(d)]+"曜"+(holiday(d)?"（祝）":""); }
@@ -1666,6 +1671,9 @@ function monthRange(t){
   if(t.preset && PRESETS[t.preset]){ const n=PRESETS[t.preset][1], now=ymNow(); return [ymAdd(now,-(n-1)), now]; }
   let a=t.m0||ymNow(), b=t.m1||a; if(a>b) [a,b]=[b,a]; return [a,b];
 }
+// 期間に選んだ連休（なければ null）
+function rkpOf(t){ if(!t.rkp) return null; const y=+String(t.rkp).slice(0,4)||new Date().getFullYear(); return renkyuList([y-1,y,y+1]).find(x=>x.id===t.rkp)||null; }
+const rkYLabel=x=>(/\d{4}/.test(x.name)||x.from.slice(0,4)!==x.to.slice(0,4)?"":x.from.slice(0,4)+"年 ")+rkLabel(x);
 function tabDates(t){
   const ds=Object.keys(reports).sort();
   if(t.auto==="today"){ const td=iso(new Date()); const w=wday(td);
@@ -1673,7 +1681,9 @@ function tabDates(t){
   if(t.auto==="month"){ const m=sm(iso(new Date())); return ds.filter(d=>sm(d)===m && dayOk(d)); }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return ds.filter(d=>d>=a&&d<=b&&dayOk(d)); }
   let f;
-  if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); f=d=>d>=a && d<=b; }
+  const rp=rkpOf(t);
+  if(rp){ f=d=>d>=rp.from && d<=rp.to; }
+  else if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); f=d=>d>=a && d<=b; }
   else if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; f=d=>+smY(d)>=a && +smY(d)<=b; }
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
   else if(t.unit==="week"){ const w=t.week||weekStart(ds[ds.length-1]||iso(new Date())); f=d=>weekStart(d)===w; }
@@ -1685,6 +1695,7 @@ function tabPeriod(t){
   if(t.auto==="today"){ const td=iso(new Date()); return holiday(td)?`祝日・休日の乗務（今日は${WJ[wday(td)]}曜の祝日：${holiday(td)}・全期間）`:`${WJ[wday(td)]}曜の乗務（祝日は除く・全期間）`; }
   if(t.auto==="month"){ const m=sm(iso(new Date())), [a,b]=shiftRange(m); return `当月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}・締め日${shiftEnd()?shiftEnd()+"日":"は月末"}）`; }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return `${AUTO[t.auto]}（${jpDate(a)}〜${jpDate(b)}）`; }
+  const rp=rkpOf(t); if(rp) return "🏖 "+rkYLabel(rp);
   if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); return `${DPRE[t.dp][0]}（${jpDate(a)}〜${jpDate(b)}）`; }
   if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; return a===b?`${a}年`:`${a}年〜${b}年`; }
   if(t.unit==="month"){ const [a,b]=monthRange(t); const r = a===b ? ymJp(a,true)+(shiftOn()?`（${shiftRangeJp(a)}）`:"") : (a.slice(0,4)===b.slice(0,4) ? `${ymJp(a,true)}〜${ymJp(b)}` : `${ymJp(a,true)}〜${ymJp(b,true)}`);
@@ -1705,17 +1716,28 @@ function holSheet(i){
   const hc=W.map((w,k)=>hol.filter(d=>wday(d)===k).length);
   const L=renkyuList(), rc=x=>all.filter(d=>d>=x.from&&d<=x.to).length;
   const rks=L.map(x=>({x,c:rc(x)})).filter(o=>o.c||(t.rk||[]).includes(o.x.id)).reverse();
-  openSheet(`集計${i+1}：祝日と連休`,`<div class="muted" style="line-height:1.6;margin-bottom:8px">選んだ曜日に当たる<b>祝日</b>を集計に入れます（例：祝日の月曜と火曜）。曜日のボタンや「祝日含む」と組み合わせられます。<b>連休</b>を選ぶと、その期間の乗務だけを集計します。かっこ内は日報のある乗務の数です。</div>
+  openSheet(`集計${i+1}：祝日の曜日`,`<div class="muted" style="line-height:1.6;margin-bottom:8px">選んだ曜日に当たる<b>祝日</b>を集計に入れます（例：祝日の月曜と火曜）。曜日のボタンや「祝日含む」と組み合わせられます。数字は日報のある祝日の乗務の数です。過去の連休は、設定の「🏖 連休を選ぶ」で期間として選べます。</div>
    <div style="font-weight:700;margin:4px 0">祝日の曜日</div>
    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${W.map((w,k)=>`<label class="btn sub" style="flex-direction:column;gap:2px;padding:6px 0;min-height:0"><input type="checkbox" data-hw="${k}" ${t.hwd&&t.hwd[k]?"checked":""}><span style="color:${k===0?"var(--red)":k===6?"#1d4ed8":"inherit"}">${w}</span><small class="muted">${hc[k]}</small></label>`).join("")}</div>
-   <div style="font-weight:700;margin:10px 0 4px">連休</div>
-   ${rks.length?`<div style="display:grid;gap:4px">${rks.map(({x,c})=>`<label class="btn sub" style="justify-content:flex-start;gap:8px;padding:7px 10px;min-height:0;text-align:left"><input type="checkbox" data-rk="${esc(x.id)}" ${(t.rk||[]).includes(x.id)?"checked":""}> 🏖 ${esc(rkLabel(x))}<small class="muted">（${c}乗務）</small></label>`).join("")}</div>`:`<div class="muted">日報のある連休はありません。連休は設定で足せます。</div>`}`,
+`,
    [{label:"決める",fn:()=>{}, keep:true},{label:"全部外す",cls:"sub",keep:true},{label:"やめる",cls:"ghost"}]);
   const bs=[...document.querySelectorAll("#sheet .acts button")];
   bs[0].onclick=()=>{ const hw=W.map((w,k)=>!!document.querySelector(`[data-hw="${k}"]`)?.checked);
-    t.hwd=hw.some(Boolean)?hw:null; const rk=[...document.querySelectorAll("[data-rk]:checked")].map(e=>e.dataset.rk); t.rk=rk.length?rk:null;
+    t.hwd=hw.some(Boolean)?hw:null; t.rk=null;
     closeSheet(); saveAg(); renderSummary(); };
   bs[1].onclick=()=>document.querySelectorAll("#sheet [data-hw],#sheet [data-rk]").forEach(c=>c.checked=false);
+}
+// 過去の連休を期間として選ぶ（ポップアップのリスト）
+function rkpSheet(i){
+  const t=ag.tabs[i], all=Object.keys(reports).filter(d=>dayOk(d)), today=iso(new Date());
+  const ys=[...new Set(all.map(d=>+d.slice(0,4)))]; ys.push(new Date().getFullYear());
+  const yy=[...new Set(ys.flatMap(y=>[y-1,y]))].sort();
+  const L=renkyuList(yy).filter(x=>x.from<=today).sort((a,b)=>b.from.localeCompare(a.from));
+  const cnt=x=>all.filter(d=>d>=x.from&&d<=x.to).length;
+  openSheet(`集計${i+1}：連休を選ぶ`,`<div class="muted" style="line-height:1.6">選んだ連休の期間で集計します（曜日・祝日のボタンも効きます）。かっこ内は日報のある乗務の数です。連休の名前や期間は設定で直せます。</div>`,
+    [...L.map(x=>{ const c=cnt(x); return {label:`🏖 ${rkYLabel(x)}（${c}乗務）`,cls:t.rkp===x.id?"":"sub",fn:()=>{ t.rkp=x.id; t.dp=null; saveAg(); renderSummary(); }}; }),
+     ...(t.rkp?[{label:"連休を使わない（年・月などで集計）",cls:"sub",fn:()=>{ t.rkp=null; saveAg(); renderSummary(); }}]:[]),
+     {label:"やめる",cls:"ghost"}]);
 }
 function tabLabel(i){ const t=ag.tabs[i]; return tabPeriod(t)+(t.auto?"":tabWdLabel(t)); }
 function tabShort(i){ return `集計${i+1}`; }
@@ -1774,7 +1796,7 @@ function renderTabEditor(i){
   if(t.auto){ const n=tabDates(t).length;
     return `<div class="ted" style="--c:${c}"><div style="font-size:calc(15px*var(--fs,1));font-weight:800">🔄 自動：${esc(autoTitle(t))}</div>
       <div class="muted" style="line-height:1.6;margin:4px 0 8px">${esc(tabPeriod(t))}。${t.auto==="today"?"毎日、その日の曜日に合わせて自動で切り替わります（祝日は祝日だけを集計）。":t.auto==="month"?"設定の「締め日」（変則月も含む）で区切った、今日を含む月を集計します。締め日を過ぎると次の月に切り替わります。":"昨日までの日数で数え、毎日自動で切り替わります（今日の分は入りません）。"}<br>${n}乗務が対象</div>
-      <div class="row"><button class="btn ${t.on?"":"sub"} sm" data-act="on">${t.on?"✓ 比較に使う":"比較に使わない"}</button><button class="btn ghost sm" data-act="copy">📋 コピー</button></div></div>`; }
+      <div class="row"><button class="btn ghost sm" data-act="copy">📋 コピー</button></div></div>`; }
   let range="";
   if(t.unit==="year"){
     const y0=t.y0||new Date().getFullYear(), y1=t.y1||y0;
@@ -1788,16 +1810,16 @@ function renderTabEditor(i){
   } else {
     range=`<div class="rg"><button class="btn ghost" data-act="day" style="flex:1">${esc(tabPeriod(t))} ▼</button></div>`;
   }
-  range=`<div class="pre">${Object.entries(DPRE).map(([k,v])=>`<button class="pchip ${t.dp===k?"on":""}" data-dp="${k}">${v[0]}</button>`).join("")}</div>`+(t.dp?range.replace(/class="(rg|pre)"/g,'class="$1" style="opacity:.45"'):range);
+  const rp=rkpOf(t);
+  range=`<div class="rg"><button class="btn ${rp?"":"ghost"}" data-act="rkp" style="flex:1">🏖 ${rp?esc(rkYLabel(rp)):"過去の連休から選ぶ"} ▾</button></div>`+(rp?range.replace(/class="(rg|pre)"/g,'class="$1" style="opacity:.45"'):range);
   return `<div class="ted" style="--c:${c}">
     <div class="row" style="align-items:center">
       <button class="btn ghost" data-act="unit" style="flex:1">単位：${UNITS[t.unit]} ▼</button>
-      <button class="tg ${t.on?"on":""}" data-act="on">${t.on?"比較に使う":"比較に使わない"}</button>
     </div>
     ${range}
-    <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))||(t.rk&&t.rk.length)?"on":""}" data-act="hol" title="祝日の曜日・連休を選ぶ">${(t.rk&&t.rk.length)?"🏖連休":"祝日"} ▾</button></div>
+    <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))?"on":""}" data-act="hol" title="祝日の曜日を選ぶ">祝日 ▾</button></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
-      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象</span>
+      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは下の□でオン／オフ</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
     </div></div>`;
 }
@@ -1805,8 +1827,9 @@ function renderSummary(){
   const box=$("#v-list"); if(!box) return;
   ag.view ||= "agg";
   const bot=$("#aggBot");
-  bot.innerHTML=`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><i></i>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"当月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
+  bot.innerHTML=`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><b class="ck" data-on="${k}" role="checkbox" aria-checked="${tb.on}" aria-label="集計${k+1}を比較に使う">${tb.on?"✓":""}</b>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"当月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
   $("#nameBtn").onclick=pickName; $("#rainBtn").onclick=pickRain;
+  bot.querySelectorAll("[data-on]").forEach(c=>c.onclick=e=>{ e.stopPropagation(); const tb=ag.tabs[+c.dataset.on]; tb.on=!tb.on; saveAg(); renderSummary(); toast(`集計${+c.dataset.on+1}：${tb.on?"比較に使う":"比較に使わない"}`); });
   bot.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
   if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; return; }
@@ -1866,13 +1889,14 @@ function renderSummary(){
   $("#agAxis").onclick=()=>pickSheet("グラフの横軸",Object.entries(AXES),axis,k=>{ ag.axis=k; upd(); });
   box.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; t.wd[k]=!wdOn(t,k); upd(); });
   box.querySelectorAll("[data-dp]").forEach(b=>b.onclick=()=>{ const k=b.dataset.dp; t.dp = t.dp===k ? null : k; upd(); });
-  box.querySelectorAll("[data-pre]").forEach(b=>b.onclick=()=>{ const k=b.dataset.pre; t.dp=null; t.preset = t.preset===k ? null : k; if(!t.preset){ const [a,bb]=monthRange({...t,preset:k}); t.m0=a; t.m1=bb; } upd(); });
+  box.querySelectorAll("[data-pre]").forEach(b=>b.onclick=()=>{ const k=b.dataset.pre; t.dp=null; t.rkp=null; t.preset = t.preset===k ? null : k; if(!t.preset){ const [a,bb]=monthRange({...t,preset:k}); t.m0=a; t.m1=bb; } upd(); });
   const ys=availYears().map(y=>[y,`${y}年`]), ms=availMonths().map(m=>[m,ymJp(m,true)]);
   const ws=[...new Set(Object.keys(reports).map(weekStart))].sort().reverse().map(w=>[w,`${jpDate(w)}(日)〜${jpDate(addDays(w,6))}(土)`]);
   const dsList=Object.keys(reports).sort().reverse().map(d=>[d,jpDate(d,true)+(holiday(d)?`・${holiday(d)}`:"")]);
   box.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const a=b.dataset.act;
-    if(!["on","title","copy","hinc","hol"].includes(a)) t.dp=null;
+    if(!["on","title","copy","hinc","hol","rkp"].includes(a)){ t.dp=null; t.rkp=null; }
+    if(a==="rkp"){ rkpSheet(i); return; }
     if(a==="hinc"){ t.hinc=!hincOn(t); upd(); return; }
     if(a==="hol"){ holSheet(i); return; }
     if(a==="unit") pickSheet(`集計${i+1}の単位`,Object.entries(UNITS).map(([k,v])=>[k,v+"で集計"]),t.unit,k=>{ t.unit=k; upd(); });
@@ -3602,8 +3626,9 @@ list:["集計一覧",`
 <h3>できること</h3><ul>
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
 <li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
-<li>集計5・6は自由に選べます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>（昨日まで）のボタンで選べます。曜日でも絞れます。</li>
-<li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
+<li>集計5・6は自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
+<li><b>比較に使うか</b>は、下に並ぶ集計1〜6のボタンの左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
+<li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）を選べます。</li>
 <li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
 <li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨（1時間1mm以上）の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量1mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
 <li>上のグラフの<b>黒い折れ線</b>は<b>乗車回数</b>です（右の目盛り）。比較に使っている集計の日報を全部合わせて数え、同じ日が複数の集計に入っていても1回だけ数えます。点をタップすると回数と1乗務あたりの回数が出ます。</li>
