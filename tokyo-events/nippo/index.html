@@ -1380,9 +1380,28 @@ function loadWxYears(){
     sc.onerror=()=>{ wxLoading[y]=2; }; document.head.appendChild(sc); });
 }
 const isRain = w => !!w && ((w[0]!=null && w[0]>=0.5) || /雨|雪|みぞれ|雷/.test(w[3]||""));
+// 雪：その時間に降雪がある・積雪が残っている・天気が雪（気象庁 東京の「雪」欄）
+const isSnow = w => !!w && ((w[4]!=null && w[4]>0) || (w[5]!=null && w[5]>0) || /雪/.test(w[3]||""));
+const wxCond = w => !w ? null : isSnow(w) ? "snow" : isRain(w) ? "rain" : "dry";
+// 天気ごとの「1時間あたりの乗車回数」：乗務していた時間（1時間ごと）を天気で分け、その時間の乗車回数を時間数で割る
+function wxRates(dates, axis, order){
+  const G = axis==="wday" ? 9 : 24, z=()=>Array(G).fill(0);
+  const sl={dry:z(),rain:z(),snow:z()}, rd={dry:z(),rain:z(),snow:z()};
+  for(const d of dates){ const r=reports[d], s=summarize(r), base=tmin(r.departTime); if(base==null||s.bind==null) continue;
+    const gk = axis==="wday" ? catOf(d) : null;
+    for(let off=0; off<s.bind; off+=60){ const m=base+off, date=m>=1440?addDays(r.date,1):r.date; const c=wxCond(wxAt(date, Math.floor((m%1440)/60)+1)); if(!c) continue;
+      sl[c][gk ?? Math.floor((m%1440)/60)]++; }
+    for(const x of r.rides||[]){ const ch=calHour(r,x.on); if(!ch) continue; const c=wxCond(wxAt(ch.date,ch.h)); if(!c) continue; const m0=tmin(x.on);
+      rd[c][gk ?? Math.floor(m0/60)%24]++; } }
+  const pick=a=>axis==="wday"?a:order.map(h=>a[h]);
+  const out={};
+  for(const c of ["dry","rain","snow"]){ const S=pick(sl[c]), Rr=pick(rd[c]); out[c]={vals:S.map((n,i)=>n?Math.round(Rr[i]/n*100)/100:null), hours:sl[c].reduce((a,b)=>a+b,0), slots:S, rides:Rr}; }
+  return out;
+}
 function wxIcon(rows, night){
   if(!rows.length) return null;
   const prec=rows.reduce((s,w)=>s+(w[0]||0),0);
+  if(rows.some(isSnow)){ const dep=Math.max(0,...rows.map(w=>w[5]||0)); return {i:"❄️",t:`雪${dep?` 積雪${dep}cm`:""}`}; }
   if(rows.some(isRain)) return {i:"☔",t:`雨 ${Math.round(prec*10)/10}mm`};
   const txt=rows.map(w=>w[3]||"").join("");
   if(/雪/.test(txt)) return {i:"❄️",t:"雪"};
@@ -1447,7 +1466,7 @@ const fmtV=(v,metric)=> metric==="count" ? `${v}回` : metric==="dist" ? `${v}km
 
 function chartSVG(groups, series, metric, wide, line){
   // groups: [label], series: [{label,color,vals:[]}], line: {vals:[],label}（乗車回数の折れ線・右の目盛り）
-  const lineOn=!!(line && line.vals.some(v=>v));
+  const lineOn=!!(line && (line.multi ? line.multi.some(l=>l.vals.some(v=>v!=null)) : line.vals.some(v=>v)));
   const W=wide?Math.max(360,groups.length*(series.length*7+8)+52):360, H=200, L=44, R=lineOn?34:8, T=10, B=28;
   const max=Math.max(1,...series.flatMap(s=>s.vals.filter(v=>v!=null)));
   const nice=(()=>{ const p=Math.pow(10,Math.floor(Math.log10(max))); const n=[1,2,2.5,5,10].map(k=>k*p).find(v=>v>=max/4)||p; return n; })();
@@ -1471,16 +1490,23 @@ function chartSVG(groups, series, metric, wide, line){
   });
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#9aa0a6" stroke-width="1"/>`;
   // 乗車回数の折れ線（選んだ集計の全データ・同じ日は1回だけ）。右の目盛りで読む
-  if(lineOn){
+  if(lineOn && line.multi){
+    const all=line.multi.flatMap(l=>l.vals.filter(v=>v!=null)); const lm=Math.max(0.5,...all);
+    const ln=lm<=2?0.5:lm<=4?1:2, ltop=Math.ceil(lm*1.15/ln)*ln, ly=v=>T+(H-T-B)*(1-v/ltop);
+    for(let v=0; v<=ltop+1e-9; v+=ln) g+=`<text x="${L+3}" y="${ly(v)-2}" font-size="9" fill="#1f2937" stroke="#fff" stroke-width="2" paint-order="stroke">${v}${v===ltop?"回/時":""}</text>`;
+    for(const l of line.multi){ let d="", pen=false;
+      l.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } const x=L+gw*i+gw/2; d+=`${pen?"L":"M"}${x.toFixed(1)},${ly(v).toFixed(1)} `; pen=true; });
+      if(!d) continue;
+      g+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round" opacity=".85"/><path d="${d}" fill="none" stroke="${l.color}" stroke-width="2.2" ${l.dash?`stroke-dasharray="${l.dash}"`:""} stroke-linejoin="round"/>`;
+      l.vals.forEach((v,i)=>{ if(v==null) return; const x=L+gw*i+gw/2;
+        g+=`<circle cx="${x}" cy="${ly(v)}" r="3" fill="${l.color}" stroke="#fff" stroke-width="1.2"/><circle cx="${x}" cy="${ly(v)}" r="8" fill="transparent" data-tip="${esc(l.label)}｜${esc(groups[i])}${wide?"時":""}：1時間あたり${v}回（${l.slots[i]}時間で${l.rides[i]}回）"/>`; }); }
+  } else if(lineOn){
     const lm=Math.max(1,...line.vals.filter(v=>v!=null)); const ln=(()=>{ const p=Math.pow(10,Math.floor(Math.log10(lm))); return [1,2,2.5,5,10].map(k=>k*p).find(v=>v>=lm/4)||p; })();
     const ltop=Math.ceil(lm*1.18/ln)*ln, ly=v=>T+(H-T-B)*(1-v/ltop);
     for(let v=0; v<=ltop+1e-9; v+=ln) g+=`<text x="${W-R+4}" y="${ly(v)+4}" font-size="10" fill="#1f2937">${Math.round(v)}${v===ltop?"回":""}</text>`;
     let d="", pen=false;
     line.vals.forEach((v,i)=>{ if(v==null){ pen=false; return; } const x=L+gw*i+gw/2; d+=`${pen?"L":"M"}${x.toFixed(1)},${ly(v).toFixed(1)} `; pen=true; });
     g+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/><path d="${d}" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if(line.rvals){ let d2="", p2=false; line.rvals.forEach((v,i)=>{ if(v==null){ p2=false; return; } const x=L+gw*i+gw/2; d2+=`${p2?"L":"M"}${x.toFixed(1)},${ly(v).toFixed(1)} `; p2=true; });
-      g+=`<path d="${d2}" fill="none" stroke="#0b5ed7" stroke-width="2" stroke-dasharray="5 3" stroke-linejoin="round"/>`;
-      line.rvals.forEach((v,i)=>{ if(!v) return; const x=L+gw*i+gw/2; g+=`<circle cx="${x}" cy="${ly(v)}" r="2.6" fill="#0b5ed7"/><circle cx="${x}" cy="${ly(v)}" r="8" fill="transparent" data-tip="☔雨の時間の乗車回数｜${esc(groups[i])}${wide?"時":""}：${v}回"/>`; }); }
     line.vals.forEach((v,i)=>{ if(v==null) return; const x=L+gw*i+gw/2;
       g+=`<text x="${x}" y="${ly(v)-6}" text-anchor="middle" font-size="9" font-weight="700" fill="#1f2937" stroke="#fff" stroke-width="2.5" paint-order="stroke">${v}</text><circle cx="${x}" cy="${ly(v)}" r="3.2" fill="#1f2937" stroke="#fff" stroke-width="1.5"/><circle cx="${x}" cy="${ly(v)}" r="9" fill="transparent" data-tip="乗車回数（全データ）｜${esc(groups[i])}${wide?"時":""}：${v}回${line.days?`（1乗務あたり${Math.round(v/line.days*10)/10}回）`:""}"/>`; });
   }
@@ -1748,6 +1774,8 @@ function renderSummary(){
   const uni=[...new Set(ag.tabs.flatMap(tb=>tb.on?tabDates(tb):[]))], ust=stats(uni);
   let groups, series, line;
   const rl=!!ag.rainLayer && hasWx() && metric!=="dist";
+  const wxLine=()=>{ const W=wxRates(uni, axis, axis==="wday"?null:groups.map(Number)); const C={dry:["晴れ・くもり","#6b7280",""],rain:["雨","#0b5ed7","5 3"],snow:["雪（降雪・積雪あり）","#7c3aed","2 3"]};
+    return {multi:Object.entries(C).filter(([c])=>W[c].hours).map(([c,[label,color,dash]])=>({label,color,dash,vals:W[c].vals,slots:W[c].slots,rides:W[c].rides,hours:W[c].hours}))}; };
   const rainVal=(o,m,days)=> m==="fare"?o.fare : m==="count"?o.count : m==="avg"?(o.count?Math.round(o.fare/o.count):null) : m==="perShift"?(days?Math.round(o.fare/days):0) : null;
   if(axis==="wday"){
     groups=WD8;
@@ -1771,10 +1799,10 @@ function renderSummary(){
     <div class="row" style="margin-bottom:4px;flex-wrap:nowrap">
       <button class="btn ghost sm" id="agMetric" style="flex:1.3">${METRICS[metric]} ▼</button>
       <button class="btn ghost sm" id="agAxis" style="flex:1">${AXES[axis]} ▼</button>
-      <button class="btn ${ag.rainLayer?"":"ghost"} sm" id="agRain" style="flex:.8" title="雨が降っていた時間の分を重ねる">☔ 雨${ag.rainLayer?"✓":""}</button>
+      <button class="btn ${ag.rainLayer?"":"ghost"} sm" id="agRain" style="flex:.8" title="雨・雪の時間の分と、天気ごとの乗車回数を重ねる">☔❄ 天気${ag.rainLayer?"✓":""}</button>
     </div>
-    <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band",line):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
-    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨が降っていた時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span><span><i style="background:#0b5ed7;height:3px;border-radius:2px;vertical-align:middle"></i>青い点線＝雨の時間の乗車回数</span>`:""}${uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
+    <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band",rl?(line=wxLine()):line):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
+    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨・雪の時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span>${(line.multi||[]).map(l=>`<span><i style="background:${l.color};height:3px;border-radius:2px;vertical-align:middle"></i>${esc(l.label)}の1時間あたり乗車回数（${l.hours}時間分）</span>`).join("")}<span>（折れ線は左の内側の目盛り「回/時」）</span>`:""}${!rl&&uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・横にスクロール）</span>`:""}</div>
    </div>`;
   $("#aggMid").innerHTML=`
    <div class="card">
@@ -3531,7 +3559,7 @@ list:["集計一覧",`
 <li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>（昨日まで）のボタンで選べます。曜日でも絞れます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
-<li>グラフの上の<b>☔ 雨</b>を押すと、雨が降っていた時間（気象庁 東京の1時間ごとの降水量0.5mm以上）の乗車の分を、棒の中に<b>青い斜線</b>で重ねます。乗車回数も<b>青い点線</b>で重なります。もう一度押すと消えます。</li>
+<li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は「晴れ・くもり」「雨」「雪」それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨・雪の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量0.5mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
 <li>上のグラフの<b>黒い折れ線</b>は<b>乗車回数</b>です（右の目盛り）。比較に使っている集計の日報を全部合わせて数え、同じ日が複数の集計に入っていても1回だけ数えます。点をタップすると回数と1乗務あたりの回数が出ます。</li>
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
