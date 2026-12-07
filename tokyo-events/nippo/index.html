@@ -715,6 +715,7 @@ async function saveReport(r){
     }
   }
   reports[r.date]=body; if(store!=="db") lsSave();
+  if(store==="db") prefsPush();   // 日報と一緒に設定・集計設定も保存
 }
 async function deleteReport(date){
   if(store==="db"){ await col().doc(date).delete(); }
@@ -1622,7 +1623,7 @@ function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[
   return t.auto==="3d"?"直近3日":t.auto==="7d"?"直近7日":""; }
 // 集計の名前：タイトルがあればそれ、自動の集計はその中身、なければ「集計N」
 const agName=k=>{ const t=ag.tabs[k]; return (t&&t.title)||(t&&t.auto&&autoTitle(t))||`集計${k+1}`; };
-const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} };
+const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} try{ prefsTouch(); }catch(e){} };
 const catOf=d=> holiday(d) ? 7 : holiday(addDays(d,1)) ? 8 : wday(d);
 const wdOn=(t,k)=>t.wd[k]??true;
 // 祝日を含む（祝日も曜日どおりに数える）。前の版の「祝から」の設定を引き継ぐ
@@ -2071,7 +2072,7 @@ function makeZip(files){
   e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:"application/zip"});
 }
-function backupText(){ return JSON.stringify({app:"out-nippo", v:2, exported:new Date().toISOString(), reports, geo}, null, 1); }
+function backupText(){ return JSON.stringify({app:"out-nippo", v:3, exported:new Date().toISOString(), reports, geo, prefs:prefsObj()}, null, 1); }
 const SAVE_NOTE=`<div class="muted" style="margin-bottom:8px;line-height:1.6">「📥 ファイルに保存」を押すと、iPhone・iPadでは共有の画面が開きます。「"ファイル"に保存」でiPhone・iPadやiCloud Driveに、「AirDrop」でMacに送れます。Macではダウンロードフォルダに保存されます。</div>`;
 function exportCsv(kind){
   const text = kind==="rides" ? csvRides() : csvDays();
@@ -2089,7 +2090,7 @@ async function exportJson(){
   const text = backupText();
   const name=`かいタクマップ_全データ_${fileStamp()}.json`;
   openSheet("全データ（JSON・バックアップ用）",
-    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータをすべて書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「集計一覧」→「📄 日報」の「読み込み」で、このファイルを選んで取り込みます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
+    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">日報と、住所の位置のデータ、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど。APIキーなどの秘密の値は入れません）をすべて書き出します。バックアップや、別の端末・ホーム画面のアプリへの移行に使えます。移した先では「集計一覧」→「📄 日報」の「読み込み」で、このファイルを選んで取り込みます。ファイル名：${esc(name)}</div><textarea class="csv" readonly>${esc(text)}</textarea>`,
     [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, text)},
      {label:"コピー",cls:"sub",keep:true,fn:async()=>{ try{ await navigator.clipboard.writeText(text); toast("コピーしました"); }
         catch(e){ const ta=$("#sheet textarea"); ta.focus(); ta.select(); toast("選択しました。長押しでコピーしてください"); } }},
@@ -2139,11 +2140,12 @@ function parseBackup(text){
   if(o && o.geo && typeof o.geo==="object") for(const [k,v] of Object.entries(o.geo)){
     if(k.startsWith("T|") ? Array.isArray(v) : (Array.isArray(v) && v.length>=2 && isFinite(v[0]) && isFinite(v[1])) || v===null) g[k]=v;
   }
-  if(!Object.keys(reps).length && !Object.keys(g).length) throw "日報が見つかりませんでした。";
-  return {reps, g};
+  const prefs = o && o.prefs && typeof o.prefs==="object" ? o.prefs : null;
+  if(!Object.keys(reps).length && !Object.keys(g).length && !prefs) throw "日報が見つかりませんでした。";
+  return {reps, g, prefs};
 }
 async function importBackup(text, mode){
-  const {reps,g}=parseBackup(text);
+  const {reps,g,prefs}=parseBackup(text);
   let add=0, upd=0, skip=0;
   for(const [d,r] of Object.entries(reps).sort()){
     if(reports[d] && mode==="keep"){ skip++; continue; }
@@ -2153,7 +2155,9 @@ async function importBackup(text, mode){
   if(!geoLoaded) await loadGeo();
   let gn=0; for(const [k,v] of Object.entries(g)) if(!(k in geo) || (geo[k]==null && v!=null)){ geo[k]=v; gn++; }
   if(gn) await saveGeo();
-  return {add,upd,skip,gn};
+  const pf = prefs ? prefsApply({...prefs, at:new Date().toISOString()}) : false;
+  if(pf){ saveAg(); saveSettings(); prefsPush(); }
+  return {add,upd,skip,gn,pf};
 }
 function openImport(){
   openSheet("データの読み込み",
@@ -2175,7 +2179,7 @@ async function runImport(mode){
   try{
     const r=await importBackup(t, mode);
     closeSheet(); renderList();
-    toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件`);
+    toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件${r.pf?"・設定と集計設定":""}`);
   }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
 }
 $("#btnImport").onclick=()=>openImport();
@@ -2193,7 +2197,28 @@ $("#btnExport").onclick=()=>{
 const SET_KEY="out-nippo-settings";
 let settings={tier:"default", store:"account"};
 try{ Object.assign(settings, JSON.parse(localStorage.getItem(SET_KEY)||"{}")); }catch(e){}
-function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
+function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} try{ prefsTouch(); }catch(e){} }
+/* ---------- 設定・集計設定も一緒に保存する ----------
+   日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
+   APIキー・トークンのような秘密の値は入れない */
+const PREF_LS=["out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_AT="out-nippo-prefs-at";
+function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
+  const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
+  return {settings:st, ls, at:at||new Date().toISOString()}; }
+let prefsT=null, prefsLive=false;   // 起動直後の自動の保存では「変更した」扱いにしない（新しい端末で保存済みの設定を上書きしないため）
+setTimeout(()=>{ if(typeof store==="undefined"||store!=="db") prefsLive=true; },4000);
+function prefsTouch(){ if(!prefsLive) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); }
+async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==="undefined"||store!=="db") return;
+  try{ await col().doc("_prefs").set({...prefsObj(), updatedAt:new Date().toISOString()}); }catch(e){} }
+// 保存してあった設定を戻す（保存先の変更だけは戻さない）
+function prefsApply(P){ if(!P||typeof P!=="object") return false;
+  if(P.settings&&typeof P.settings==="object"){ const keep=settings.store; Object.assign(settings,P.settings); settings.store=keep; try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
+  if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{ localStorage.setItem(k,v); }catch(e){}
+  try{ const v=JSON.parse((P.ls||{})["out-nippo-agg2"]||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
+  try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
+  try{ applyFont(); }catch(e){}
+  return true; }
 const TIERS={quick:"速さ優先", default:"標準（おすすめ）", complex:"高精度（時間がかかる）"};
 let unsub=null;
 function canAccount(){ return !!(db && uid); }
@@ -2205,7 +2230,10 @@ function startAccount(){
   unsub = col().onSnapshot(snap=>{
     if(!snap.metadata.fromCache){ clearTimeout(timer); }
     first=false;
-    const next={}; snap.docs.forEach(doc=>{ const v=doc.data(); if(v && v.date) next[doc.id]=v; });
+    const next={}; let P=null; snap.docs.forEach(doc=>{ const v=doc.data(); if(doc.id==="_prefs") P=v; else if(v && v.date) next[doc.id]=v; });
+    if(P){ let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){} if(P.at && P.at>at){ prefsApply(JSON.parse(JSON.stringify(P))); } else if(!at||P.at<at) prefsPush(); }
+    else prefsPush();
+    prefsLive=true;
     reports=next;
     if(!$("#v-list").hidden) renderList();
   }, err=>{ clearTimeout(timer); $("#listNote").textContent="保存データを読み込めませんでした"; });
@@ -3638,7 +3666,7 @@ list:["集計一覧",`
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
-<li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。</li></ul>
+<li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。全データ（JSON）とまとめて保存（ZIP）には、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど）も入り、読み込むと戻ります。アカウントに保存しているときは、日報と一緒に設定と集計設定も保存され、別の端末で開いても同じ設定になります（APIキーなどの秘密の値は入れません）。</li></ul>
 <h3>更新のタイミング</h3><div class="upd">日報を読み取る・直すと、その場で集計に反映されます。天気は毎朝6時ごろに自動で取り込みます（気象庁の過去の気象データ）。</div>`],
 map:["地図",`
 <h3>3つのモード（上の「▼」で切り替え）</h3><ul>
