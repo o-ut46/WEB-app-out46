@@ -457,13 +457,13 @@ let destLayers=[];
 function showDest(D){
   destLayers.forEach(l=>map.removeLayer(l)); destLayers=[];
   if(!D || !D.dests || !D.dests.length) return;
-  const max=Math.max(...D.dests.map(o=>o.n)), pts=[];
+  const max=Math.max(...D.dests.map(o=>o.n)), pts=[], DC=D.rev?"#0e9f6e":"#e8590c";
   for(const o of D.dests.slice().reverse()){
-    if(D.from) destLayers.push(L.polyline([D.from,o.ll],{color:"#e8590c",weight:2+o.n/max*7,opacity:.7,interactive:false}).addTo(map));
+    if(D.from) destLayers.push(L.polyline([D.from,o.ll],{color:DC,weight:2+o.n/max*7,opacity:.7,interactive:false}).addTo(map));
   }
   D.dests.forEach((o,i)=>{ pts.push(o.ll); const r=Math.round(16+o.n/max*14);
     destLayers.push(L.marker(o.ll,{interactive:false,icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],
-      html:`<div style="position:absolute;left:${-r/2}px;top:${-r/2}px;width:${r}px;height:${r}px;border-radius:50%;background:#e8590c;border:2px solid #fff;color:#fff;font-weight:800;font-size:${Math.max(11,r*0.45)}px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.4)">${o.n}</div>${i<8?`<div style="position:absolute;left:-60px;width:120px;top:${r/2+1}px;text-align:center;font-size:11px;font-weight:700;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff">${i+1}.${esc(o.t.replace(/^.+?[区市]/,""))}</div>`:""}`})}).addTo(map)); });
+      html:`<div style="position:absolute;left:${-r/2}px;top:${-r/2}px;width:${r}px;height:${r}px;border-radius:50%;background:${DC};border:2px solid #fff;color:#fff;font-weight:800;font-size:${Math.max(11,r*0.45)}px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.4)">${o.n}</div>${i<8?`<div style="position:absolute;left:-60px;width:120px;top:${r/2+1}px;text-align:center;font-size:11px;font-weight:700;color:#222;text-shadow:0 0 3px #fff,0 0 3px #fff">${i+1}.${esc(o.t.replace(/^.+?[区市]/,""))}</div>`:""}`})}).addTo(map)); });
   if(D.from){ pts.push(D.from); destLayers.push(L.circleMarker(D.from,{radius:9,color:"#fff",weight:2,fillColor:"#1d4ed8",fillOpacity:1,interactive:false}).addTo(map)); }
   try{ map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:14}); }catch(e){}
 }
