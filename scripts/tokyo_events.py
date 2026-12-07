@@ -521,9 +521,52 @@ def funasei():
                           t, _add(t, 165), "クルーズ", "屋形船 船清（公式サイト）", "https://www.funasei.com/cal/"))
     return out
 
+# 船宿が自社サイトに埋め込んで公開している Googleカレンダー（乗合船スケジュール）の iCal 配信
+def gcal_ics(cid):
+    from urllib.parse import quote
+    s = get("https://calendar.google.com/calendar/ical/" + quote(cid) + "/public/basic.ics")
+    s = s.replace("\r\n", "\n").replace("\n ", "")
+    out = []
+    for b in re.findall(r"BEGIN:VEVENT\n(.*?)END:VEVENT", s, flags=re.S):
+        if "\nRRULE:" in "\n" + b: continue   # 繰り返し予定（「毎週募集中」等）は使わない
+        m = re.search(r"^DTSTART(?:;VALUE=DATE)?:(\d{8})\s*$", b, flags=re.M)
+        su = re.search(r"^SUMMARY:(.*)$", b, flags=re.M)
+        if m and su: out.append((iso(m[1][:4], m[1][4:6], m[1][6:]), nk(su[1].replace("\\,", ","))))
+    return out
+
+def amisei():
+    out = []; seen = set()
+    for d, su in gcal_ics("calendar@amisei.com"):
+        m = re.match(r"^(\d{1,2}):(\d{2})\s*(.*)$", su)
+        if not m or d < KEEP_FROM.isoformat(): continue
+        st = m[3]
+        if "満席" in st: st = "満席"
+        elif "決定" in st: st = "出船決定・空席あり"
+        elif "応募待ち" in st: st = "募集中"
+        else: continue
+        t = hhmm(m[1], m[2])
+        if (d, t) in seen: continue
+        seen.add((d, t))
+        out.append(ev(d, f"乗合屋形船：船宿あみ清（{st}）", "浅草屋形船 船宿あみ清（雷門）", "台東区雷門", t, "",
+                      "クルーズ", "船宿あみ清（公式サイトの乗合船スケジュール）", "https://amisei.com/schedule/"))
+    return out
+
+def nakakin():
+    # 「出船決定日」カレンダーのみ使う（「募集中」は毎日の繰り返し予定、「満員御礼」は時刻がないため）
+    out = []; seen = set()
+    for d, su in gcal_ics("3j1ap0il9cguulme6b17mgmu8c@group.calendar.google.com"):
+        m = re.match(r"^出船決定日?\s*(\d{1,2}):(\d{2})", su)
+        if not m or d < KEEP_FROM.isoformat(): continue
+        t = hhmm(m[1], m[2])
+        if (d, t) in seen: continue
+        seen.add((d, t))
+        out.append(ev(d, "乗合屋形船：船宿中金（出船決定）", "船宿 中金（東品川）", "品川区東品川", t, _add(t, 150),
+                      "クルーズ", "船宿中金（公式サイトの乗合船運航カレンダー）", "https://nakakin.com/passenger/"))
+    return out
+
 def yakata():
     r = []
-    for fn in (tsurishin, funasei):
+    for fn in (tsurishin, funasei, amisei, nakakin):
         try: x = fn(); log("  ", fn.__name__, len(x)); r += x
         except Exception as e: log("  ", fn.__name__, "FAILED", e)
     return r
