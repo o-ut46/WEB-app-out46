@@ -273,8 +273,9 @@ table.cmp td.n{white-space:nowrap;padding-left:10px}
 .t3.on{color:var(--ink);border-bottom-color:var(--c)}
 .t3.off{opacity:.45}
 .t3 .ck{flex:none;width:16px;height:16px;border-radius:4px;border:2px solid var(--c);background:var(--c);color:#fff;font-size:11px;line-height:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;position:relative}
-.t3 .ck::after{content:"";position:absolute;inset:-12px -8px}
+.t3 .ck::after{content:"";position:absolute;inset:-10px -3px}
 .t3.off .ck{background:transparent}
+@media (max-width:700px){ .t3 .ck::after{inset:-6px 0} .lv-bot .t3.ag{gap:3px} }
 .ted{border-left:4px solid var(--c);padding:10px 0 0 10px;margin-top:8px}
 .ted .btn{padding:5px 10px;min-height:32px;font-size:calc(13px*var(--fs,1));border-radius:8px}
 .ted .rg .btn{padding:5px 8px}.ted .rg,.ted .pre{margin-top:5px;gap:4px}
@@ -282,6 +283,9 @@ table.cmp td.n{white-space:nowrap;padding-left:10px}
 .wdc.hb{font-size:calc(11px*var(--fs,1));letter-spacing:-.5px}.wdc.hb.on{color:var(--red)}.wdc.hs{border-style:dashed}.wdc.hs.on{border-style:solid;background:var(--solid);color:#fff}
 .rg{display:flex;align-items:center;gap:6px;margin-top:8px}.rg .btn{flex:1;padding:10px 8px}.rg span{color:var(--sub)}
 .pre{display:flex;gap:6px;margin-top:8px}
+.rg1{display:flex;align-items:center;gap:4px}
+.rg1 .btn{flex:1;min-width:0;padding:6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(13px*min(var(--fs,1),1.2))}
+.rg1 .u{flex:.6}.rg1 .rk{flex:1.1}.rg1 span{color:var(--sub);flex:none}
 .pchip,.tg{border:1px solid var(--line2);background:var(--field);border-radius:999px;padding:7px 10px;font-size:calc(13px*var(--fs,1));font-weight:600;color:var(--sub)}
 .pchip{flex:1}
 .pchip.on,.tg.on{background:var(--solid);color:#fff;border-color:var(--ink)}
@@ -1735,8 +1739,8 @@ function rkpSheet(i){
   const L=renkyuList(yy).filter(x=>x.from<=today).sort((a,b)=>b.from.localeCompare(a.from));
   const cnt=x=>all.filter(d=>d>=x.from&&d<=x.to).length;
   openSheet(`集計${i+1}：連休を選ぶ`,`<div class="muted" style="line-height:1.6">選んだ連休の期間で集計します（曜日・祝日のボタンも効きます）。かっこ内は日報のある乗務の数です。連休の名前や期間は設定で直せます。</div>`,
-    [...L.map(x=>{ const c=cnt(x); return {label:`🏖 ${rkYLabel(x)}（${c}乗務）`,cls:t.rkp===x.id?"":"sub",fn:()=>{ t.rkp=x.id; t.dp=null; saveAg(); renderSummary(); }}; }),
-     ...(t.rkp?[{label:"連休を使わない（年・月などで集計）",cls:"sub",fn:()=>{ t.rkp=null; saveAg(); renderSummary(); }}]:[]),
+    [...(t.rkp?[{label:"連休を使わない（年・月などで集計）",cls:"sub",fn:()=>{ t.rkp=null; saveAg(); renderSummary(); }}]:[]),
+     ...L.map(x=>{ const c=cnt(x); return {label:`🏖 ${rkYLabel(x)}（${c}乗務）`,cls:t.rkp===x.id?"":"sub",fn:()=>{ t.rkp=x.id; t.dp=null; saveAg(); renderSummary(); }}; }),
      {label:"やめる",cls:"ghost"}]);
 }
 function tabLabel(i){ const t=ag.tabs[i]; return tabPeriod(t)+(t.auto?"":tabWdLabel(t)); }
@@ -1797,29 +1801,24 @@ function renderTabEditor(i){
     return `<div class="ted" style="--c:${c}"><div style="font-size:calc(15px*var(--fs,1));font-weight:800">🔄 自動：${esc(autoTitle(t))}</div>
       <div class="muted" style="line-height:1.6;margin:4px 0 8px">${esc(tabPeriod(t))}。${t.auto==="today"?"毎日、その日の曜日に合わせて自動で切り替わります（祝日は祝日だけを集計）。":t.auto==="month"?"設定の「締め日」（変則月も含む）で区切った、今日を含む月を集計します。締め日を過ぎると次の月に切り替わります。":"昨日までの日数で数え、毎日自動で切り替わります（今日の分は入りません）。"}<br>${n}乗務が対象</div>
       <div class="row"><button class="btn ghost sm" data-act="copy">📋 コピー</button></div></div>`; }
+  // 単位・連休・期間を1列に並べる（曜日の列はそのまま）
+  const rp=rkpOf(t), dim=rp?' style="opacity:.45"':"";
   let range="";
-  if(t.unit==="year"){
-    const y0=t.y0||new Date().getFullYear(), y1=t.y1||y0;
-    range=`<div class="rg"><button class="btn ghost" data-act="y0">${y0}年 ▼</button><span>〜</span><button class="btn ghost" data-act="y1">${y1}年 ▼</button></div>`;
-  } else if(t.unit==="month"){
-    const [a,b]=monthRange(t);
-    range=`<div class="pre">${Object.entries(PRESETS).map(([k,v])=>`<button class="pchip ${t.preset===k?"on":""}" data-pre="${k}">${v[0]}</button>`).join("")}</div>
-      <div class="rg"><button class="btn ghost" data-act="m0">${ymJp(a,true)} ▼</button><span>〜</span><button class="btn ghost" data-act="m1">${ymJp(b,true)} ▼</button></div>`;
-  } else if(t.unit==="week"){
-    range=`<div class="rg"><button class="btn ghost" data-act="week" style="flex:1">${esc(tabPeriod(t))} ▼</button></div>`;
-  } else {
-    range=`<div class="rg"><button class="btn ghost" data-act="day" style="flex:1">${esc(tabPeriod(t))} ▼</button></div>`;
-  }
-  const rp=rkpOf(t);
-  range=`<div class="rg"><button class="btn ${rp?"":"ghost"}" data-act="rkp" style="flex:1">🏖 ${rp?esc(rkYLabel(rp)):"過去の連休から選ぶ"} ▾</button></div>`+(rp?range.replace(/class="(rg|pre)"/g,'class="$1" style="opacity:.45"'):range);
+  if(t.unit==="year"){ const y0=t.y0||new Date().getFullYear(), y1=t.y1||y0;
+    range=`<button class="btn ghost" data-act="y0"${dim}>${y0}年 ▼</button><span${dim}>〜</span><button class="btn ghost" data-act="y1"${dim}>${y1}年 ▼</button>`; }
+  else if(t.unit==="month"){ const [ma,mb]=monthRange(t);
+    range=t.preset?`<button class="btn ghost" data-act="m0" style="flex:2${rp?";opacity:.45":""}">${PRESETS[t.preset][0]} ▼</button>`
+      :`<button class="btn ghost" data-act="m0"${dim}>${ymJp(ma,true)} ▼</button><span${dim}>〜</span><button class="btn ghost" data-act="m1"${dim}>${ymJp(mb,true)} ▼</button>`; }
+  else range=`<button class="btn ghost" data-act="${t.unit==="week"?"week":"day"}" style="flex:2${rp?";opacity:.45":""}">${esc(tabPeriod({...t,rkp:null}))} ▼</button>`;
   return `<div class="ted" style="--c:${c}">
-    <div class="row" style="align-items:center">
-      <button class="btn ghost" data-act="unit" style="flex:1">単位：${UNITS[t.unit]} ▼</button>
+    <div class="rg1">
+      <button class="btn ghost u" data-act="unit">${UNITS[t.unit]} ▼</button>
+      <button class="btn ${rp?"":"ghost"} rk" data-act="rkp"${rp?' style="flex:4;justify-content:flex-start"':""}>🏖 ${rp?esc(rkYLabel(rp)):"連休"} ▾</button>
+      ${rp?"":range}
     </div>
-    ${range}
     <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))?"on":""}" data-act="hol" title="祝日の曜日を選ぶ">祝日 ▾</button></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
-      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは下の□でオン／オフ</span>
+      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは下の□でオン／オフ${rp?"・年や月に戻すときは連休のボタンから":""}</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
     </div></div>`;
 }
@@ -1905,7 +1904,7 @@ function renderSummary(){
         [{label:"これにする",keep:true,fn:()=>{ t.title=($("#agTitle").value||"").trim().slice(0,20); closeSheet(); upd(); }},{label:"やめる",cls:"ghost"}]); setTimeout(()=>{ try{ $("#agTitle").focus(); }catch(e){} },50); }
     else if(a==="y0") pickSheet("いつから（年）",ys,String(t.y0||""),k=>{ t.y0=+k; if(!t.y1||+t.y1<+k) t.y1=+k; upd(); });
     else if(a==="y1") pickSheet("いつまで（年）",ys,String(t.y1||""),k=>{ t.y1=+k; if(!t.y0||+t.y0>+k) t.y0=+k; upd(); });
-    else if(a==="m0") pickSheet("いつから（月）",ms,monthRange(t)[0],k=>{ const b2=monthRange(t)[1]; t.preset=null; t.m0=k; t.m1= b2<k?k:b2; upd(); });
+    else if(a==="m0") pickSheet("いつから（月）",[...Object.entries(PRESETS).map(([k,v])=>["pre:"+k,v[0]+"（今月まで）"]),...ms],t.preset?"pre:"+t.preset:monthRange(t)[0],k=>{ if(k.startsWith("pre:")){ t.preset=k.slice(4); upd(); return; } const b2=monthRange(t)[1]; t.preset=null; t.m0=k; t.m1= b2<k?k:b2; upd(); });
     else if(a==="m1") pickSheet("いつまで（月）",ms,monthRange(t)[1],k=>{ const a2=monthRange(t)[0]; t.preset=null; t.m1=k; t.m0= a2>k?k:a2; upd(); });
     else if(a==="week") pickSheet("週を選ぶ（日〜土）",ws,t.week,k=>{ t.week=k; upd(); });
     else if(a==="day") pickSheet("日を選ぶ",dsList,t.day,k=>{ t.day=k; upd(); });
