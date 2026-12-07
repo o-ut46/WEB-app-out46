@@ -1386,6 +1386,44 @@ const isSnow = w => !!w && ((w[4]!=null && w[4]>0) || (w[5]!=null && w[5]>0) || 
 // 小雨＝気象庁の予報用語「数時間続いても雨量が1mmに達しないくらいの雨」
 const wxCond = w => !w ? null : isSnow(w) ? "snow" : (w[0]!=null && w[0]>=1) ? "rain" : "dry";
 // 天気ごとの「1時間あたりの乗車回数」：乗務していた時間（1時間ごと）を天気で分け、その時間の乗車回数を時間数で割る
+// 天候比較：天気ごとの乗務時間・乗車回数・売上（全体と時間帯ごと）
+const WXC={dry:["☀ 晴れ・くもり・小雨","#16a34a"],rain:["☔ 雨（1時間1mm以上）","#0ea5e9"],snow:["❄ 雪（降雪・積雪あり）","#64748b"]};
+function wxSummary(dates){
+  const z=()=>({h:0,n:0,f:0}), T={dry:z(),rain:z(),snow:z()}, B=BAND_DEF.map(()=>({dry:z(),rain:z(),snow:z()}));
+  for(const d of dates){ const r=reports[d], s=summarize(r), base=tmin(r.departTime); if(base==null||s.bind==null) continue;
+    for(let off=0; off<s.bind; off+=60){ const m=base+off, date=m>=1440?addDays(r.date,1):r.date; const c=wxCond(wxAt(date, Math.floor((m%1440)/60)+1)); if(!c) continue;
+      T[c].h++; const b=bandOf(m); if(b>=0) B[b][c].h++; }
+    for(const x of r.rides||[]){ const ch=calHour(r,x.on); if(!ch) continue; const c=wxCond(wxAt(ch.date,ch.h)); if(!c) continue;
+      T[c].n++; T[c].f+=x.fare||0; const b=bandOf(tmin(x.on)??0); if(b>=0){ B[b][c].n++; B[b][c].f+=x.fare||0; } } }
+  return {T,B};
+}
+function wxCompareSheet(){
+  if(!hasWx()){ toast("天気のデータがまだありません"); return; }
+  const tabs=ag.tabs.map((tb,k)=>tb.on?k:null).filter(k=>k!=null);
+  const uni=[...new Set(tabs.flatMap(k=>tabDates(ag.tabs[k])))];
+  const view=k=>{ const ds = k==="all" ? uni : tabDates(ag.tabs[k]); const {T,B}=wxSummary(ds), cs=Object.keys(WXC).filter(c=>T[c].h);
+    if(!cs.length) return `<div class="muted" style="padding:10px 0">この集計には天気の分かる乗務がありません。</div>`;
+    const pr=(o)=>o.h?Math.round(o.n/o.h*100)/100:null, yh=o=>o.h?Math.round(o.f/o.h):null, av=o=>o.n?Math.round(o.f/o.n):null;
+    const base=T.dry.h?T.dry:null, diff=(v,b)=>b==null||v==null||!b?"":`<br><small style="color:${v>=b?"#16a34a":"#dc2626"}">${v>=b?"+":""}${Math.round((v/b-1)*100)}%</small>`;
+    let h=`<table class="cmp"><tr><th></th>${cs.map(c=>`<th style="color:${WXC[c][1]}">${WXC[c][0]}</th>`).join("")}</tr>
+      <tr><td>乗務していた時間</td>${cs.map(c=>`<td class="n">${T[c].h}時間</td>`).join("")}</tr>
+      <tr><td>乗車回数</td>${cs.map(c=>`<td class="n">${T[c].n}回</td>`).join("")}</tr>
+      <tr><td><b>1時間あたり乗車回数</b></td>${cs.map(c=>`<td class="n"><b>${pr(T[c])??"—"}回</b>${c!=="dry"&&base?diff(pr(T[c]),pr(base)):""}</td>`).join("")}</tr>
+      <tr><td><b>1時間あたり売上</b></td>${cs.map(c=>`<td class="n"><b>${yh(T[c])!=null?yen(yh(T[c]))+"円":"—"}</b>${c!=="dry"&&base?diff(yh(T[c]),yh(base)):""}</td>`).join("")}</tr>
+      <tr><td>平均単価</td>${cs.map(c=>`<td class="n">${av(T[c])!=null?yen(av(T[c]))+"円":"—"}${c!=="dry"&&base?diff(av(T[c]),av(base)):""}</td>`).join("")}</tr></table>`;
+    h+=`<div style="font-weight:700;margin:12px 0 4px">時間帯ごとの1時間あたり売上</div><table class="cmp"><tr><th></th>${cs.map(c=>`<th style="color:${WXC[c][1]}">${WXC[c][0].split("（")[0]}</th>`).join("")}</tr>
+      ${BAND_DEF.map(([nm,a,b],i)=>`<tr><td>${nm}<small class="muted">（${a}〜${b}時）</small></td>${cs.map(c=>{ const o=B[i][c]; return `<td class="n">${o.h?`${yen(Math.round(o.f/o.h))}円<br><small class="muted">${Math.round(o.n/o.h*10)/10}回/時・${o.h}時間</small>`:"—"}</td>`; }).join("")}</tr>`).join("")}</table>`;
+    return h; };
+  const opts=[["all",`比較に使っている集計すべて（${uni.length}乗務・同じ日は1回）`],...tabs.map(k=>[String(k),`${agName(k)}（${tabDates(ag.tabs[k]).length}乗務）`])];
+  let cur="all";
+  const draw=()=>{ $("#wxcBody").innerHTML=view(cur==="all"?"all":+cur); $("#wxcSel").textContent=(opts.find(o=>o[0]===cur)||opts[0])[1]+" ▼"; };
+  openSheet("🌦 天候比較",`<button class="btn ghost sm" id="wxcSel" style="width:100%;margin-bottom:8px"></button><div id="wxcBody" class="scroll"></div>
+    <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:8px">乗務していた時間を1時間ずつ、その時間の天気（気象庁「過去の気象データ」東京の1時間ごとの値）で分けて比べています。小雨＝1時間の雨量1mm未満（気象庁の予報用語「数時間続いても雨量が1mmに達しないくらいの雨」）、雨＝1mm以上、雪＝降雪または積雪がある時間。％は「晴れ・くもり・小雨」と比べた増減です。時間数が少ないうちは数字がぶれます。</div>`,[{label:"閉じる",cls:"ghost"}]);
+  $("#wxcSel").onclick=()=>{ const prev=cur; pickSheet("どの集計で比べるか",opts,cur,k=>{ cur=k; setTimeout(wxCompareSheetKeep,0); }); };
+  const wxCompareSheetKeep=()=>{ wxCompareSheet.cur=cur; wxCompareSheet(); };
+  if(wxCompareSheet.cur!=null){ cur=wxCompareSheet.cur; wxCompareSheet.cur=null; }
+  draw();
+}
 function wxRates(dates, axis, order){
   const G = axis==="wday" ? 9 : 24, z=()=>Array(G).fill(0);
   const sl={dry:z(),rain:z(),snow:z()}, rd={dry:z(),rain:z(),snow:z()};
@@ -1802,6 +1840,7 @@ function renderSummary(){
     <div class="row" style="margin-bottom:4px;flex-wrap:nowrap">
       <button class="btn ghost sm" id="agMetric" style="flex:1.3">${METRICS[metric]} ▼</button>
       <button class="btn ghost sm" id="agAxis" style="flex:1">${AXES[axis]} ▼</button>
+      <button class="btn ghost sm" id="agWxc" style="flex:.9" title="晴れ・雨・雪で稼ぎ方を比べる">🌦 天候比較</button>
       <button class="btn ${ag.rainLayer?"":"ghost"} sm" id="agRain" style="flex:.8" title="雨・雪の時間の分と、天気ごとの乗車回数を重ねる">☔❄ 天気${ag.rainLayer?"✓":""}</button>
     </div>
     <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(groups,series,metric,axis==="band",rl?(line=wxLine()):line):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
@@ -1820,6 +1859,7 @@ function renderSummary(){
    </div>`;
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
+  $("#agWxc").onclick=wxCompareSheet;
   $("#agRain").onclick=()=>{ if(!hasWx()){ toast("天気のデータがまだありません"); return; } ag.rainLayer=!ag.rainLayer; upd(); };
   $("#agAxis").onclick=()=>pickSheet("グラフの横軸",Object.entries(AXES),axis,k=>{ ag.axis=k; upd(); });
   box.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; t.wd[k]=!wdOn(t,k); upd(); });
@@ -3562,6 +3602,7 @@ list:["集計一覧",`
 <li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか<b>直近3日・1週間・ひと月</b>（昨日まで）のボタンで選べます。曜日でも絞れます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）や、設定にある<b>連休</b>（GW・お盆・年末年始など）を選べます。連休を選ぶと、その期間だけを集計します。</li>
+<li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
 <li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨・雪の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量0.5mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
 <li>上のグラフの<b>黒い折れ線</b>は<b>乗車回数</b>です（右の目盛り）。比較に使っている集計の日報を全部合わせて数え、同じ日が複数の集計に入っていても1回だけ数えます。点をタップすると回数と1乗務あたりの回数が出ます。</li>
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
