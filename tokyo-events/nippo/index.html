@@ -236,6 +236,13 @@ header h1{white-space:nowrap;min-width:0}.verb{white-space:nowrap}@media (max-wi
 .hlp h3{font-size:calc(14px*var(--fs,1));margin:12px 0 4px}.hlp{line-height:1.7;font-size:calc(13px*var(--fs,1))}.hlp ul{margin:0;padding-left:1.2em}.hlp .upd{background:var(--chip);border-radius:8px;padding:6px 10px;margin-top:4px}
 .hndpop{position:absolute;left:10px;bottom:12px;z-index:550;border:0;border-radius:12px;background:rgba(27,30,36,.9);color:#fff;padding:6px 10px;font-size:calc(12px*var(--fs,1));line-height:1.3;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
+.navpop{bottom:calc(20px + 3.4em*var(--fs,1));background:#0f6e5c;font-size:calc(15px*var(--fs,1));font-weight:800;padding:9px 14px}
+.navc{border-left:5px solid var(--c);background:var(--chip);border-radius:10px;padding:8px 10px;margin-top:6px}
+.navh{display:flex;align-items:baseline;gap:6px;font-size:calc(16px*var(--fs,1))}.navh .navk{margin-left:auto;font-weight:800;color:var(--c);font-size:calc(14px*var(--fs,1))}
+.navm{margin-top:2px;font-size:calc(13px*var(--fs,1))}.navm small{color:var(--sub);margin-left:4px}
+.navr{font-size:calc(12px*var(--fs,1));line-height:1.5;margin-top:2px}
+.navhr{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}.navhr div{background:var(--chip);border-radius:8px;padding:5px 2px;text-align:center;display:flex;flex-direction:column;font-size:calc(12px*var(--fs,1))}
+.navhr div.on{outline:2px solid #e8590c}.navhr b{font-size:calc(12px*var(--fs,1))}
 .hsl{width:100%;border-collapse:collapse;font-size:calc(13px*var(--fs,1))}.hsl th,.hsl td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:right;white-space:nowrap}.hsl th:first-child,.hsl td:first-child{text-align:left}.hsl tr.hot td{background:rgba(192,57,43,.12);font-weight:700}.hsl small{color:var(--sub);font-weight:400}
 .mapzoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .mapzoom button{width:40px;height:40px;border-radius:10px;border:0;background:var(--field);box-shadow:0 1px 3px rgba(0,0,0,.2);font-size:calc(20px*var(--fs,1));font-weight:700;color:var(--ink)}
@@ -508,6 +515,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="mapclock play-only"><div id="mapCDate">--/--</div><b id="mapClock">--:--:--</b><div><span id="mapState"></span>　<span id="mapElapsed"></span></div></div>
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
+      <button class="hndpop navpop biz-only" id="bizNav" type="button">🧭 次どこ？</button>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button></div>
@@ -3674,6 +3682,14 @@ map:["地図",`
 <li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
+<h3>🧭 次どこ？（営業ナビ）</h3><ul>
+<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li>
+<li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
+<li><b>🔁 この辺りで降ろした後</b>：今いる辺りで今の時間帯に降ろした後、次のお客さんまでの時間（中央値）、近くで乗せられた割合、次に乗せた場所を出します。</li>
+<li><b>⏱ これからの稼ぎどき</b>：これから6時間の、時間ごとの1乗務あたり売上（同じ曜日の種類）。いちばん多い時間を枠で囲みます。</li>
+<li><b>🤖 AIに作戦を聞く</b>：上の数字と、イベント・羽田の到着便をClaudeに渡して、これから2〜3時間の動き方を短く提案してもらいます（Claude版か、APIキーを入れたGitHub版）。</li>
+<li>現在地はGPS（ホーム画面のGitHub版）で決めます。GPSがないときは「📍 いる場所を選ぶ」で町を選べます。天気は観測があれば自動、なければ「☔ 天気」で選べます。</li>
+<li>空車で流した道や他の車の多さは日報にないので入っていません。日報が増えるほど当たりやすくなります。運転中は操作しないでください。</li></ul>
 <h3>営業モードの表示</h3><ul>
 <li>🎫 緑の吹き出し：3時間以内に終わる今日のイベント。タップで詳細。</li>
 <li>✈ 左下の羽田ボタン：今から1時間の羽田の到着便数（国内・国際）と乗客の目安。タップで1時間ごとの時間帯の表が出ます。1時間に10便以上の時間帯があると、ポップアップでお知らせします（1時間に1回まで）。</li>
@@ -4055,6 +4071,160 @@ function hsCheck(){
     `<div style="line-height:1.8;font-size:calc(14px*var(--fs,1))">${hot.map(o=>`<div class="evhit" style="margin-bottom:6px"><b>${hsHM(o.a)}〜${hsHM(o.b)}</b><br>国内線 <b>${o.D}便</b>${o.kD?`　乗客 約${o.pD.toLocaleString()}人`:""}<br>国際線 <b>${o.I}便</b>${o.kI?`　乗客 約${o.pI.toLocaleString()}人`:""}</div>`).join("")}</div>`+hsNote(),
     [{label:"これからの時間帯を見る",cls:"sub",fn:hsSheet},{label:"閉じる",cls:"ghost"}]);
 }
+/* ---------- 🧭 次どこ？（営業ナビ）----------
+   ① 過去の日報から、いまの時刻・曜日の種類（平日／土日祝）・天気・現在地に合わせて、行くと良いエリアを計算する（端末の中だけで計算）
+   ② その数字に、イベント・羽田の到着便を合わせて、Claudeに今日の動き方を考えてもらう */
+const NAV_SPEED=18;   // 都内の平均の走行速度（km/時）の目安
+function kmLL(a,b){ const R=6371, r=x=>x*Math.PI/180, dLa=r(b[0]-a[0]), dLo=r(b[1]-a[1]);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+const navDayType=d=>(holiday(d)||[0,6].includes(wday(d)))?"hol":"wk";
+const circ=(a,b)=>{ const x=((a-b)%1440+1440)%1440; return Math.min(x,1440-x); };
+function navCovers(r,T){ const a=tmin(r.departTime), b=tmin(r.returnTime);
+  if(a!=null&&b!=null){ const dur=((b-a)%1440+1440)%1440||1440; return ((T-a)%1440+1440)%1440<=dur; }
+  const ms=(r.rides||[]).map(x=>tmin(x.on)).filter(m=>m!=null); return ms.some(m=>circ(m,T)<=90); }
+// 全部の乗車を、使いやすい形に（町・位置・時刻・曜日の種類・天気）
+function navRides(){
+  const out=[]; const today=iso(new Date());
+  for(const d of Object.keys(reports).filter(byName).sort()){ const r=reports[d], rs=(r.rides||[]).slice().sort((a,b)=>rel(a.on,tmin(r.departTime)??0)-rel(b.on,tmin(r.departTime)??0));
+    rs.forEach((x,i)=>{ const m=tmin(x.on); if(m==null) return; const ch=calHour(r,x.on); const cd=ch?ch.date:d;
+      const fa=normAddr(x.from), ta=normAddr(x.to);
+      out.push({d,r,x,i,next:rs[i+1]||null,m,off:tmin(x.off),dt:navDayType(cd),wx:ch?wxCond(wxAt(ch.date,ch.h)):null,
+        ft:townOf(fa)||"", tt:townOf(ta)||"", fp:geo[fa]||null, tp:geo[ta]||null, fare:+x.fare||0, km:+x.km||0,
+        age:Math.max(0,(Date.parse(today)-Date.parse(d))/864e5)}); }); }
+  return out;
+}
+// 町の位置（乗せた住所の位置の平均。なければ丁目の位置）
+function navTownPos(R){ const by={};
+  for(const o of R){ for(const [t,p] of [[o.ft,o.fp],[o.tt,o.tp]]){ if(!t||!p) continue; const b=by[t] ||= {la:0,lo:0,n:0}; b.la+=p[0]; b.lo+=p[1]; b.n++; } }
+  const P={}; for(const [t,b] of Object.entries(by)) P[t]=[b.la/b.n,b.lo/b.n];
+  return t=>P[t]||townLL(t)||null; }
+// いまの天気：今日のその時間の観測（あれば）か、自分で選んだもの
+function navNowWx(){ if(mp.navWx&&mp.navWx!=="auto") return mp.navWx; const t=new Date(); const w=wxAt(iso(t),t.getHours()||24); return wxCond(w)||null; }
+function navHere(R, pos){
+  if(mp.navHere) return {town:mp.navHere, p:pos(mp.navHere), by:"pick"};
+  if(gps&&gps.pos&&Date.now()-gps.at<10*60000){ let best=null; const ts=new Set(R.flatMap(o=>[o.ft,o.tt]).filter(Boolean));
+    for(const t of ts){ const p=pos(t); if(!p) continue; const k=kmLL(gps.pos,p); if(!best||k<best.k) best={town:t,k}; }
+    return {town:best&&best.k<=2?best.town:null, p:gps.pos, by:"gps", acc:gps.acc}; }
+  return null;
+}
+function navCalc(opt={}){
+  const R=navRides(), pos=navTownPos(R), now=new Date(), T=(opt.T??(now.getHours()*60+now.getMinutes())), WIN=90;
+  const dtNow=navDayType(bizToday()), wxNow=navNowWx(), here=navHere(R,pos);
+  const wOf=o=>(o.dt===dtNow?1:0.35)*(wxNow&&o.wx?(o.wx===wxNow?1:0.5):0.8)*(o.age<=60?1:o.age<=365?0.8:0.6);
+  // その時間に乗務していた日（分母）
+  let act=0, actN=0; for(const d of Object.keys(reports).filter(byName)){ const r=reports[d]; if(!navCovers(r,T)) continue; const cd=navDayType(d), age=(Date.parse(iso(now))-Date.parse(d))/864e5;
+    act+=(cd===dtNow?1:0.35)*(age<=60?1:age<=365?0.8:0.6); actN++; }
+  act=Math.max(act,1);
+  // ① これからの90分で乗せた町
+  const by={};
+  for(const o of R){ if(!o.ft) continue; const dl=((o.m-T)%1440+1440)%1440; if(dl>=WIN) continue; const w=wOf(o)*(1-dl/(WIN*2));
+    const b=by[o.ft] ||= {t:o.ft,w:0,n:0,f:0,fw:0,long:0,hnd:0,pk:0,ex:[]}; b.w+=w; b.n++; b.fw+=o.fare*w; b.f+=o.fare; if(o.fare>=5000) b.long++; if(/空港/.test(o.tt)) b.hnd++; if(o.x.pickup) b.pk++; if(b.ex.length<4) b.ex.push(o); }
+  const pk=(typeof bizPickups==="function")?bizPickups(T):[];
+  let hs=null; try{ hs=hd&&hd.data?hsSlots(2):null; }catch(e){}
+  const areas=Object.values(by).map(b=>{ const avg=b.w?b.fw/b.w:0, rate=Math.min(1,b.w/act), ev=rate*avg; const p=pos(b.t);
+    const km=here&&here.p&&p?kmLL(here.p,p)*1.3:null, min=km!=null?Math.round(km/NAV_SPEED*60):null;
+    const evs=pk.filter(s=>s.w===wardOf(b.t)).slice(0,2);
+    const hn=/羽田空港/.test(b.t)&&hs?hs[0].D+hs[0].I:null;
+    const score=ev*(min!=null?Math.exp(-min/45):1)*(evs.length?1.15:1)*(hn!=null&&hn>=HS_ALERT?1.2:1);
+    return {...b,avg:Math.round(avg),rate,ev:Math.round(ev),p,km:km!=null?Math.round(km*10)/10:null,min,evs,hn,score}; })
+    .filter(a=>a.n>=1).sort((a,b)=>b.score-a.score);
+  // ② この辺りで降ろした後：次の乗車まで何分・どこで乗せたか（降ろした時刻が今の前後2時間）
+  let after=null;
+  if(here&&(here.town||here.p)){ const L=[];
+    for(const o of R){ if(!o.next) continue; const om=o.off??o.m; if(circ(om,T)>120) continue;
+      const near = here.town&&o.tt===here.town || (here.p&&o.tp&&kmLL(here.p,o.tp)<=1.2); if(!near) continue;
+      const nm=tmin(o.next.on); if(nm==null) continue; const gap=((nm-om)%1440+1440)%1440; if(gap>150) continue;
+      const nt=townOf(normAddr(o.next.from))||"（不明）", np=geo[normAddr(o.next.from)]||null;
+      L.push({gap, nt, nf:+o.next.fare||0, nk:here.p&&np?kmLL(here.p,np):null, pick:!!o.next.pickup}); }
+    if(L.length){ const g=L.map(o=>o.gap).sort((a,b)=>a-b), med=g[Math.floor(g.length/2)];
+      const nb={}; L.forEach(o=>{ const b=nb[o.nt] ||= {t:o.nt,n:0,g:[],f:0,k:[]}; b.n++; b.g.push(o.gap); b.f+=o.nf; if(o.nk!=null) b.k.push(o.nk); });
+      const near=L.filter(o=>o.nk!=null&&o.nk<=1.5);
+      after={n:L.length, med, nearShare:L.filter(o=>o.nk!=null).length?Math.round(near.length/L.filter(o=>o.nk!=null).length*100):null,
+        nearMed:near.length?near.map(o=>o.gap).sort((a,b)=>a-b)[Math.floor(near.length/2)]:null, pickShare:Math.round(L.filter(o=>o.pick).length/L.length*100),
+        next:Object.values(nb).map(b=>({t:b.t,n:b.n,med:b.g.sort((a,c)=>a-c)[Math.floor(b.g.length/2)],avg:Math.round(b.f/b.n),km:b.k.length?Math.round(b.k.reduce((s,x)=>s+x,0)/b.k.length*10)/10:null})).sort((a,b)=>b.n-a.n||a.med-b.med).slice(0,5)}; } }
+  // ③ これからの稼ぎどき：時間ごとの1乗務あたり売上（同じ曜日の種類）
+  const hours=[]; for(let k=0;k<6;k++){ const h=(Math.floor(T/60)+k)%24; let f=0,n=0,sh=0;
+    for(const d of Object.keys(reports).filter(byName)){ const r=reports[d]; if(navDayType(d)!==dtNow) continue; if(!navCovers(r,h*60+30)) continue; sh++;
+      for(const x of r.rides||[]){ const m=tmin(x.on); if(m!=null&&Math.floor(m/60)===h){ f+=+x.fare||0; n++; } } }
+    hours.push({h, sh, yen:sh?Math.round(f/sh):null, n:sh?Math.round(n/sh*10)/10:null}); }
+  return {T, dtNow, wxNow, here, areas, after, hours, act:actN, pk, hs, total:R.length};
+}
+const NAV_WX={dry:"晴れ・くもり",rain:"雨",snow:"雪"};
+function navReason(a){ const p=[];
+  p.push(`この時間帯に${a.n}回`); if(a.avg) p.push(`平均${yen(a.avg)}円`);
+  if(a.long) p.push(`5千円以上${a.long}回`); if(a.hnd) p.push(`空港行き${a.hnd}回`);
+  if(a.evs&&a.evs.length) p.push(`🎫 ${a.evs.map(s=>`${s.x}終演 ${s.e.t.slice(0,12)}`).join("・")}`);
+  if(a.hn!=null) p.push(`✈ 1時間で${a.hn}便`);
+  return p.join("・"); }
+function navSheet(){
+  if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
+  const go=async()=>{ if(!geoLoaded) await loadGeo(); const C=navCalc(); mp.navLast=C; navShow(C); };
+  go();
+}
+function navShow(C){
+  const top=C.areas.slice(0,3), hr=C.hours, best=hr.filter(o=>o.yen!=null).slice().sort((a,b)=>b.yen-a.yen)[0];
+  const here=C.here, hereTxt = !here ? "現在地が分かりません（下の「いる場所を選ぶ」で選べます）" : here.by==="gps" ? `📍 ${here.town?esc(here.town):"現在地"}${here.acc?`（精度 約${Math.round(here.acc)}m）`:""}` : `📍 ${esc(here.town)}（選んだ場所）`;
+  const card=(a,i)=>`<div class="navc" style="--c:${["#e8590c","#1f6fe0","#0e9f6e"][i]}"><div class="navh"><b>${i+1}. ${esc(townShort(a.t)||a.t)}</b><small class="muted">${esc(wardOf(a.t))}</small><span class="navk">${a.min!=null?`約${a.min}分・${a.km}km`:""}</span></div>
+    <div class="navm">期待値 <b>${yen(a.ev)}円</b><small>（乗せられる見込み${Math.round(a.rate*100)}%×平均${yen(a.avg)}円）</small></div>
+    <div class="muted navr">${navReason(a)}${a.n<3?"・回数が少ないので参考程度":""}</div></div>`;
+  const A=C.after;
+  const afterHtml = A ? `<div class="sec" style="margin-top:12px">🔁 この辺りで降ろした後（${A.n}回・今の前後2時間）</div>
+     <div style="line-height:1.7;font-size:calc(13px*var(--fs,1))">次のお客さんまで <b>中央値${A.med}分</b>${A.nearShare!=null?`・1.5km以内で乗せられたのは<b>${A.nearShare}%</b>${A.nearMed!=null?`（その場合${A.nearMed}分）`:""}`:""}・迎車${A.pickShare}%</div>
+     <table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">次に乗せた場所</th><th>回数</th><th>待ち</th><th>平均</th></tr>${A.next.map(b=>`<tr><td>${esc(b.t)}${b.km!=null?`<br><small class="muted">ここから約${b.km}km</small>`:""}</td><td class="n">${b.n}</td><td class="n">${b.med}分</td><td class="n">${yen(b.avg)}円</td></tr>`).join("")}</table>`
+    : here ? `<div class="muted" style="margin-top:10px;font-size:calc(12px*var(--fs,1))">この辺りで今の時間帯に降ろした記録はまだありません。</div>` : "";
+  const hrHtml=`<div class="sec" style="margin-top:12px">⏱ これからの稼ぎどき（${C.dtNow==="hol"?"土日祝":"平日"}・1乗務あたり）</div>
+    <div class="navhr">${hr.map(o=>`<div class="${best&&o===best?"on":""}"><small>${o.h}時台</small><b>${o.yen!=null?yen(o.yen)+"円":"—"}</b><small>${o.n!=null?o.n+"回":""}</small></div>`).join("")}</div>`;
+  const wxTxt=C.wxNow?NAV_WX[C.wxNow]:"天気不明";
+  openSheet("🧭 次どこ？",
+    `<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hm(C.T).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}・${wxTxt}${mp.navWx&&mp.navWx!=="auto"?"（選んだ天気）":""}　${hereTxt}</div>
+     <div class="sec" style="margin-top:8px">これから90分で行くと良いエリア</div>
+     ${top.length?top.map(card).join(""):`<div class="muted">この時間帯に乗せた記録がまだありません。</div>`}
+     ${afterHtml}${hrHtml}
+     <div id="navAi"></div>
+     <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">自分の日報（${C.total}乗車）から計算しています。同じ曜日の種類・同じ天気・最近の記録ほど重く数え、現在地から遠いほど割り引きます（直線×1.3、時速${NAV_SPEED}kmで移動時間を見積もり）。空車で流した道や他の車の多さは日報にないため入っていません。運転中は操作しないでください。</div>`,
+    [{label:"🤖 AIに作戦を聞く",keep:true,fn:()=>navAi(C)},
+     {label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:navPickHere},
+     {label:`☔ 天気：${mp.navWx&&mp.navWx!=="auto"?NAV_WX[mp.navWx]:"自動"}`,cls:"sub",keep:true,fn:()=>pickSheet("いまの天気",[["auto","自動（観測があれば）"],["dry","晴れ・くもり"],["rain","雨"],["snow","雪"]],mp.navWx||"auto",k=>{ mp.navWx=k; navSheet(); })},
+     {label:"閉じる",cls:"ghost"}]);
+}
+function navPickHere(){
+  const R=navRides(), cnt={}; R.forEach(o=>{ if(o.tt) cnt[o.tt]=(cnt[o.tt]||0)+1; if(o.ft) cnt[o.ft]=(cnt[o.ft]||0)+1; });
+  const L=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  openSheet("📍 いる場所を選ぶ",`<input type="search" id="navQ" placeholder="町名で探す（例：六本木、西新宿）" style="width:100%" enterkeyhint="search"><div id="navL" style="display:grid;gap:4px;margin-top:8px"></div>`,
+    [...(GPS_OK?[{label:"📍 GPSの現在地を使う",cls:"sub",fn:()=>{ mp.navHere=null; if(!gps.on){ gps.on=true; gpsSave("on"); gpsStart(); gpsButton(); } setTimeout(navSheet,gps.pos?0:2500); }}]:[]),{label:"やめる",cls:"ghost"}]);
+  const draw=()=>{ const q=destQNorm($("#navQ").value); $("#navL").innerHTML=L.filter(([t])=>!q||t.includes(q)).slice(0,30).map(([t,n])=>`<button class="btn sub" data-nh="${esc(t)}" style="justify-content:flex-start;padding:8px 10px">${esc(t)}<small class="muted" style="margin-left:6px">${n}回</small></button>`).join("");
+    $("#navL").querySelectorAll("[data-nh]").forEach(b=>b.onclick=()=>{ mp.navHere=b.dataset.nh; closeSheet(); navSheet(); }); };
+  $("#navQ").oninput=draw; draw();
+}
+// ② AIの作戦：計算した数字とイベント・羽田をClaudeに渡して、短い作戦を作ってもらう
+async function navAi(C){
+  const box=$("#navAi"); if(!box) return;
+  if(!sample){ box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">この画面ではAIが使えません。Claude版で開くか、設定でAPIキーを入れると使えます。</div>`; return; }
+  box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
+  box.scrollIntoView({behavior:"smooth",block:"nearest"});
+  const S={いま:`${hm(C.T).padStart(5,"0")}`,曜日の種類:C.dtNow==="hol"?"土日祝":"平日",天気:C.wxNow?NAV_WX[C.wxNow]:"不明",現在地:C.here?(C.here.town||"GPSのみ"):"不明",
+    行くと良いエリア:C.areas.slice(0,8).map(a=>({町:a.t,この時間帯の回数:a.n,乗せられる見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,期待値:a.ev,移動分:a.min,"5千円以上":a.long,空港行き:a.hnd,イベント:(a.evs||[]).map(s=>s.x+"終演 "+s.e.t)})),
+    降ろした後:C.after?{回数:C.after.n,次の乗車まで中央値分:C.after.med,"1.5km以内で乗せた割合":C.after.nearShare,迎車の割合:C.after.pickShare,次に乗せた場所:C.after.next}:null,
+    これからの時間ごとの1乗務あたり売上:C.hours.map(o=>({時:o.h,円:o.yen,回:o.n,乗務数:o.sh})),
+    "3時間以内に終わるイベント":(C.pk||[]).slice(0,8).map(s=>({区:s.w,終了:s.x,名前:s.e.t})),
+    羽田の到着便:C.hs?C.hs.map(o=>({時間帯:hsHM(o.a)+"〜"+hsHM(o.b),国内線:o.D,国際線:o.I,乗客:o.pD+o.pI||null})):null,
+    データ:`日報${Object.keys(reports).filter(byName).length}乗務・${C.total}乗車`};
+  const prompt=`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータは、この乗務員自身の過去の日報から計算した数字と、今日のイベント・羽田空港の到着便です。
+これをもとに、これから2〜3時間の動き方を日本語で提案してください。
+・最初に一言で結論（どこへ向かうか）。
+・続けて箇条書きで4〜6行：行く順番と時刻の目安、そこを選ぶ理由（数字を使う）、降ろした後の動き方、売上を伸ばすコツ。
+・データにないことは推測だと分かるように書く。回数が少ない数字は「参考程度」と書く。安全運転と法令順守に反することは勧めない。
+・運転の合間に読むので、全体で300字以内。見出しや記号の装飾は使わない（「・」の箇条書きだけ）。
+
+データ：
+${JSON.stringify(S)}`;
+  try{ const r=await sample(prompt,{modelTier:"default"}); const t=String((r&&r.text)||"").trim();
+    if(!$("#navAi")) return;
+    $("#navAi").innerHTML=`<div class="card navai" style="margin-top:10px;padding:10px 12px;background:var(--chip)"><div style="font-weight:800;margin-bottom:4px">🤖 AIの作戦（Claude）</div><div style="white-space:pre-wrap;line-height:1.7;font-size:calc(14px*var(--fs,1))">${esc(t)}</div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:6px">${new Date().toTimeString().slice(0,5)}に作成。提案は参考です。</div></div>`;
+  }catch(e){ if($("#navAi")) $("#navAi").innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">AIに聞けませんでした${e&&e.code==="rate_limited"?"（混み合っています。少し待ってください）":""}。</div>`; }
+}
+$("#bizNav").onclick=e=>{ e.stopPropagation(); navSheet(); };
+["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizNav").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 $("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizHnd").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 setInterval(()=>{ if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden) return; hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); hsBtn(); },30000);
