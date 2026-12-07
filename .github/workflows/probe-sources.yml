@@ -1,0 +1,21 @@
+name: Probe sources (temporary)
+on:
+  push:
+    branches: [probe-sources-1207]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: |
+          if [ -f probe_tmp/site_probe.py ]; then python3 probe_tmp/site_probe.py 2>&1 | tail -60; fi
+          if [ -n "$(cat probe_tmp/only.txt 2>/dev/null)" ]; then ONLY=$(cat probe_tmp/only.txt) python3 scripts/tokyo_events.py 2>&1 | tail -40; fi
+      - name: Push to probe branch
+        run: |
+          cd probe && git init -q && git checkout -q -b probe-sources-data && git add -A
+          git -c user.name=bot -c user.email=bot@example.com commit -qm probe
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-sources-data
