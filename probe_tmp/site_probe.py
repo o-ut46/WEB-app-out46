@@ -1,14 +1,14 @@
-# 一時的：候補ページの生HTMLを保存する
-import os, time, urllib.request
+# 一時的：船宿が公開しているGoogleカレンダー（乗合船スケジュール）の中身を確認する
+import os, time, urllib.request, urllib.parse
 UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1", "Accept-Language": "ja"}
-U = {"miuraya": "https://www.funayado-miuraya.co.jp/noriai/noriai.php", "tanakaya": "https://www.tanakaya.net/reserve/noriai.html",
-     "amisei": "https://amisei.com/schedule/", "nakakin": "https://nakakin.com/passenger/", "mizuha": "http://www.funaasobi-mizuha.jp/calendar/",
-     "zeal": "https://www.zeal.ne.jp/activity/", "miuraya_robots": "https://www.funayado-miuraya.co.jp/robots.txt", "nakakin_robots": "https://nakakin.com/robots.txt",
-     "amisei_robots": "https://amisei.com/robots.txt", "tanakaya_robots": "https://www.tanakaya.net/robots.txt"}
+C = {"amisei": "calendar@amisei.com", "nakakin1": "11qsfne7rfprehg14rnaft8svk@group.calendar.google.com",
+     "nakakin2": "3j1ap0il9cguulme6b17mgmu8c@group.calendar.google.com", "nakakin3": "17gu1323ctpb99bi81ldt1hu5o@group.calendar.google.com"}
+U = {k: "https://calendar.google.com/calendar/ical/" + urllib.parse.quote(v) + "/public/basic.ics" for k, v in C.items()}
+U["gcal_robots"] = "https://calendar.google.com/robots.txt"; U["amisei_calhtml"] = "https://amisei.com/calendar.html"
 os.makedirs("probe", exist_ok=True)
 for k, u in U.items():
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40) as r:
-            open(f"probe/{k}.html", "wb").write(r.read()); print(k, "ok")
-    except Exception as e: print(k, e)
+            open(f"probe/{k}.txt", "wb").write(r.read()); print(k, "ok")
+    except Exception as e: print(k, e); open(f"probe/{k}.err", "w").write(str(e))
     time.sleep(1)
