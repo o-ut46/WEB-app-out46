@@ -563,6 +563,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
           <input type="text" id="listSearch" class="t" placeholder="場所・日付で絞り込む" inputmode="search" style="flex:1;min-width:140px">
           <button class="btn sub" id="btnExport">書き出し</button>
           <button class="btn sub" id="btnImport">読み込み</button>
+          <button class="btn" id="btnSync">🔄 同期</button>
         </div>
         <div id="list"></div>
       </div>
@@ -713,9 +714,9 @@ function lsLoad(){ try{ reports = JSON.parse(localStorage.getItem(LS_KEY)||"{}")
 function lsSave(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(reports)); }catch(e){} }
 function col(){ return db.collection("data/users/"+uid); }
 
-async function saveReport(r){
+async function saveReport(r, keepTime){
   const body = JSON.parse(JSON.stringify(r)); delete body._orig;
-  body.updatedAt = new Date().toISOString();
+  if(!(keepTime && body.updatedAt)) body.updatedAt = new Date().toISOString();
   if(store==="db"){
     try{ await col().doc(r.date).set(body); }
     catch(e){
@@ -731,6 +732,7 @@ async function saveReport(r){
   if(store==="db") prefsPush();   // 日報と一緒に設定・集計設定も保存
 }
 async function deleteReport(date){
+  delMark(date);
   if(store==="db"){ await col().doc(date).delete(); }
   delete reports[date]; if(store!=="db") lsSave();
 }
@@ -2204,6 +2206,7 @@ let abT=null;
 function autoBackupSoon(){ if(!abOn()) return; clearTimeout(abT); abT=setTimeout(autoBackup,2500); }
 async function autoBackup(){
   abT=null; if(!abOn()||!Object.keys(reports).length) return;
+  if(!$("#sheetBg").hidden){ abT=setTimeout(autoBackup,1500); return; }   // 開いている画面を閉じてから
   const Z=await zipAllBlob();
   if(fsDirOK()){ const dir=await idbGet("dir");
     if(dir){ try{ let p=await dir.queryPermission({mode:"readwrite"}); if(p==="granted"){ await fsWrite(dir,Z.name,Z.blob); toast(`自動保存しました：${dir.name}／${Z.name}`); return; } }catch(e){} } }
@@ -2271,6 +2274,83 @@ async function importBackup(text, mode){
   if(pf){ saveAg(); saveSettings(); prefsPush(); }
   return {add,upd,skip,gn,pf};
 }
+/* ---------- GitHub版 ⇄ マッキー版（Claude版）の同期 ----------
+   2つは別の場所で動き、お互いのサイトにつなげない（Claude版は外につなげない決まり）ため、
+   「同期コード」をコピー→もう一方で貼り付け、でやり取りする。
+   ・日ごとに「最後に保存した時刻」を比べて、新しい方を残す（古いもので上書きしない）
+   ・消した日も「消した」記録を送るので、もう一方でも消える
+   ・前回送った後に変わった日だけ送る（速い）。「全部送る」もできる
+   ・設定・集計設定も、新しい方を残す */
+const SY_SENT="out-nippo-sync-sent", SY_TAG="KTMSYNC1:";
+function delMap(){ try{ return JSON.parse(localStorage.getItem("out-nippo-del")||"{}"); }catch(e){ return {}; } }
+function delMark(d){ const m=delMap(); m[d]=new Date().toISOString(); try{ localStorage.setItem("out-nippo-del",JSON.stringify(m)); }catch(e){} try{ prefsTouch(); }catch(e){} }
+const myName=()=>IS_PAGES?"GitHub版":"マッキー版";
+async function gz(str){ try{ const cs=new CompressionStream("gzip"); const b=await new Response(new Blob([str]).stream().pipeThrough(cs)).arrayBuffer(); let bin=""; const u=new Uint8Array(b); for(let i=0;i<u.length;i+=0x8000) bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return "z"+btoa(bin); }catch(e){ return "j"+btoa(unescape(encodeURIComponent(str))); } }
+async function ungz(t){ const k=t[0], b=t.slice(1).replace(/\s+/g,"");
+  if(k==="j") return decodeURIComponent(escape(atob(b)));
+  const bin=atob(b), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text(); }
+async function syncMake(all){
+  if(!geoLoaded) await loadGeo();
+  let since=""; try{ since=all?"":(localStorage.getItem(SY_SENT)||""); }catch(e){}
+  const reps={}; for(const [d,r] of Object.entries(reports)) if(!since || (r.updatedAt||"")>=since) reps[d]=r;
+  const dels={}; for(const [d,t] of Object.entries(delMap())) if(!since||t>=since) dels[d]=t;
+  const g={}; if(all) Object.assign(g,geo); else for(const r of Object.values(reps)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo) g[k]=geo[k]; }
+  const at=new Date().toISOString();
+  const code=SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:!!all, reports:reps, dels, geo:g, prefs:prefsObj()}));
+  return {code, n:Object.keys(reps).length, nd:Object.keys(dels).length, at};
+}
+async function syncApply(text){
+  const i=text.indexOf(SY_TAG); if(i<0) throw "同期コードが見つかりません。もう一方の「🔄 同期 → 送る」でコピーしたものを貼り付けてください。";
+  let o; try{ o=JSON.parse(await ungz(text.slice(i+SY_TAG.length).trim())); }catch(e){ throw "同期コードが途中で切れているか、壊れています。もう一度コピーしてください。"; }
+  let add=0, upd=0, old=0, del=0;
+  for(const [d,r] of Object.entries(o.reports||{}).sort()){
+    if(!r||typeof r!=="object") continue; const cur=reports[d], dt=delMap()[d];
+    if(dt && (r.updatedAt||"")<=dt){ old++; continue; }                 // こちらで後から消した日
+    if(cur && (cur.updatedAt||"")>=(r.updatedAt||"")){ old++; continue; } // こちらの方が新しい（同じ）
+    cur?upd++:add++; await saveReport({...r, date:d}, true);
+  }
+  for(const [d,t] of Object.entries(o.dels||{})){ const cur=reports[d]; if(cur && (cur.updatedAt||"")<t){ await deleteReport(d); del++; } else if(!cur){ const m=delMap(); if(!m[d]||m[d]<t){ m[d]=t; try{ localStorage.setItem("out-nippo-del",JSON.stringify(m)); }catch(e){} } } }
+  if(!geoLoaded) await loadGeo();
+  let gn=0; for(const [k,v] of Object.entries(o.geo||{})) if(!(k in geo) || (geo[k]==null && v!=null)){ geo[k]=v; gn++; }
+  if(gn) await saveGeo();
+  let pf=false; let myAt=""; try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){}
+  if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
+  return {add,upd,old,del,gn,pf,from:o.from||"もう一方",at:o.at};
+}
+function syncSheet(){
+  const other=IS_PAGES?"マッキー版":"GitHub版", url=IS_PAGES?"https://claude.ai/artifact/5QACwcgyX9R9F8xwDXB6QT":"https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/";
+  let last=""; try{ last=localStorage.getItem(SY_SENT)||""; }catch(e){}
+  openSheet(`🔄 ${myName()} ⇄ ${other} の同期`,
+    `<div class="muted" style="line-height:1.7">2つはお互いに直接つながれないので、<b>同期コード</b>で受け渡します。<br>
+     ① ここで「📤 送る」→ コードがコピーされます　② ${other}を開いて「🔄 同期 → 📥 受け取る」に貼り付け。<br>
+     日ごとに<b>新しく保存した方</b>を残し、消した日はもう一方でも消えます。設定・集計設定も新しい方になります。${last?`<br>前回送った：${esc(last.slice(0,16).replace("T"," "))}（それ以降に変わった日だけ送ります）`:""}</div>
+     <a class="btn sub" href="${url}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">${other}を開く ↗</a>
+     <textarea class="csv" id="syText" placeholder="受け取るときは、ここに同期コードを貼り付け" style="margin-top:8px;min-height:90px"></textarea>
+     <div id="syMsg" class="muted" style="margin-top:6px;line-height:1.6"></div>`,
+    [{label:"📤 送る（変わった日だけ）",keep:true,fn:()=>syncSend(false)},
+     {label:"📤 全部送る",cls:"sub",keep:true,fn:()=>syncSend(true)},
+     {label:"📥 受け取る（貼り付けたコード）",keep:true,fn:async()=>{
+        const t=$("#syText").value; if(!t.trim()){ $("#syMsg").textContent="上の欄に同期コードを貼り付けてください。"; return; }
+        $("#syMsg").textContent="受け取っています…";
+        try{ const r=await syncApply(t); renderList(); try{ renderSummary(); }catch(e){}
+          $("#syMsg").innerHTML=`<b>${esc(r.from)}から受け取りました</b>（${esc(String(r.at||"").slice(0,16).replace("T"," "))}作成）<br>追加${r.add}日・新しい内容に更新${r.upd}日・こちらが新しいのでそのまま${r.old}日${r.del?`・削除${r.del}日`:""}${r.gn?`・位置${r.gn}件`:""}${r.pf?"・設定と集計設定も更新":""}`;
+          $("#syText").value=""; if(r.add||r.upd) autoBackupSoon(); }
+        catch(e){ $("#syMsg").textContent=String(e&&e.message||e); } }},
+     {label:"閉じる",cls:"ghost"}]);
+}
+async function syncSend(all){
+  const m=$("#syMsg"); m.textContent="同期コードを作っています…";
+  try{ // iPhone・iPadのSafariは、押した直後でないとコピーできないので、作りながらコピーを始める
+    const P=syncMake(all); let ok=false;
+    try{ if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){ await navigator.clipboard.write([new ClipboardItem({"text/plain":P.then(S=>new Blob([S.code],{type:"text/plain"}))})]); ok=true; } }catch(e){}
+    const S=await P;
+    if(!ok) try{ await navigator.clipboard.writeText(S.code); ok=true; }catch(e){}
+    if(!ok){ $("#syText").value=S.code; $("#syText").select(); }
+    try{ localStorage.setItem(SY_SENT,S.at); }catch(e){}
+    m.innerHTML=`${ok?"<b>コピーしました。</b>":"<b>コピーできなかったので、下の欄のコードを全部選んでコピーしてください。</b>"}日報${S.n}日分${S.nd?`・削除${S.nd}日`:""}・設定と集計設定（${Math.round(S.code.length/1024)}KB）。<br>${IS_PAGES?"マッキー版":"GitHub版"}を開いて「🔄 同期 → 📥 受け取る」に貼り付けてください。${S.n===0&&!all?"<br>前回送った後に変わった日はありません。":""}`;
+  }catch(e){ m.textContent="同期コードを作れませんでした。"; }
+}
 function openImport(){
   openSheet("データの読み込み",
     `<div class="muted" style="margin-bottom:8px;line-height:1.6">「書き出し」で保存した全データ（JSON）か、まとめて保存したZIPを読み込みます。ファイルを選ぶか、コピーしたものを下に貼り付けてください。住所の位置のデータも一緒に入ります。</div>
@@ -2294,6 +2374,7 @@ async function runImport(mode){
     toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件${r.pf?"・設定と集計設定":""}`);
   }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
 }
+$("#btnSync").onclick=syncSheet;
 $("#btnImport").onclick=()=>openImport();
 $("#btnExport").onclick=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
@@ -2313,7 +2394,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_LS=["out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
 const PREF_AT="out-nippo-prefs-at";
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
@@ -2326,7 +2407,9 @@ async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==
 // 保存してあった設定を戻す（保存先の変更だけは戻さない）
 function prefsApply(P){ if(!P||typeof P!=="object") return false;
   if(P.settings&&typeof P.settings==="object"){ const keep=settings.store; Object.assign(settings,P.settings); settings.store=keep; try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
-  if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{ localStorage.setItem(k,v); }catch(e){}
+  if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{
+    if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
+    else localStorage.setItem(k,v); }catch(e){}
   try{ const v=JSON.parse((P.ls||{})["out-nippo-agg2"]||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
   try{ applyFont(); }catch(e){}
@@ -3825,6 +3908,7 @@ list:["集計一覧",`
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
 <li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。全データ（JSON）とまとめて保存（ZIP）には、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど）も入り、読み込むと戻ります。アカウントに保存しているときは、日報と一緒に設定と集計設定も保存され、別の端末で開いても同じ設定になります（APIキーなどの秘密の値は入れません）。</li>
+<li><b>🔄 同期（GitHub版 ⇄ マッキー版）</b>：日報一覧の「🔄 同期」で、片方の「📤 送る」→もう一方の「📥 受け取る」に貼り付けると、日報・消した日・位置・設定と集計設定がそろいます。日ごとに新しく保存した方を残すので、古い内容で上書きしません。ふだんは前回送った後に変わった日だけを送ります（全部送ることもできます）。2つはお互いのサイトに直接つながれないため、コピーと貼り付けでやり取りします。</li>
 <li><b>自動保存</b>：日報を取り込む（写真の読み取り・手で保存・読み込み）と、設定と日報の全部をZIPにまとめます。パソコンのChrome・Edgeでは、一度選んだフォルダへ次から自動で保存します。iPhone・iPadとClaude版では、Webの仕組みで黙って保存することができないため、ポップアップの「📥 保存」を1回押して保存します（「“ファイル”に保存」では前回の場所が最初に開きます）。オン／オフは「まとめて保存（ZIP）」の画面で切り替えられます。</li></ul>
 <h3>更新のタイミング</h3><div class="upd">日報を読み取る・直すと、その場で集計に反映されます。天気は毎朝6時ごろに自動で取り込みます（気象庁の過去の気象データ）。</div>`],
 map:["地図",`
