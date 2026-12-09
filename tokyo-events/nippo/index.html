@@ -906,7 +906,7 @@ async function saveResult(res){
   const old = reports[d.date];
   const final = old ? mergeInto(old, d) : d;
   delete final._orig;
-  await saveReport(final);
+  await saveReport(final); autoBackupSoon();
   return {date:d.date, rides:d.rides.length, merged:!!old};
 }
 function errText(e){
@@ -1304,7 +1304,7 @@ async function doSave(d){
   const btn=$("#btnSave"); if(btn) btn.disabled=true;
   try{
     if(d._orig && d._orig!==d.date) await deleteReport(d._orig);
-    await saveReport(d);
+    await saveReport(d); autoBackupSoon();
     draft=null; toast("保存しました"); renderList(); show("list");
   }catch(e){
     if(btn) btn.disabled=false;
@@ -1686,8 +1686,13 @@ function monthRange(t){
   let a=t.m0||ymNow(), b=t.m1||a; if(a>b) [a,b]=[b,a]; return [a,b];
 }
 // 期間に選んだ連休（なければ null）
-function rkpOf(t){ if(!t.rkp) return null; const y=+String(t.rkp).slice(0,4)||new Date().getFullYear(); return renkyuList([y-1,y,y+1]).find(x=>x.id===t.rkp)||null; }
-const rkYLabel=x=>(/\d{4}/.test(x.name)||x.from.slice(0,4)!==x.to.slice(0,4)?"":x.from.slice(0,4)+"年 ")+rkLabel(x);
+const rkGroup=n=>String(n||"").replace(/[0-9０-９]{4}年?/g,"").trim();
+function rkAllYears(){ const ys=[...new Set(Object.keys(reports).map(d=>+d.slice(0,4)))]; const t=new Date().getFullYear(); ys.push(t); const a=Math.min(...ys)-1, b=Math.max(...ys); return Array.from({length:b-a+1},(_,i)=>a+i); }
+function rkpOf(t){ if(!t.rkp) return null;
+  if(String(t.rkp).startsWith("all:")){ const name=t.rkp.slice(4), today=iso(new Date());
+    const L=renkyuList(rkAllYears()).filter(x=>rkGroup(x.name)===name&&x.from<=today); if(!L.length) return null;
+    return {all:true, name, ranges:L, from:L[0].from, to:L[L.length-1].to}; } const y=+String(t.rkp).slice(0,4)||new Date().getFullYear(); return renkyuList([y-1,y,y+1]).find(x=>x.id===t.rkp)||null; }
+const rkYLabel=x=>x.all?`${x.name}（全ての年・${x.ranges.length}回）`:(/\d{4}/.test(x.name)||x.from.slice(0,4)!==x.to.slice(0,4)?"":x.from.slice(0,4)+"年 ")+rkLabel(x);
 function tabDates(t){
   const ds=Object.keys(reports).sort();
   if(t.auto==="today"){ const td=iso(new Date()); const w=wday(td);
@@ -1696,7 +1701,7 @@ function tabDates(t){
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return ds.filter(d=>d>=a&&d<=b&&dayOk(d)); }
   let f;
   const rp=rkpOf(t);
-  if(rp){ f=d=>d>=rp.from && d<=rp.to; }
+  if(rp){ f = rp.all ? (d=>rp.ranges.some(x=>d>=x.from&&d<=x.to)) : (d=>d>=rp.from && d<=rp.to); }
   else if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); f=d=>d>=a && d<=b; }
   else if(t.unit==="year"){ let a=+(t.y0||new Date().getFullYear()), b=+(t.y1||a); if(a>b) [a,b]=[b,a]; f=d=>+smY(d)>=a && +smY(d)<=b; }
   else if(t.unit==="month"){ const [a,b]=monthRange(t); f=d=>sm(d)>=a && sm(d)<=b; }
@@ -1744,14 +1749,30 @@ function holSheet(i){
 // 過去の連休を期間として選ぶ（ポップアップのリスト）
 function rkpSheet(i){
   const t=ag.tabs[i], all=Object.keys(reports).filter(d=>dayOk(d)), today=iso(new Date());
-  const ys=[...new Set(all.map(d=>+d.slice(0,4)))]; ys.push(new Date().getFullYear());
-  const yy=[...new Set(ys.flatMap(y=>[y-1,y]))].sort();
-  const L=renkyuList(yy).filter(x=>x.from<=today).sort((a,b)=>b.from.localeCompare(a.from));
+  const L=renkyuList(rkAllYears()).filter(x=>x.from<=today).sort((a,b)=>b.from.localeCompare(a.from));
   const cnt=x=>all.filter(d=>d>=x.from&&d<=x.to).length;
-  openSheet(`集計${i+1}：連休を選ぶ`,`<div class="muted" style="line-height:1.6">選んだ連休の期間で集計します（曜日・祝日のボタンも効きます）。かっこ内は日報のある乗務の数です。連休の名前や期間は設定で直せます。</div>`,
-    [...(t.rkp?[{label:"連休を使わない（年・月などで集計）",cls:"sub",fn:()=>{ t.rkp=null; saveAg(); renderSummary(); }}]:[]),
-     ...L.map(x=>{ const c=cnt(x); return {label:`🏖 ${rkYLabel(x)}（${c}乗務）`,cls:t.rkp===x.id?"":"sub",fn:()=>{ t.rkp=x.id; t.dp=null; saveAg(); renderSummary(); }}; }),
-     {label:"やめる",cls:"ghost"}]);
+  const ys=[...new Set(L.map(x=>+x.from.slice(0,4)))].sort((a,b)=>b-a);
+  const cur=rkpOf(t);
+  let mode = cur&&cur.all ? "all" : "year", yr = cur&&!cur.all ? +cur.from.slice(0,4) : (ys.find(y=>L.some(x=>+x.from.slice(0,4)===y&&cnt(x)))||ys[0]);
+  openSheet(`集計${i+1}：連休を選ぶ`,`<div class="muted" style="line-height:1.6">選んだ連休の期間で集計します（曜日・祝日のボタンも効きます）。<b>年ごと</b>はその年の連休、<b>全ての年</b>は毎年の同じ連休（例：全ての年のGW）をまとめて集計します。かっこ内は日報のある乗務の数です。</div>
+    <div class="seg" style="display:flex;gap:6px;margin:10px 0 6px"><button class="btn" data-rm="year" style="flex:1">年ごと</button><button class="btn" data-rm="all" style="flex:1">全ての年</button></div>
+    <div id="rkYs" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"></div>
+    <div id="rkL" style="display:grid;gap:4px"></div>`,
+    [...(t.rkp?[{label:"連休を使わない（年・月などで集計）",cls:"sub",fn:()=>{ t.rkp=null; saveAg(); renderSummary(); }}]:[]),{label:"やめる",cls:"ghost"}]);
+  const pick=v=>{ t.rkp=v; t.dp=null; closeSheet(); saveAg(); renderSummary(); };
+  const draw=()=>{
+    document.querySelectorAll("#sheet [data-rm]").forEach(b=>b.className="btn "+(b.dataset.rm===mode?"":"sub"));
+    $("#rkYs").innerHTML = mode==="year" ? ys.map(y=>`<button class="pchip ${y===yr?"on":""}" data-ry="${y}">${y}年</button>`).join("") : "";
+    let rows;
+    if(mode==="year") rows=L.filter(x=>+x.from.slice(0,4)===yr).map(x=>({v:x.id, lab:`🏖 ${rkLabel(x)}`, c:cnt(x)}));
+    else { const G={}; for(const x of L){ const g=rkGroup(x.name); (G[g] ||= []).push(x); }
+      rows=Object.entries(G).map(([g,xs])=>({v:"all:"+g, lab:`🏖 ${g}（全ての年・${xs.length}回）`, c:xs.reduce((n,x)=>n+cnt(x),0), sub:xs.slice(0,4).map(x=>x.from.slice(0,4)).join("・")+(xs.length>4?"…":"")}))
+        .sort((a,b)=>b.c-a.c); }
+    $("#rkL").innerHTML = rows.length ? rows.map(r=>`<button class="btn ${t.rkp===r.v?"":"sub"}" data-rv="${esc(r.v)}" style="justify-content:flex-start;text-align:left;padding:8px 10px">${esc(r.lab)}<small class="muted" style="margin-left:6px">${r.c}乗務${r.sub?"・"+esc(r.sub):""}</small></button>`).join("") : `<div class="muted">この年の連休はありません。</div>`;
+    document.querySelectorAll("#sheet [data-ry]").forEach(b=>b.onclick=()=>{ yr=+b.dataset.ry; draw(); });
+    document.querySelectorAll("#sheet [data-rv]").forEach(b=>b.onclick=()=>pick(b.dataset.rv)); };
+  document.querySelectorAll("#sheet [data-rm]").forEach(b=>b.onclick=()=>{ mode=b.dataset.rm; draw(); });
+  draw();
 }
 function tabLabel(i){ const t=ag.tabs[i]; return tabPeriod(t)+(t.auto?"":tabWdLabel(t)); }
 function tabShort(i){ return `集計${i+1}`; }
@@ -2114,7 +2135,44 @@ async function exportAll(){
     {name:`かいタクマップ_全データ_${st}.json`, data:backupText()}]);
   openSheet("まとめて保存（ZIP）",
     SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">乗車明細（CSV）・日別集計（CSV）・全データ（JSON）の3つを、1つのZIPファイルにまとめます。iPhone・iPadの「ファイル」アプリやMacでタップ（ダブルクリック）すると、3つのファイルに戻ります。ファイル名：${esc(name)}（${Math.ceil(blob.size/1024)}KB）</div>`,
-    [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, blob)},{label:"閉じる",cls:"ghost"}]);
+    [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, blob)},
+     {label:`日報を取り込んだら自動で保存：${abOn()?"オン":"オフ"}`,cls:"sub",fn:()=>{ const on=!abOn(); try{ localStorage.setItem(AB_LS,on?"on":"off"); }catch(e){} toast(on?"取り込んだら自動で保存します":"自動保存をやめました"); }},
+     {label:"閉じる",cls:"ghost"}]);
+}
+/* ---------- 日報を取り込んだら、設定と日報を全部ZIPにして自動で保存 ----------
+   パソコンのChrome・Edge：最初に選んだフォルダを覚えて、次からはそこへ自動で書き込む。
+   iPhone・iPad（Safari）やClaude版：Webの仕組みで、決まった場所へ黙って書き込むことができないため、ポップアップの「📥 保存」1回で保存する */
+const AB_LS="out-nippo-autozip";
+const abOn=()=>{ try{ return localStorage.getItem(AB_LS)!=="off"; }catch(e){ return true; } };
+function idb(){ return new Promise((ok,ng)=>{ const r=indexedDB.open("out-nippo-fs",1); r.onupgradeneeded=()=>r.result.createObjectStore("h"); r.onsuccess=()=>ok(r.result); r.onerror=()=>ng(r.error); }); }
+async function idbGet(k){ try{ const db=await idb(); return await new Promise(ok=>{ const q=db.transaction("h").objectStore("h").get(k); q.onsuccess=()=>ok(q.result||null); q.onerror=()=>ok(null); }); }catch(e){ return null; } }
+async function idbSet(k,v){ try{ const db=await idb(); await new Promise(ok=>{ const tx=db.transaction("h","readwrite"); tx.objectStore("h").put(v,k); tx.oncomplete=ok; tx.onerror=ok; }); }catch(e){} }
+const fsDirOK=()=>{ try{ return typeof window.showDirectoryPicker==="function" && window.self===window.top; }catch(e){ return false; } };
+async function zipAllBlob(){ if(!geoLoaded) await loadGeo(); const st=fileStamp();
+  return {st, name:`かいタクマップ_${st}.zip`, blob:makeZip([
+    {name:`かいタクマップ_乗車明細_${st}.csv`, data:csvFile(csvRides())},
+    {name:`かいタクマップ_日別集計_${st}.csv`, data:csvFile(csvDays())},
+    {name:`かいタクマップ_全データ_${st}.json`, data:backupText()}])}; }
+async function fsWrite(dir,name,blob){ const fh=await dir.getFileHandle(name,{create:true}); const w=await fh.createWritable(); await w.write(blob); await w.close(); }
+async function fsPickDir(){ const dir=await window.showDirectoryPicker({id:"kaitaku-backup",mode:"readwrite"}); await idbSet("dir",dir); return dir; }
+let abT=null;
+function autoBackupSoon(){ if(!abOn()) return; clearTimeout(abT); abT=setTimeout(autoBackup,2500); }
+async function autoBackup(){
+  abT=null; if(!abOn()||!Object.keys(reports).length) return;
+  const Z=await zipAllBlob();
+  if(fsDirOK()){ const dir=await idbGet("dir");
+    if(dir){ try{ let p=await dir.queryPermission({mode:"readwrite"}); if(p==="granted"){ await fsWrite(dir,Z.name,Z.blob); toast(`自動保存しました：${dir.name}／${Z.name}`); return; } }catch(e){} } }
+  abSheet(Z);
+}
+function abSheet(Z){
+  const desk=fsDirOK();
+  openSheet("💾 日報を取り込みました",
+    `<div class="muted" style="line-height:1.6">設定・集計設定と日報の全データを、ZIPファイル（${esc(Z.name)}）にまとめました。${desk?"保存するフォルダを一度選ぶと、次からはそのフォルダへ自動で保存します。":"iPhone・iPadでは共有の画面が開きます。「“ファイル”に保存」を選ぶと、前回保存した場所が最初に開きます。"}</div>`,
+    [...(desk?[{label:"📁 フォルダに保存（次から自動）",fn:async()=>{ try{ let dir=await idbGet("dir"); if(dir){ const p=await dir.requestPermission({mode:"readwrite"}); if(p!=="granted") dir=null; } if(!dir) dir=await fsPickDir(); await fsWrite(dir,Z.name,Z.blob); toast(`保存しました：${dir.name}／${Z.name}`); }catch(e){ if(!(e&&e.name==="AbortError")) toast("保存できませんでした"); } }},
+               {label:"📁 保存するフォルダを変える",cls:"sub",fn:async()=>{ try{ const dir=await fsPickDir(); await fsWrite(dir,Z.name,Z.blob); toast(`保存しました：${dir.name}／${Z.name}`); }catch(e){} }}]
+          :[{label:"📥 保存",keep:true,fn:async()=>{ if(await saveFile(Z.name,Z.blob)) closeSheet(); }}]),
+     {label:"次から聞かない（自動保存をやめる）",cls:"sub",fn:()=>{ try{ localStorage.setItem(AB_LS,"off"); }catch(e){} toast("自動保存をやめました（書き出しの画面で戻せます）"); }},
+     {label:"今回は保存しない",cls:"ghost"}]);
 }
 // まとめて保存したZIPの中から全データ（JSON）を取り出す
 async function jsonFromZip(buf){
@@ -2187,7 +2245,7 @@ async function runImport(mode){
   const t=($("#impText")?.value||"").trim(); if(!t){ toast("ファイルを選ぶか、貼り付けてください"); return; }
   try{
     const r=await importBackup(t, mode);
-    closeSheet(); renderList();
+    closeSheet(); renderList(); if(r.add||r.upd) autoBackupSoon();
     toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件${r.pf?"・設定と集計設定":""}`);
   }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
 }
@@ -3711,7 +3769,8 @@ list:["集計一覧",`
 <li>グラフの上の「▼」で、グラフに出す値と横軸を選べます。</li>
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
-<li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。全データ（JSON）とまとめて保存（ZIP）には、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど）も入り、読み込むと戻ります。アカウントに保存しているときは、日報と一緒に設定と集計設定も保存され、別の端末で開いても同じ設定になります（APIキーなどの秘密の値は入れません）。</li></ul>
+<li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。全データ（JSON）とまとめて保存（ZIP）には、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど）も入り、読み込むと戻ります。アカウントに保存しているときは、日報と一緒に設定と集計設定も保存され、別の端末で開いても同じ設定になります（APIキーなどの秘密の値は入れません）。</li>
+<li><b>自動保存</b>：日報を取り込む（写真の読み取り・手で保存・読み込み）と、設定と日報の全部をZIPにまとめます。パソコンのChrome・Edgeでは、一度選んだフォルダへ次から自動で保存します。iPhone・iPadとClaude版では、Webの仕組みで黙って保存することができないため、ポップアップの「📥 保存」を1回押して保存します（「“ファイル”に保存」では前回の場所が最初に開きます）。オン／オフは「まとめて保存（ZIP）」の画面で切り替えられます。</li></ul>
 <h3>更新のタイミング</h3><div class="upd">日報を読み取る・直すと、その場で集計に反映されます。天気は毎朝6時ごろに自動で取り込みます（気象庁の過去の気象データ）。</div>`],
 map:["地図",`
 <h3>3つのモード（上の「▼」で切り替え）</h3><ul>
