@@ -4119,11 +4119,19 @@ function hdButtons(){
   $("#hdTerm").textContent=`${hd.term==="all"?"全T":"T"+hd.term}${hd.showArr?"・到着済み":""} ▼`;
   $("#hdSort").textContent=`${HD_SORT[hd.sort]} ▼`;
 }
+function staleLive(what,age,hash){
+  const t=age>=1440?Math.floor(age/1440)+"日前":age>=60?Math.floor(age/60)+"時間前":age+"分前";
+  return `<div class="card" style="padding:12px;margin:6px 0;background:var(--chip);line-height:1.7;white-space:normal">
+    <b>⚠ Claude版では、${what}の最新を取りに行けません。</b><br>Claudeのページは、決まりで外のサイト（羽田空港・中継）につなげないためです。手元にあるのは${t}の情報なので、表示を止めています。
+    <a class="btn" href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">🗺 GitHub版で最新を見る ↗</a>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">ホーム画面に置いたGitHub版なら、開いたときと「↻ 更新」でその場の最新を取ります。</div></div>`; }
 function hndRender(){
   hdButtons();
   const D=hd.data, info=$("#hdInfo");
   if(!D){ info.innerHTML = hd.loading?"読み込み中…":`<span class="old">到着便の情報を読み込めませんでした。</span>${esc(hd.err)} ${IS_PAGES?"":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#hnd" target="_blank" rel="noopener" style="color:var(--acc)">GitHub版で開く</a>`}`; $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
+  // Claude版はClaudeの決まりで外のサイト（中継）につなげず、アプリに入れた時点の古い情報しかない。古いときは0便と見せずに案内する
+  if(!IS_PAGES && age>90){ info.innerHTML=staleLive("羽田の到着便",age,"#hnd"); $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
   info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに取得"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。見出しをタップで開く・中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
   const sd=$("#hdD").scrollTop, si=$("#hdI").scrollTop;
   $("#hdD").innerHTML=hdColumn("D"); $("#hdI").innerHTML=hdColumn("I");
@@ -4188,6 +4196,7 @@ function hsTable(L){
 function hsNote(){ const ag=hsAge();
   return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:8px">羽田空港公式のフライト情報（${ag==null?"":ag<=1?"いま":ag+"分前"}に取得）。欠航・到着済みの便は数えません。到着の見込み時刻で分けています。人数は1便ごとの目安（国内線は国交省の統計の路線別平均、国際線は機種の座席数×搭乗率）の合計で、実際の人数ではありません。赤い行は1時間に${HS_ALERT}便以上。${ag!=null&&ag>90?`<br><b style="color:#c0392b">情報が${Math.floor(ag/60)}時間以上前のものです。遅延・欠航が反映されていないことがあります。</b>`:""}</div>`; }
 function hsSheet(){
+  if(hdStale()){ openSheet("✈ 羽田空港",staleLive("羽田の到着便",Math.round(Date.now()/60000-hdMin(hd.data.updated)),"#hnd"),[{label:"閉じる",cls:"ghost"}]); return; }
   if(!hd.data){ hndLoad(false).then(()=>{ if(hd.data) hsSheet(); else toast("羽田の情報を読み込めませんでした"); }); return; }
   const L=hsSlots(6).filter((o,i)=>i<3||o.D+o.I>0);
   openSheet("✈ 羽田空港の到着便（これから）", hsTable(L)+hsNote(),
@@ -4196,13 +4205,15 @@ function hsSheet(){
 function hsBtn(){
   const el=$("#bizHndS"), b=$("#bizHnd"); if(!el) return;
   if(!hd.data){ el.textContent=hd.loading?"読み込み中…":"タップで読み込み"; b.classList.remove("hot"); return; }
+  if(hdStale()){ el.textContent="Claude版では最新なし（GitHub版で）"; b.classList.remove("hot"); return; }
   const o=hsSlots(1)[0], n=o.D+o.I;
   el.innerHTML=`1時間で <b>${n}</b>便<br>国内${o.D}・国際${o.I}${(o.kD||o.kI)?`・約${(o.pD+o.pI).toLocaleString()}人`:""}`;
   b.classList.toggle("hot", n>=HS_ALERT);
 }
 // 1時間に10便以上の時間帯が出たら、営業モードでポップアップでお知らせ（同じ時間帯は1時間に1回まで）
+const hdStale=()=>!IS_PAGES && hd.data && Math.round(Date.now()/60000-hdMin(hd.data.updated))>90;
 function hsCheck(){
-  if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden || !hd.data) return;
+  if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden || !hd.data || hdStale()) return;
   const L=hsSlots(2), hot=L.filter(o=>o.D+o.I>=HS_ALERT); if(!hot.length) return;
   const now=Date.now(); let last=0; try{ last=+localStorage.getItem("out-hnd-alert")||0; }catch(e){}
   if(now-last<60*60000 || !$("#sheetBg").hidden) return;
@@ -4260,7 +4271,7 @@ function navCalc(opt={}){
   for(const o of R){ if(!o.ft) continue; const dl=((o.m-T)%1440+1440)%1440; if(dl>=WIN) continue; const w=wOf(o)*(1-dl/(WIN*2));
     const b=by[o.ft] ||= {t:o.ft,w:0,n:0,f:0,fw:0,long:0,hnd:0,pk:0,ex:[]}; b.w+=w; b.n++; b.fw+=o.fare*w; b.f+=o.fare; if(o.fare>=5000) b.long++; if(/空港/.test(o.tt)) b.hnd++; if(o.x.pickup) b.pk++; if(b.ex.length<4) b.ex.push(o); }
   const pk=(typeof bizPickups==="function")?bizPickups(T):[];
-  let hs=null; try{ hs=hd&&hd.data?hsSlots(2):null; }catch(e){}
+  let hs=null; try{ hs=hd&&hd.data&&!hdStale()?hsSlots(2):null; }catch(e){}
   const areas=Object.values(by).map(b=>{ const avg=b.w?b.fw/b.w:0, rate=Math.min(1,b.w/act), ev=rate*avg; const p=pos(b.t);
     const km=here&&here.p&&p?kmLL(here.p,p)*1.3:null, min=km!=null?Math.round(km/NAV_SPEED*60):null;
     const evs=pk.filter(s=>s.w===wardOf(b.t)).slice(0,2);
@@ -4396,6 +4407,7 @@ function trnRender(){
   const D=tr.data, info=$("#trInfo"), box=$("#trList");
   if(!D){ info.innerHTML=tr.loading?"読み込み中…":`<span class="old">運行情報を読み込めませんでした。</span>${esc(tr.err)}`; box.innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
+  if(!IS_PAGES && age>90){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
   const L=(D.items||[]).filter(trMatch);
   info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに検索"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
   box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
