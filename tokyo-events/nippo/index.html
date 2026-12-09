@@ -2710,7 +2710,7 @@ function drawMap0(){
         g+=`<circle cx="${sx}" cy="${sy}" r="${rS*(c>1?1.3:1)}" fill="${C_BG}" stroke="${SC[k]}" stroke-width="${rS*0.6}" pointer-events="none"/>`;
         if(names) g+=`<text x="${sx+rS*1.6}" y="${sy+fS*0.35}" font-size="${fS}" fill="${C_LM}" stroke="${C_BG}" stroke-width="${fS*0.18}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
   if(w>=55 && w<500) LANDMARKS.forEach(([n,la,ln])=>{ const [px,py]=prj(la,ln); g+=`<rect x="${px-u*0.8}" y="${py-u*0.8}" width="${u*1.6}" height="${u*1.6}" fill="${C_LM}"/><text x="${px+u*1.4}" y="${py+u*1.1}" font-size="${u*2.6}" fill="${C_LM}">${n}</text>`; });
-  if(mp.mode==="ana"){ mapFg(svg).innerHTML=drawDest(drawAna(g,u),u); return; }
+  if(mp.mode==="ana"){ mapFg(svg).innerHTML=drawDest(drawAna(g,u),u)+anaLabels(u); return; }
   if(mp.mode==="biz"){ mapFg(svg).innerHTML=drawBiz(g,u); return; }
   const vis=mp.ev.filter(inBand).slice().sort((p,q)=>p.onR-q.onR);
   // 線の色：実車＝青、空車（降車→次の乗車）＝赤。走り終えた線は少し濃い色の半透明
@@ -3292,6 +3292,16 @@ function anaColor(n,f){
   const c=anaColM(n,f??0,mp.anaMet);
   return {f:c+"88", s:c, solid:c};
 }
+// 拡大したときだけ、町の名前を出す（見えている所だけ・文字は約12px）。送り先の丸で名前が出ている町は出さない
+function anaLabels(u){
+  let g=""; const shapes=mp.ana||[], vb=mp.vb||{x:0,y:0,w:u*100,h:u*100};
+  const skip=new Set(((mp.destGeo&&mp.destGeo.dests)||[]).map(o=>o.t));
+  const sw=($("#mapSvg")&&$("#mapSvg").clientWidth)||400;
+  if(vb.w/sw<=0.11){ const fs=14*vb.w/sw; let n=0;   // iPadで1画面に約9kmより寄ったとき（1kmが約70px）。文字は約12px
+    for(const o of shapes){ const [cx,cy]=o.c||[]; if(skip.has(o.town)||cx==null||cx<vb.x||cx>vb.x+vb.w||cy<vb.y||cy>vb.y+vb.h) continue; if(++n>200) break;
+      g+=`<text x="${cx.toFixed(2)}" y="${(cy+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" font-weight="800" fill="#111" stroke="#fff" stroke-width="${(fs*0.22).toFixed(2)}" paint-order="stroke" pointer-events="none">${esc(townShort(o.town))}</text>`; } }
+  return g;
+}
 function drawAna(g,u){
   // 町ごとに色を塗る（吹き出し・数字はなし。境目は白い線でくっきり）
   const shapes=mp.ana||[], P=a=>a.map(p=>p[0].toFixed(2)+","+p[1].toFixed(2));
@@ -3820,7 +3830,7 @@ list:["集計一覧",`
 map:["地図",`
 <h3>3つのモード（上の「▼」で切り替え）</h3><ul>
 <li><b>▶ 再生モード</b>：選んだ日の乗車を時刻の順に地図で追います。実車線（青）・空車線（赤）・乗車・降車の表示を切り替えられます。</li>
-<li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
+<li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。地図を拡大すると、町の名前が出ます。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
