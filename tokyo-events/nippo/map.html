@@ -102,6 +102,8 @@ body.full .vs{top:calc(60px + env(safe-area-inset-top))}
 .empty[hidden]{display:none}
 .empty{position:absolute;inset:0;z-index:600;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--sub);background:var(--bg);line-height:1.7}
 body.ana .chip,body.ana .panel .ctl,body.ana #sl,body.ana .ends,body.ana #bBand{display:none}
+.tlab{background:none;border:0;pointer-events:none}
+.tlab span{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;font-size:14px;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 .metb{border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;border-radius:8px;padding:2px 8px;font-size:calc(12px*var(--fs,1));margin-right:6px;font-weight:700}
 .anal{position:absolute;transform:translate(-50%,-50%);background:#fff;border:2px solid;border-radius:10px;padding:1px 6px;text-align:center;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3);line-height:1.15}
 .anal b{display:block;font-size:calc(15px*var(--fs,1))}.anal span{font-size:calc(10px*var(--fs,1));color:#444}
@@ -488,7 +490,7 @@ function padded(H){
   if(H.length<3){ const r=0.0028; return Array.from({length:16},(_,i)=>{ const a=i/16*Math.PI*2; const b=H.length===2?H[i<8?0:1]:c; return [b[0]+Math.sin(a)*r, b[1]+Math.cos(a)*r*1.23]; }); }
   return H.map(p=>{ const dy=p[0]-c[0], dx=(p[1]-c[1])*0.81, d=Math.hypot(dy,dx)||1e-6, k=0.0015/d; return [p[0]+dy*k, p[1]+(dx*k)/0.81]; });
 }
-function clearAna(){ anaLayers.forEach(l=>map.removeLayer(l)); anaLayers=[]; }
+function clearAna(){ anaLayers.forEach(l=>map.removeLayer(l)); anaLayers=[]; if(typeof anaLab!=="undefined"&&anaLab){ map.removeLayer(anaLab); anaLab=null; } }
 // 送り先分析：アプリから届いた「乗せた場所→送り先」を線と丸で描く
 let destLayers=[];
 function showDest(D){
@@ -524,7 +526,21 @@ function anaDrawAll(fit){
   if(E.length){ anaEdge=L.polyline(E,{color:"#fff",weight:2,opacity:.95,interactive:false,smoothFactor:0}).addTo(map); anaLayers.push(anaEdge); }
   anaSelDraw();
   if(fit && all.length) map.fitBounds(L.latLngBounds(all),{padding:[20,20]});
+  anaLabels();
 }
+// 拡大したとき（ズーム14以上）だけ、町の名前を出す。見えている所だけ
+let anaLab=null;
+function anaLabels(){
+  if(anaLab){ map.removeLayer(anaLab); anaLab=null; }
+  if(!anaData||!document.body.classList.contains("ana")||map.getZoom()<14) return;
+  const B=map.getBounds().pad(0.1), Ms=[];
+  for(const o of anaData.items){ if(!o.P||!o.P.length) continue;
+    const c=[o.P.reduce((s,p)=>s+ +p[0],0)/o.P.length, o.P.reduce((s,p)=>s+ +p[1],0)/o.P.length];
+    if(!B.contains(c)) continue; if(Ms.length>=200) break;
+    Ms.push(L.marker(c,{interactive:false,keyboard:false,icon:L.divIcon({className:"tlab",html:`<span>${esc(String(o.t).replace(/^.+?[区市]/,""))}</span>`,iconSize:[0,0]})})); }
+  anaLab=L.layerGroup(Ms).addTo(map);
+}
+map.on("zoomend moveend",()=>{ if(anaData&&document.body.classList.contains("ana")) anaLabels(); });
 function anaSelDraw(){ if(anaSelL){ map.removeLayer(anaSelL); anaSelL=null; }
   if(anaSel&&anaSel.cell&&anaSel.cell.edges.length){ anaSelL=L.polyline(anaSel.cell.edges,{color:"#111",weight:4,interactive:false,smoothFactor:0}).addTo(map); anaLayers.push(anaSelL); }
   (anaData?anaData.items:[]).forEach(x=>x.pg&&x.pg.setStyle({fillOpacity:x===anaSel?.8:.55})); }
