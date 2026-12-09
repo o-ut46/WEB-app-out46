@@ -2,9 +2,9 @@
    - 本体（index.html）と天気・イベントのデータは「ネットワーク優先」：つながっていれば毎回新しいものを使い、圏外のときだけ保存しておいたものを使う
      （本体を更新しても、ここの日付を書き換えなくても新しい版が出る）
    - アイコンなど変わらないものは「キャッシュ優先」 */
-const CACHE = "out-nippo-v20261210a";
+const CACHE = "out-nippo-v20261210b";
 const STATIC = "kaitaku-static";   // 版をまたいで残す（地図・過去の天気）
-const SHELL = ["./", "index.html", "cal-data.js", "ev-data.js"];
+const SHELL = ["./", "index.html", "map.html", "cal-data.js", "ev-data.js"];
 self.addEventListener("install", e => {
   // 1つ取れなくても全体を失敗させない
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
@@ -36,12 +36,14 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open(STATIC).then(c => c.match(req.url).then(hit => hit || fetch(req).then(res => { if (res && res.ok) c.put(req.url, res.clone()); return res; }))));
     return;
   }
+  // 本体（index.html）の代わりを出してよいのは、本体を開くときだけ。地図（map.html）などの中に本体が入らないように
+  const isApp = url.pathname.endsWith("/") || /\/index\.html$/.test(url.pathname);
   const fresh = req.mode === "navigate" || /\.(html|js|json)$/.test(url.pathname) || url.pathname.endsWith("/");
   if (fresh) {
     // 本体やその日のデータはネットワーク優先。ただし電波が弱くて3秒待っても来なければ、端末に置いてある分ですぐ表示する
     e.respondWith(new Promise(resolve => {
       let done = false;
-      const fromCache = () => caches.match(req, {ignoreSearch: true}).then(h => h || (req.mode === "navigate" ? caches.match("index.html") : null));
+      const fromCache = () => caches.match(req, {ignoreSearch: true}).then(h => h || (req.mode === "navigate" && isApp ? caches.match("index.html") : null));
       const t = setTimeout(() => fromCache().then(h => { if (h && !done) { done = true; resolve(h); } }), 3000);
       fetch(req).then(res => { put(req, res); if (!done) { done = true; clearTimeout(t); resolve(res); } })
         .catch(() => fromCache().then(h => { if (!done) { done = true; clearTimeout(t); resolve(h || Response.error()); } }));
