@@ -381,6 +381,7 @@ html[data-theme="space"] .hdh{background:#0b0d1f}
 .fl{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:5px 6px 6px;margin-bottom:5px;font-size:calc(12px*var(--fs,1));line-height:1.35;cursor:pointer}
 .fl.dl{border-left-color:var(--red);background:rgba(220,38,38,.07)}.fl.cx{opacity:.55}.fl.ar{opacity:.6}
 .fl .r1{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}.fl .dt2{font-weight:800;font-size:calc(12px*var(--fs,1));margin-right:4px;color:var(--warn,#c0392b);white-space:nowrap}
+.fl .dt2.nd{color:var(--sub);font-weight:700}
 .fl .tm2{font-size:calc(17px*var(--fs,1));font-weight:800;font-variant-numeric:tabular-nums}
 .fl .sch{color:var(--sub);text-decoration:line-through;font-size:calc(11px*var(--fs,1))}
 .fl .dly{background:var(--red);color:#fff;border-radius:5px;padding:0 4px;font-weight:800;font-size:calc(11px*var(--fs,1))}
@@ -3847,7 +3848,8 @@ hnd:["羽田",`
 <h3>できること</h3><ul>
 <li>羽田空港の到着便を、左に国内線・右に国際線で並べて見られます。</li>
 <li>国内線・国際線それぞれ、<b>⚠ 遅れ便／〜1時間後／1〜2時間後／2時間後〜</b>の見出しに便数と乗客の目安の合計が出ます。見出しをタップすると、その時間帯の便が開きます（開いた見出しは次も開いたまま）。1時間後・2時間後の便数には遅れている便も含みます。</li>
-<li>中の並びは到着見込みの遅い順（「▼」で早い順にも）。<b>遅れ便</b>は、日をまたぐこともあるので到着見込みに日付（例：12/10(木)）を添え、到着した便を出さず、到着見込みが今の時刻に近い順に並べます。遅れ便は赤で表示。🌙は23時〜翌5時の到着です。</li>
+<li>どの便も、日をまたぐことがあるので到着見込みの時刻に日付（例：12/10(木)）を添えます（遅れ便は赤）。</li>
+<li>中の並びは到着見込みの遅い順（「▼」で早い順にも）。<b>遅れ便</b>は、到着した便を出さず、到着見込みが今の時刻に近い順に並べます。遅れ便は赤で表示。🌙は23時〜翌5時の到着です。</li>
 <li>各便に航空会社（JAL・ANAなど）、ターミナル、到着口、乗客の目安を表示。タップで詳細と、遅延時に帰りの交通費が出る可能性（航空会社都合の遅延のとき）を出します。</li>
 <li>「▼」で何時間先まで出すか、ターミナルを選べます。</li></ul>
 <h3>乗客の目安</h3><ul><li>国内線は国交省の統計の路線・月ごとの1便あたり旅客数、国際線は機種の座席数×搭乗率。実際の人数ではありません。</li></ul>
@@ -4080,7 +4082,7 @@ function hdCard(f,i){
   const st = f.c?"欠航": arr?(f.a?`到着 ${hdHM(f.a)}`:"到着済み"): dl?"遅れ":(f.rm&&!/^出口/.test(f.rm)?f.rm:"");
   const cmp = dl&&!arr ? hdComp(f) : null;
   return `<div class="fl ${dl&&!arr?"dl":""} ${f.c?"cx":""} ${arr?"ar":""}" data-i="${i}">
-    <div class="r1">${dl&&!arr&&!f.c?`<span class="dt2">${hdMD(f.e||f.s)}</span>`:""}<span class="tm2">${hdHM(f.e)}</span>${d>=5&&!f.c?`<span class="sch">${dl&&!arr&&(f.s||"").slice(0,10)!==(f.e||"").slice(0,10)?hdMD(f.s)+" ":""}${hdHM(f.s)}</span><span class="dly">+${d}分</span>`:""}${hdLate(f)&&!arr?"🌙":""}<span class="st">${esc(st)}</span></div>
+    <div class="r1"><span class="dt2 ${dl&&!arr&&!f.c?"":"nd"}">${hdMD(f.e||f.s)}</span><span class="tm2">${hdHM(f.e)}</span>${d>=5&&!f.c?`<span class="sch">${(f.s||"").slice(0,10)!==(f.e||"").slice(0,10)?hdMD(f.s)+" ":""}${hdHM(f.s)}</span><span class="dly">+${d}分</span>`:""}${hdLate(f)&&!arr?"🌙":""}<span class="st">${esc(st)}</span></div>
     <div class="r2">${badges}</div>
     <div class="org">${esc(f.o)}${f.v?`<small>（${esc(f.v)}経由）</small>`:""}</div>
     <div class="r3"><span class="tbd hT${esc(f.t)}">T${esc(f.t)}${f.w==="N"?"北":f.w==="S"?"南":""}</span>${f.x?`<span>出口<b>${esc(f.x)}</b></span>`:""}${f.p?`<span>約<b>${f.p}</b>人</span>`:""}</div>
