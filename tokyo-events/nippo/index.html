@@ -3846,7 +3846,7 @@ hnd:["羽田",`
 <h3>できること</h3><ul>
 <li>羽田空港の到着便を、左に国内線・右に国際線で並べて見られます。</li>
 <li>国内線・国際線それぞれ、<b>⚠ 遅れ便／〜1時間後／1〜2時間後／2時間後〜</b>の見出しに便数と乗客の目安の合計が出ます。見出しをタップすると、その時間帯の便が開きます（開いた見出しは次も開いたまま）。1時間後・2時間後の便数には遅れている便も含みます。</li>
-<li>中の並びは到着見込みの遅い順（「▼」で早い順にも）。遅れ便は赤で表示。🌙は23時〜翌5時の到着です。</li>
+<li>中の並びは到着見込みの遅い順（「▼」で早い順にも）。<b>遅れ便</b>は、到着した便を出さず、到着見込みが今の時刻に近い順に並べます。遅れ便は赤で表示。🌙は23時〜翌5時の到着です。</li>
 <li>各便に航空会社（JAL・ANAなど）、ターミナル、到着口、乗客の目安を表示。タップで詳細と、遅延時に帰りの交通費が出る可能性（航空会社都合の遅延のとき）を出します。</li>
 <li>「▼」で何時間先まで出すか、ターミナルを選べます。</li></ul>
 <h3>乗客の目安</h3><ul><li>国内線は国交省の統計の路線・月ごとの1便あたり旅客数、国際線は機種の座席数×搭乗率。実際の人数ではありません。</li></ul>
@@ -4089,16 +4089,18 @@ const hdOpen=(()=>{ try{ return new Set(JSON.parse(localStorage.getItem("out-hnd
 function hdGroups(kind){
   const D=hd.data, now=Date.now()/60000, lim=hd.range==="all"?1e9:Math.max(+hd.range,2)*60;
   const B=D.flights.filter(f=>f.k===kind && (hd.term==="all"||f.t===hd.term));
-  const tE=f=>hdMin(f.e)||hdMin(f.s), live=f=>!(f.ar||f.a)&&!f.c;
+  const tE=f=>hdMin(f.e)||hdMin(f.s);
+  // 到着したもの：到着時刻がある・「到着」「手荷物」の表示・見込み時刻を過ぎて「出口」の表示
+  const arrived=f=>!!(f.ar||f.a)||/到着(?!予定)|手荷物/.test(f.rm||"")||(/出口/.test(f.rm||"")&&tE(f)<=now), live=f=>!arrived(f)&&!f.c;
   const hm=m=>{ const d=new Date(m*60000); return pad(d.getHours())+":"+pad(d.getMinutes()); };
   const G=[
-    {id:"dl", t:"⚠ 遅れ便", L:B.filter(f=>live(f)&&hdIsDelay(f)&&tE(f)>=now-90), cls:"g-dl"},
+    {id:"dl", t:"⚠ 遅れ便", L:B.filter(f=>live(f)&&hdIsDelay(f)&&tE(f)>=now-20).sort((a,b)=>Math.abs(tE(a)-now)-Math.abs(tE(b)-now)), cls:"g-dl", near:true},
     {id:"h1", t:"〜1時間後", sub:`${hm(now)}〜${hm(now+60)}`, L:B.filter(f=>live(f)&&tE(f)>=now-30&&tE(f)<now+60)},
     {id:"h2", t:"1〜2時間後", sub:`${hm(now+60)}〜${hm(now+120)}`, L:B.filter(f=>live(f)&&tE(f)>=now+60&&tE(f)<now+120)},
   ];
   if(lim>120) G.push({id:"hx", t:"2時間後〜", sub:hd.range==="all"?"このあと全部":`〜${hm(now+lim)}`, L:B.filter(f=>live(f)&&tE(f)>=now+120&&tE(f)<now+lim)});
   G.push({id:"cx", t:"欠航", L:B.filter(f=>f.c&&tE(f)>=now-60&&tE(f)<now+lim), hideEmpty:true});
-  if(hd.showArr) G.push({id:"ar", t:"到着済み（90分以内）", L:B.filter(f=>(f.ar||f.a)&&tE(f)>=now-90)});
+  if(hd.showArr) G.push({id:"ar", t:"到着済み（90分以内）", L:B.filter(f=>arrived(f)&&!f.c&&tE(f)>=now-90)});
   return G;
 }
 function hdColumn(kind){
@@ -4107,7 +4109,7 @@ function hdColumn(kind){
   let h=`<div class="hdh">${kind==="D"?"国内線":"国際線"}<small>これから${up.length}便${nd?`・<b>遅延${nd}</b>`:""}${pax?`・約${pax.toLocaleString()}人`:""}</small></div>`;
   for(const g of G){
     if(g.hideEmpty && !g.L.length) continue;
-    const key=kind+":"+g.id, open=hdOpen.has(key), L=hdSortList(g.L.slice());
+    const key=kind+":"+g.id, open=hdOpen.has(key), L=g.near?g.L.slice():hdSortList(g.L.slice());
     const p=L.reduce((a,f)=>a+(f.p||0),0), kn=L.filter(f=>f.p).length;
     h+=`<button class="hdg ${g.cls||""} ${open?"open":""}" data-g="${key}"><span class="hgt">${open?"▼":"▶"} ${g.t}${g.sub?`<small>${g.sub}</small>`:""}</span><span class="hgn"><b>${L.length}</b>便${g.id==="ar"||g.id==="cx"?"":p?`<br><small>約${p.toLocaleString()}人${kn<L.length?`（${kn}便分）`:""}</small>`:""}</span></button>`;
     if(open) h+= L.length ? L.map(f=>hdCard(f, hd.data.flights.indexOf(f))).join("") : `<div class="muted" style="font-size:calc(12px*var(--fs,1));padding:6px 4px">この時間帯の到着便はありません。</div>`;
