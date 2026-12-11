@@ -36,8 +36,9 @@ header h1{font-size:calc(16px*var(--fs,1));margin:0}
 .fit{position:absolute;right:10px;bottom:24px;z-index:500}
 .gpsb{position:absolute;left:10px;bottom:24px;z-index:500}
 .gpsb.on{background:#1f6fe0;color:#fff}
-.me{width:16px;height:16px;border-radius:50%;background:#1f6fe0;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2),0 1px 4px rgba(0,0,0,.4);transform:translate(-50%,-50%);position:absolute;box-sizing:border-box}
-.me.old{background:#8aa6cf}
+.me{position:absolute;transform:translate(-50%,-50%);line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.me svg{transition:transform .6s}
+.me.old{opacity:.55}
 .panel{flex:none;background:var(--panel);padding:8px 12px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -2px 8px rgba(0,0,0,.06)}
 .ctlbar:empty{display:none}
 .panel .ctl{display:flex;gap:6px;align-items:center}
@@ -377,18 +378,26 @@ $("#bFit").onclick=fit;
 function toast(m){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.style.cssText="position:fixed;left:50%;bottom:calc(30vh + 40px);transform:translateX(-50%);z-index:3000;background:rgba(27,30,36,.92);color:#fff;padding:10px 14px;border-radius:10px;font-size:calc(13px*var(--fs,1));max-width:86vw;line-height:1.5;text-align:center;transition:opacity .3s"; document.body.appendChild(t); }
   t.textContent=m; t.style.opacity="1"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity="0",3800); }
 /* ---------- 現在地（GPS）：携帯・iPadの位置情報で青い点を出す。位置は端末の中だけで使う ---------- */
-const GPS={on:false,pos:null,acc:0,at:0,watch:null,mk:null,ac:null,follow:false};
+const GPS={on:false,pos:null,acc:0,at:0,watch:null,mk:null,ac:null,follow:false,head:null,track:false};
+try{ GPS.track=localStorage.getItem("out-nippo-gps-track")==="on"; }catch(e){}
 // かいタクマップ本体と「現在地を使う・使わない」の設定を共有する
 function gpsSave(v){ try{ localStorage.setItem("out-nippo-map-gps",v); localStorage.setItem("out-nippo-gps",v); }catch(e){} }
 function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localStorage.getItem("out-nippo-map-gps"); return a==="on"||(a==null&&b==="on"); }catch(e){ return false; } }
 GPS.on=gpsPref();
 const GPS_OK=!!navigator.geolocation && (location.protocol==="https:"||location.protocol==="file:"||location.hostname==="localhost");
+// 車（タクシー）のマーク：進む向きに回す
+const CAR_SVG=h=>`<svg viewBox="-12 -16 24 30" width="30" height="38" style="transform:rotate(${h||0}deg)"><rect x="-5" y="-9" width="10" height="18" rx="3.2" fill="#f5b800" stroke="#3a2b00" stroke-width=".9"/><rect x="-3.8" y="-5.6" width="7.6" height="3.4" rx="1" fill="#2b3a55"/><rect x="-3.8" y="3.4" width="7.6" height="2.6" rx="1" fill="#2b3a55"/><rect x="-2.6" y="-1.6" width="5.2" height="2.6" rx=".6" fill="#fff" stroke="#3a2b00" stroke-width=".4"/><circle cx="-3.3" cy="-8.4" r=".9" fill="#fff8c4"/><circle cx="3.3" cy="-8.4" r=".9" fill="#fff8c4"/>${h==null?"":`<path d="M0 -14 L3 -10.6 L-3 -10.6 Z" fill="#1f6fe0" stroke="#fff" stroke-width=".6"/>`}</svg>`;
+let gpsAnim=null;
+function gpsMove(to){ if(!GPS.mk){ gpsShow(); return; } const f=GPS.mk.getLatLng(), from=[f.lat,f.lng], t0=performance.now(); cancelAnimationFrame(gpsAnim);
+  const st=t=>{ const k=Math.min(1,(t-t0)/900), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2, ll=[from[0]+(to[0]-from[0])*e, from[1]+(to[1]-from[1])*e];
+    GPS.mk.setLatLng(ll); GPS.ac&&GPS.ac.setLatLng&&GPS.ac.setLatLng(ll); if(k<1) gpsAnim=requestAnimationFrame(st); };
+  gpsAnim=requestAnimationFrame(st); }
 function gpsShow(){
   if(!GPS.pos){ return; }
   const ll=[GPS.pos[0],GPS.pos[1]], old=Date.now()-GPS.at>120000;
   if(!GPS.ac && L.circle) GPS.ac=L.circle(ll,{radius:GPS.acc||30,color:"#1f6fe0",weight:1,opacity:.4,fillColor:"#1f6fe0",fillOpacity:.12,interactive:false}).addTo(map);
   else if(GPS.ac){ GPS.ac.setLatLng&&GPS.ac.setLatLng(ll); GPS.ac.setRadius&&GPS.ac.setRadius(GPS.acc||30); }
-  const icon=L.divIcon({className:"",iconSize:[0,0],html:`<div class="me${old?" old":""}"></div>`});
+  const icon=L.divIcon({className:"",iconSize:[0,0],html:`<div class="me car${old?" old":""}">${CAR_SVG(GPS.head)}</div>`});
   if(!GPS.mk) GPS.mk=L.marker(ll,{icon,interactive:false,zIndexOffset:5000}).addTo(map);
   else { GPS.mk.setLatLng&&GPS.mk.setLatLng(ll); GPS.mk.setIcon&&GPS.mk.setIcon(icon); }
 }
@@ -397,8 +406,16 @@ function gpsBtn(){ const b=$("#bGps"); b.hidden=!GPS_OK; b.classList.toggle("on"
 function gpsStart(){
   if(!GPS_OK||!GPS.on||GPS.watch!=null) return;
   GPS.watch=navigator.geolocation.watchPosition(p=>{
-    const first=!GPS.pos; GPS.pos=[p.coords.latitude,p.coords.longitude]; GPS.acc=p.coords.accuracy; GPS.at=Date.now();
-    gpsShow(); gpsBtn();
+    const first=!GPS.pos, prev=GPS.pos, np=[p.coords.latitude,p.coords.longitude];
+    const hd=p.coords.heading, sp=p.coords.speed, h0=GPS.head;
+    if(hd!=null&&isFinite(hd)&&(sp==null||sp>0.8)) GPS.head=Math.round(hd);
+    else if(prev){ const dy=(np[0]-prev[0])*111, dx=(np[1]-prev[1])*91; if(Math.hypot(dx,dy)>0.015) GPS.head=Math.round((Math.atan2(dx,dy)*180/Math.PI+360)%360); }
+    GPS.pos=np; GPS.acc=p.coords.accuracy; GPS.at=Date.now();
+    if(first||!GPS.mk||GPS.head!==h0){ const keep=GPS.mk&&GPS.mk.getLatLng(); gpsShow(); if(keep&&!first){ GPS.mk.setLatLng(keep); GPS.ac&&GPS.ac.setLatLng&&GPS.ac.setLatLng(keep); } }
+    if(GPS.ac&&GPS.ac.setRadius) GPS.ac.setRadius(GPS.acc||30);
+    if(!first) gpsMove(np);
+    if(!first&&GPS.track){ const b=map.getBounds().pad(-0.2); if(!b.contains(np)) map.panTo(np); }
+    gpsBtn();
     if(first||GPS.follow){ GPS.follow=false; map.setView(GPS.pos, Math.max(map.getZoom(),15)); }
   }, e=>{
     const m=e&&e.code===1?"位置情報が許可されていません。「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」を「使用中のみ」にしてください":"現在地を取得できませんでした";
@@ -408,6 +425,7 @@ function gpsStart(){
 function gpsStop(){ if(GPS.watch!=null){ navigator.geolocation.clearWatch(GPS.watch); GPS.watch=null; } }
 $("#bGps").onclick=()=>sheet("現在地（GPS）",[
   {label:GPS.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",cls:"acc",fn:()=>{ if(!GPS.on){ GPS.on=true; gpsSave("on"); GPS.follow=true; gpsStart(); gpsBtn(); toast("現在地をさがしています…"); } else if(GPS.pos) map.setView(GPS.pos, Math.max(map.getZoom(),15)); else { GPS.follow=true; toast("現在地をさがしています…"); } }},
+  ...(GPS.on?[{label:`🚕 車について地図を動かす：${GPS.track?"オン":"オフ"}`,cls:"sub",fn:()=>{ GPS.track=!GPS.track; try{ localStorage.setItem("out-nippo-gps-track",GPS.track?"on":"off"); }catch(e){} if(GPS.track&&GPS.pos) map.panTo(GPS.pos); toast(GPS.track?"車が画面の端に来たら地図を動かします":"地図は動かしません"); }}]:[]),
   ...(GPS.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ GPS.on=false; GPS.pos=null; gpsStop(); gpsHide(); gpsBtn(); gpsSave("off"); }}]:[]),
   {label:"閉じる",cls:"ghost"}],
   `<div class="s" style="color:var(--sub);font-size:13px;line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を青い点で出します。位置はこの端末の中だけで使い、どこにも送りません。このページを開いている間だけ使います。${GPS.pos?`<br>いまの精度：約${Math.round(GPS.acc)}m`:""}</div>`);
