@@ -283,8 +283,9 @@ function saveBook(change) {
     if (!local && !cloud.ref) throw Error('ブラウザの保存領域を使えません。');
     book = next;
     data = book.ledgers[book.selected].data;
-    $('status').textContent = cloud.ref ? 'クラウドに保存中…' : '端末に保存済み';
+    $('status').textContent = cloud.ref ? 'クラウドに保存中…' : window.OUTSync?.configured() ? '保存済み（ほかの端末へ送ります）' : '端末に保存済み';
     cloudPush();
+    window.OUTSync?.changed();
     return true;
   } catch (error) {
     alertBox('保存できませんでした',error.message || 'ブラウザの保存領域を使えません。');
@@ -1692,7 +1693,7 @@ function scopeWrite(fn) {
   const st = scopeState();
   st.hold = st.hold || {};
   fn(st);
-  try { localStorage.setItem(SCOPE_KEY,JSON.stringify(st)); return true; } catch { alertBox('保存できませんでした','ブラウザの保存領域を使えません。'); return false; }
+  try { localStorage.setItem(SCOPE_KEY,JSON.stringify(st)); window.OUTSync?.touch('stock'); return true; } catch { alertBox('保存できませんでした','ブラウザの保存領域を使えません。'); return false; }
 }
 let priceIndex = null;
 fetch('../data/index.json?t=' + Date.now(),{cache:'no-store'}).then(r => r.ok ? r.json() : null).then(d => { if (d) { priceIndex = d; render(); } }).catch(() => {});
@@ -2457,6 +2458,7 @@ $('menu').onclick = () => openModal('メニュー', finish => {
     item('＋ 口座を追加','下の4口座のほかに口座をつくります',addAccount),
     item('台帳の切り替え',`いまの台帳：${book.ledgers[book.selected].title}`,openLedgers),
     item('データの保存・読み込み','バックアップ、復元、CSV書き出し',openData),
+    item('端末どうしで共有',window.OUTSync ? window.OUTSync.status().text : '読み込み中',() => window.OUTSync?.openSettings()),
     item('株式解析を開く ↗','o-utのなんちゃって株式解析（保有株を共有）',() => { if (!toScope('hold')) location.href = '../'; }));
   return [menu];
 }, [{label:'閉じる',value:null}]);
@@ -2697,6 +2699,23 @@ addEventListener('resize',() => { clearTimeout(resizeTimer); resizeTimer = setTi
 if (loadFailed) { $('status').textContent = '保存データを読み込めません'; alertBox('保存データを読み込めません','端末内のデータが壊れているか、形式が合いません。バックアップのJSONがあれば「データ → 読み込む」で復元してください。'); }
 restoreLinkedFile();
 cloudInit();
+/* 端末どうしの共有：ほかの端末で新しく保存されたデータが届いたら読み直す（埋め込み表示のときは親の株式解析が送受信する） */
+window.OUTSync?.init({
+  auto: window.parent === window,
+  onApplied: secs => {
+    if (secs.includes('ledger')) {
+      try {
+        book = validateBook(JSON.parse(localStorage.getItem(key)));
+        data = book.ledgers[book.selected].data;
+        if (active >= data.tabs.length) active = data.tabs.length-1;
+        closeScan();
+      } catch {}
+      toast('ほかの端末の新しいデータを反映しました');
+      $('status').textContent = 'ほかの端末のデータを反映済み';
+    }
+    render();
+  }
+});
 
 /* 株式解析の「台帳」タブの中で開いているとき：株式解析へのリンクはタブの切り替えにする */
 function toScope(tab) {

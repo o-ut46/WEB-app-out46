@@ -13,7 +13,7 @@ const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 const STORE = 'stockscope2';
 let S = { watch: [], hold: {}, topics: [], owner: '', repo: '', theme: 'auto' };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (e) {}
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); localStorage.setItem(STORE + '-at', String(Date.now())); } catch (e) {} window.OUTSync?.changed(); };
 const FONT = { s: ['小', 0.9], m: ['中', 1], l: ['大', 1.18] };
 const applyFont = () => { document.documentElement.dataset.font = FONT[S.font] ? S.font : 'm'; const b = document.getElementById('fontBtn'); if (b) b.textContent = 'Aa ' + FONT[S.font || 'm'][0]; };
 const applyTheme = () => { if (S.theme === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = S.theme; };
@@ -681,7 +681,9 @@ function renderSettings() {
     '<p class="hint">iPhoneでは「ファイル」アプリから開くとボタンが動かないため、iPhoneはホーム画面に追加して使うのがおすすめです（一度開いたデータは電波がなくても表示されます）。</p></article>';
   h += '<article class="group"><h2>文字の大きさ</h2><div class="btns"><button class="btn primary" data-fontpick="1">今の大きさ：' + FONT[S.font || 'm'][0] + '（変える）</button></div></article>';
   h += '<article class="group"><h2>表示</h2><div class="btns" role="group" aria-label="配色">' + [['auto', '端末に合わせる'], ['light', 'ライト'], ['dark', 'ダーク']].map(([v, l]) => '<button class="btn' + (S.theme === v ? ' primary' : '') + '" data-theme-set="' + v + '">' + l + '</button>').join('') + '</div></article>';
-  h += '<article class="group"><h2>データ保存</h2><p>保有株・気になる銘柄・気になるテーマ・投資台帳の記録はこの端末だけに入っています。表計算ソフトで開けるCSVか、別の端末へ移すためのバックアップとして、iPhone・iPad・パソコンに保存できます。</p>' +
+  h += '<article class="group"><h2>端末どうしで共有</h2><p>保有株・気になる銘柄・テーマと投資台帳の記録を、iPhone・iPad・Macで共有します。最後に更新したものが全端末に反映されます。</p>' +
+    '<p class="hint" id="syncSt">' + esc(window.OUTSync ? window.OUTSync.status().text : '') + '</p><div class="btns"><button class="btn primary" id="openSync">' + (window.OUTSync?.configured() ? '共有の設定・今すぐ同期' : '共有を始める') + '</button></div></article>';
+  h += '<article class="group"><h2>データ保存</h2><p>保有株・気になる銘柄・気になるテーマ・投資台帳の記録は、共有を始めるまではこの端末だけに入っています。表計算ソフトで開けるCSVか、別の端末へ移すためのバックアップとして、iPhone・iPad・パソコンに保存できます。</p>' +
     '<div class="btns"><button class="btn primary" data-savesheet="1">データを保存する</button><label class="btn" for="importFile">保存したデータを読み込む</label><input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden></div>' +
     '<p class="hint">iPhone・iPadでは共有メニューが開くので「\"ファイル\"に保存」を選びます。パソコンでは「ダウンロード」フォルダに保存されます。</p></article>';
   h += '<p class="foot">株価はYahoo Financeの日足データ（遅延・非公式取得）で、リアルタイムではありません。統計的な参考レンジやAIまとめは売買の推奨ではありません。</p>';
@@ -884,6 +886,7 @@ document.addEventListener('click', ev => {
   if (fa) { const k = fa.dataset.favadd, [market, symbol] = k.split(':');
     if (!S.watch.some(w => w.key === k)) { S.watch.push({ key: k, market, symbol, name: fa.dataset.name }); save(); }
     (markAdded('fav', symbol), relay(diffBody(), '「' + fa.dataset.name + '」を気になるに追加しました。')); fa.disabled = true; fa.textContent = '追加しました'; updateStar(); return; }
+  if (ev.target.id === 'openSync') { window.OUTSync?.openSettings(); return; }
   if (ev.target.id === 'relayNow') { relay(diffBody(), '送り直しました。'); return; }
   if (ev.target.id === 'syncFav') { ghDo(() => ghPut('favorites/latest.txt', favText(), '気になる銘柄リストを更新（アプリから自動）'), '気になる銘柄を自動分析に送りました。'); return; }
   if (ev.target.id === 'syncHold') { ghDo(() => ghPut('holdings/latest.txt', holdingsText(), '保有株リストを更新（アプリから自動）'), '保有株を自動分析に送りました。'); return; }
@@ -939,4 +942,13 @@ window.addEventListener('resize', () => { if (current && $('#chart')?.firstChild
     if (!ghToken() && ix && Object.values(pend).some(a => a.length) && Date.now() - last > 2 * 3600e3) relay(pend);
   } catch (e) {}
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  /* 端末どうしの共有：ほかの端末の新しいデータが届いたら読み直す */
+  window.OUTSync?.init({
+    onStatus: st => { const el = $('#syncSt'); if (el) el.textContent = st.text; },
+    onApplied: secs => {
+      if (secs.includes('stock')) { try { S = { ...S, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (x) {} applyTheme(); applyFont(); }
+      if (secs.includes('ledger')) { $('#ledgerHost').innerHTML = ''; if (active === 'ledger') renderLedger(); }
+      renderActive(); toast('ほかの端末の新しいデータを反映しました。');
+    }
+  });
 })();
