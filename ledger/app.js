@@ -2147,11 +2147,13 @@ function fileLink(mode, value) {
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const transaction = db.transaction('settings',mode);
-      const store = transaction.objectStore('settings');
-      const request = mode === 'readonly' ? store.get('last-file') : store.put(value,'last-file');
-      transaction.oncomplete = () => { db.close(); resolve(request.result); };
-      transaction.onabort = () => { db.close(); reject(transaction.error); };
+      try {
+        const transaction = db.transaction('settings',mode);
+        const store = transaction.objectStore('settings');
+        const request = mode === 'readonly' ? store.get('last-file') : store.put(value,'last-file');
+        transaction.oncomplete = () => { db.close(); resolve(request.result); };
+        transaction.onabort = () => { db.close(); reject(transaction.error); };
+      } catch (e) { db.close(); reject(e); }
     };
   });
 }
@@ -2164,7 +2166,27 @@ const getLastSave = () => { try { return JSON.parse(localStorage.getItem(lastSav
 const setLastSave = v => { try { localStorage.setItem(lastSaveKey,JSON.stringify(v)); } catch {} };
 const fmtTime = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
 const isTouchApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const fullBackupText = () => JSON.stringify({...book,savedAt:Date.now()},null,2);
+// 全台帳のデータファイル。株式解析のデータ（保有株・気になる銘柄など）も一緒に入れる
+const STOCK_AT = 'stockscope2-at';
+const fullBackupText = () => {
+  let stock = null;
+  try { const raw = localStorage.getItem('stockscope2'); if (raw) stock = {at:Number(localStorage.getItem(STOCK_AT)) || 0,data:raw}; } catch {}
+  return JSON.stringify({...book,savedAt:getLocalAt() || Date.now(),writtenAt:Date.now(),...(stock ? {stock} : {})},null,2);
+};
+// データファイルに入っている株式解析のデータが、この端末のものより新しければ反映する
+function applyStockFromFile(imported) {
+  const st = imported?.stock;
+  if (!st || typeof st.data !== 'string') return false;
+  try {
+    const localAt = Number(localStorage.getItem(STOCK_AT)) || 0;
+    if (!(st.at > localAt)) return false;
+    const cur = localStorage.getItem('stockscope2'), next = JSON.parse(st.data);
+    if (cur) { const old = JSON.parse(cur); for (const f of ['theme','font']) if (f in old) next[f] = old[f]; else delete next[f]; }
+    localStorage.setItem('stockscope2',JSON.stringify(next)); localStorage.setItem(STOCK_AT,String(st.at));
+    window.OUTSync?.changed();
+    return true;
+  } catch { return false; }
+}
 // 1つのファイルを、選んだフォルダへ保存する
 async function saveToFolder(name, content, type, remember) {
   const blob = new Blob([content],{type});
@@ -2210,7 +2232,7 @@ function showSyncBanner(kind, text) {
   bn.hidden = false;
   bn.dataset.kind = kind;
   $('syncText').textContent = text;
-  $('syncPick').textContent = kind === 'permit' ? '保存先から読み込む' : '保存先のファイルを選ぶ';
+  $('syncPick').textContent = kind === 'permit' ? '保存先から読み込む' : kind === 'autosave' ? '書き込みを許可' : '保存先のファイルを選ぶ';
 }
 const hideSyncBanner = () => { $('syncBanner').hidden = true; };
 // 保存ファイルの内容を反映（全台帳＝置き換え、1台帳＝同じ名前を置き換えか追加）
@@ -2228,6 +2250,7 @@ async function applySavedFile(text, label, auto) {
     return switchBook({...book,selected:book.ledgers.length,ledgers:[...book.ledgers,ledger]});
   }
   const next = validateBook(imported);
+  applyStockFromFile(imported);
   const fileAt = Number(imported.savedAt) || 0, localAt = getLocalAt();
   if (!auto && fileAt && localAt > fileAt + 1000 &&
       !await confirmBox('端末のデータの方が新しいです',`保存ファイル（${fmtTime(fileAt)}）より、この端末のデータ（${fmtTime(localAt)}）の方が新しいです。保存ファイルの内容で置き換えますか？`,'置き換える',true)) return false;
@@ -2248,7 +2271,7 @@ async function restoreLinkedFile(interactive = false) {
     if (!interactive) linkedFile = await fileLink('readonly');
     if (!linkedFile?.handle) { if (last?.scope === 'all') showSyncBanner('pick',`前回の保存先が分かりません。保存したファイルを選び直してください。いまは端末に残っている以前のデータを表示しています。`); return; }
     const {handle} = linkedFile;
-    const permission = interactive ? await handle.requestPermission({mode:'read'}) : await handle.queryPermission({mode:'read'});
+    const permission = interactive ? await handle.requestPermission({mode:'readwrite'}) : await handle.queryPermission({mode:'read'});
     if (permission !== 'granted') { showSyncBanner('permit',`前回の保存先「${handle.name}」から読み込むには、ボタンを押して許可してください。いまは端末に残っているデータを表示しています。`); return; }
     let file;
     try { file = await handle.getFile(); }
@@ -2264,8 +2287,45 @@ async function restoreLinkedFile(interactive = false) {
     fileBusy = false;
   }
 }
+/* ---------- 自動保存：3分ごとに、直近で保存したデータファイルへ上書き ----------
+   パソコンのChrome/Edgeだけで動く（ブラウザが保存先ファイルへの書き込みを許す仕組みがあるのはこれだけ）。
+   変更がないときは書かない。書き込みの許可が切れていたら、ボタンで許可してもらう */
+const AUTO_MS = 3 * 60 * 1000;
+let autoBusy = false;
+async function autoSaveFile(interactive = false) {
+  if (!supportsLinkedFile || autoBusy || fileBusy) return;
+  const last = getLastSave();
+  if (last?.scope !== 'all') return;
+  autoBusy = true;
+  try {
+    if (!linkedFile?.handle) linkedFile = await fileLink('readonly').catch(() => null);
+    const handle = linkedFile?.handle;
+    if (!handle) return;
+    const stockAt = (() => { try { return Number(localStorage.getItem(STOCK_AT)) || 0; } catch { return 0; } })();
+    if (!interactive && Math.max(getLocalAt(),stockAt) <= (last.at || 0)) return;   // 前回の保存から変わっていない
+    const perm = interactive ? await handle.requestPermission({mode:'readwrite'}) : await handle.queryPermission({mode:'readwrite'});
+    if (perm !== 'granted') {
+      showSyncBanner('autosave',`3分ごとの自動保存を「${handle.name}」に続けるには、ボタンを押して書き込みを許可してください。`);
+      return;
+    }
+    const w = await handle.createWritable(); await w.write(new Blob([fullBackupText()],{type:'application/json'})); await w.close();
+    const at = Date.now();
+    setLastSave({name:handle.name,at,scope:'all',how:'folder',auto:true});
+    if ($('syncBanner').dataset.kind === 'autosave') hideSyncBanner();
+    $('status').textContent = `自動保存 ${String(new Date(at).getHours()).padStart(2,'0')}:${String(new Date(at).getMinutes()).padStart(2,'0')}（${handle.name}）`;
+  } catch {
+    showSyncBanner('autosave','保存先のファイルに自動保存できませんでした。ファイルが移動・削除されたときは、メニューの「データの保存・読み込み」から保存し直してください。');
+  } finally {
+    autoBusy = false;
+  }
+}
+if (supportsLinkedFile) {
+  setInterval(() => autoSaveFile(),AUTO_MS);
+  // 閉じる・別のアプリに切り替えるときにも、変更があれば書いておく
+  document.addEventListener('visibilitychange',() => { if (document.visibilityState === 'hidden') autoSaveFile(); });
+}
 $('reconnect').onclick = () => restoreLinkedFile(true);
-$('syncPick').onclick = () => { if ($('syncBanner').dataset.kind === 'permit') restoreLinkedFile(true); else $('backup').click(); };
+$('syncPick').onclick = () => { const k = $('syncBanner').dataset.kind; if (k === 'permit') restoreLinkedFile(true); else if (k === 'autosave') autoSaveFile(true); else $('backup').click(); };
 $('syncClose').onclick = hideSyncBanner;
 function csvText() {
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replaceAll('"','""') + '"' : String(v);
