@@ -4094,8 +4094,26 @@ const RELAY_LS="out-nippo-relay", RELAY_DEFAULT="https://kaitaku-reley.2nnvz4g8m
 const relayUrl=()=>{ let v=""; try{ v=localStorage.getItem(RELAY_LS); }catch(e){} if(v==null) v=RELAY_DEFAULT; return String(v||"").trim().replace(/\/+$/,""); };
 const liveFresh={};
 function fetchT(u,opt,ms){ const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms||12000); return fetch(u,{...opt,signal:c.signal}).finally(()=>clearTimeout(t)); }
+// マッキー版：Claudeに登録したコネクタ「かいタク中継」から、その場の最新を取る（AIは動かさないので利用枠を使わない）
+const MCP_SERVER="かいタク中継", MCP_TOOL={hnd:"haneda_arrivals", train:"train_status"};
+let mcpNs, mcpErr={};
+async function mcpLive(kind){
+  if(IS_PAGES) return null;
+  try{ if(mcpNs===undefined) mcpNs = (window.claude&&claude.use) ? await claude.use("mcp") : null; }catch(e){ mcpNs=null; }
+  if(!mcpNs){ mcpErr[kind]="capability"; return null; }
+  try{ const r=await mcpNs.callTool(MCP_SERVER, MCP_TOOL[kind], {}, {cache:false}); let p=r&&r.payload;
+    if(typeof p==="string") p=JSON.parse(p);
+    if(p&&typeof p==="object"&&(p.flights||p.items)){ p.via="mcp"; mcpErr[kind]=null; return p; }
+    mcpErr[kind]="tool_error"; return null; }
+  catch(e){ mcpErr[kind]=(e&&e.code)||"upstream_error"; return null; }
+}
+const MCP_FIX={server_not_connected:"Claudeの設定→コネクタに「かいタク中継」を追加してください。",needs_reauth:"Claudeの設定→コネクタで「かいタク中継」をつなぎ直してください。",
+  not_in_manifest:"このページで「かいタク中継」を使うのが許可されていません。ページを開き直して、出てくる確認で「許可」を押してください。",approval_required:"「かいタク中継」を使う許可が必要です。ページを開き直して、出てくる確認で「許可」を押してください。",
+  selection_required:"同じ名前のコネクタが2つあります。出てくる画面でどちらを使うか選んでください。",server_unavailable:"中継が一時的に答えませんでした。少しあとに「↻ 更新」を押してください。",
+  tool_error:"中継が羽田・電車のサイトから取れませんでした。少しあとに「↻ 更新」を押してください。"};
 async function liveGet(kind, fallback){
-  const f=LIVE_FILE[kind], tk=ghToken(), rl=relayUrl();
+  if(!IS_PAGES){ const m=await mcpLive(kind); if(m) return m; }
+  const f=LIVE_FILE[kind], tk=ghToken(), rl=IS_PAGES?relayUrl():"";
   const tries=[];
   if(rl){ const fr=liveFresh[kind]; liveFresh[kind]=0; tries.push(()=>fetchT(`${rl}/${kind}${fr?"?fresh=1":""}`,{cache:"no-store"},12000)); }
   if(tk) tries.push(()=>fetch(`https://api.github.com/repos/${GH_REPO}/contents/${f}?ref=main`,{cache:"no-store",headers:{Authorization:"Bearer "+tk,Accept:"application/vnd.github.raw+json"}}));
@@ -4223,7 +4241,7 @@ function hdButtons(){
 function staleLive(what,age,hash){
   const t=age>=1440?Math.floor(age/1440)+"日前":age>=60?Math.floor(age/60)+"時間前":age+"分前";
   return `<div class="card" style="padding:12px;margin:6px 0;background:var(--chip);line-height:1.7;white-space:normal">
-    <b>⚠ ${what}の更新が止まっています（${t}の情報）。</b><br>マッキー版は自分で外のサイトにつなげないため、マッキー（Claude）が1時間ごとに最新を入れています。2時間半より古いので、表示を止めています。少し待つか、GitHub版で見てください。
+    <b>⚠ ${what}の最新を取れませんでした（手元にあるのは${t}の情報なので、表示を止めています）。</b><br>${esc(MCP_FIX[mcpErr[hash==="#hnd"?"hnd":"train"]]||"マッキー版は、Claudeに登録したコネクタ「かいタク中継」から最新を取ります。設定→コネクタで追加されているか確かめてください。")}
     <a class="btn" href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">🗺 GitHub版で最新を見る ↗</a>
     <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">ホーム画面に置いたGitHub版なら、開いたときと「↻ 更新」でその場の最新を取ります。</div></div>`; }
 function hndRender(){
@@ -4233,7 +4251,7 @@ function hndRender(){
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   // Claude版はClaudeの決まりで外のサイト（中継）につなげず、アプリに入れた時点の古い情報しかない。古いときは0便と見せずに案内する
   if(!IS_PAGES && age>150){ info.innerHTML=staleLive("羽田の到着便",age,"#hnd"); $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
-  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに取得":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。見出しをタップで開く・中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
+  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに取得":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。見出しをタップで開く・中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
   const sd=$("#hdD").scrollTop, si=$("#hdI").scrollTop;
   $("#hdD").innerHTML=hdColumn("D"); $("#hdI").innerHTML=hdColumn("I");
   $("#hdD").scrollTop=sd; $("#hdI").scrollTop=si;
@@ -4510,7 +4528,7 @@ function trnRender(){
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   if(!IS_PAGES && age>150){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
   const L=(D.items||[]).filter(trMatch);
-  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
+  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
   box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
     return `<div class="tc st${c}" data-i="${(D.items||[]).indexOf(it)}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }).join("")
     : `<div class="muted" style="padding:16px 4px">${(D.items||[]).length?"この種類の情報はありません。":"いま関東の鉄道に遅延・運転見合わせなどの情報はありません。"}</div>`;
