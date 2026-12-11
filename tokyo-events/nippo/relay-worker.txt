@@ -1,0 +1,221 @@
+// かいタクマップの中継（Cloudflare Workers）
+// アプリが開いたとき・「↻ 更新」を押したときに、その場で
+//   /hnd   … 羽田空港の到着便（羽田空港旅客ターミナル公式サイトのフライト情報）
+//   /train … 関東の電車の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）
+//   /mcp   … 上の2つを、Claudeの「コネクタ」として返す入口（マッキー版から使う）
+// を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
+const VERSION = "2026-12-11";
+const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
+const CACHE_SEC = 60;
+const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version",
+      "Access-Control-Expose-Headers": "Mcp-Session-Id" };
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+    const kind = url.pathname.replace(/\/+$/, "").split("/").pop();
+    if (kind === "mcp") return mcp(request, ctx, cors);
+    if (!["hnd", "train"].includes(kind))
+      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp"] }, cors, 0);
+    try {
+      const { res } = await getData(kind, url.searchParams.get("fresh") === "1", ctx);
+      const r = new Response(res.body, res); Object.entries(cors).forEach(([k, v]) => r.headers.set(k, v)); return r;
+    } catch (e) {
+      return json({ error: String(e && e.message || e) }, cors, 0, 502);
+    }
+  },
+};
+
+// 取ってきた内容を60秒使い回す（相手のサイトに負担をかけないため）
+async function getData(kind, fresh, ctx) {
+  const cache = caches.default;
+  const key = new Request(`https://relay.local/${kind}`);
+  if (!fresh) { const hit = await cache.match(key); if (hit) return { res: hit, data: null }; }
+  const data = kind === "hnd" ? await haneda() : await trains();
+  const res = json(data, {}, CACHE_SEC);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return { res, data };
+}
+async function getJson(kind, ctx) {
+  const { res, data } = await getData(kind, false, ctx);
+  return data || await res.clone().json();
+}
+
+// ---------- コネクタ（MCP）の入口：/mcp ----------
+// Claude に「コネクタ」として登録すると、マッキー版（Claudeのページ）から羽田・電車の最新を直接取れる。
+// 読むだけの2つの道具だけを出す。ログインは不要（個人の情報は扱わない）。
+const TOOLS = [
+  { name: "haneda_arrivals", title: "羽田空港の到着便",
+    description: "羽田空港旅客ターミナル公式サイトのフライト情報から、羽田空港の国内線・国際線の到着便（予定・見込み・到着済み・遅れ・欠航、乗客数の目安）を返す。",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: true } },
+  { name: "train_status", title: "関東の電車の運行情報",
+    description: "Yahoo!路線情報（情報提供：レスキューナウ）から、関東の電車の運行情報（遅延・運転見合わせなど）を返す。",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: true } },
+];
+async function mcp(request, ctx, cors) {
+  if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { ...cors, Allow: "POST, OPTIONS" } });
+  let msg; try { msg = await request.json(); } catch (e) { return rpcOut({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, cors); }
+  const one = async m => {
+    if (!m || typeof m !== "object") return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } };
+    if (m.id === undefined || m.id === null) return null;   // 通知には返事をしない
+    const ok = result => ({ jsonrpc: "2.0", id: m.id, result });
+    switch (m.method) {
+      case "initialize":
+        return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18",
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "kaitaku-relay", title: "かいタクマップ中継", version: VERSION },
+          instructions: "羽田空港の到着便と関東の電車の運行情報を返す、読むだけのコネクタです。" });
+      case "ping": return ok({});
+      case "tools/list": return ok({ tools: TOOLS });
+      case "tools/call": {
+        const name = m.params && m.params.name, kind = name === "haneda_arrivals" ? "hnd" : name === "train_status" ? "train" : null;
+        if (!kind) return { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: `Unknown tool: ${name}` } };
+        try { const data = await getJson(kind, ctx);
+          return ok({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, isError: false }); }
+        catch (e) { return ok({ content: [{ type: "text", text: "取得に失敗しました：" + String(e && e.message || e) }], isError: true }); }
+      }
+      default: return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: `Method not found: ${m.method}` } };
+    }
+  };
+  if (Array.isArray(msg)) { const out = (await Promise.all(msg.map(one))).filter(Boolean); return out.length ? rpcOut(out, cors) : new Response(null, { status: 202, headers: cors }); }
+  const out = await one(msg);
+  return out ? rpcOut(out, cors) : new Response(null, { status: 202, headers: cors });
+}
+function rpcOut(obj, cors) {
+  return new Response(JSON.stringify(obj), { headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function json(obj, headers, maxAge, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` } });
+}
+async function getText(u) {
+  const r = await fetch(u, { headers: { "User-Agent": UA, "Accept-Language": "ja" } });
+  if (!r.ok) throw new Error(`${u} ${r.status}`);
+  return await r.text();
+}
+// 日本時間の「いま」（YYYY-MM-DDTHH:MM と各部分）
+function jstNow(offsetMin = 0) {
+  const d = new Date(Date.now() + (9 * 60 + offsetMin) * 60000);
+  const p = n => String(n).padStart(2, "0");
+  return { s: `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`, y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 };
+}
+
+/* ---------- 羽田空港の到着便 ---------- */
+const SRC = { D: "https://tokyo-haneda.com/app_resource/flight/data/dms/hdacfarv.json",
+              I: "https://tokyo-haneda.com/app_resource/flight/data/int/hdacfarv.json" };
+const INT_LF = 0.826;   // 国際線の座席利用率（国交省 航空輸送統計速報 令和8年8月分 82.6%）
+const INT_LF_NOTE = "国交省 航空輸送統計速報（令和8年8月分）国際線の座席利用率82.6%";
+const SEATS = { "388": 500, "380": 500, "74H": 360, "748": 360, "744": 380, "77W": 300, "77N": 300, "77I": 300, "773": 300,
+  "772": 280, "777": 290, "779": 340, "359": 290, "351": 300, "350": 290, "333": 290, "332": 250, "339": 280,
+  "330": 270, "788": 220, "789": 250, "78J": 290, "78X": 290, "763": 220, "76W": 220, "76E": 220, "767": 220,
+  "321": 190, "32Q": 190, "21N": 195, "A321": 190, "A320": 170, "A20N": 175, "A21N": 195, "32B": 190, "320": 170, "32N": 175, "32A": 170, "32E": 175, "319": 140,
+  "738": 165, "73H": 165, "7M8": 170, "7M9": 180, "73G": 140, "739": 180, "E90": 95, "E95": 110, "E75": 80, "E70": 76 };
+function seatsFor(ac) {
+  ac = (ac || "").toUpperCase(); if (!ac) return null;
+  if (ac in SEATS) return SEATS[ac];
+  const P = [["78", 240], ["77", 300], ["35", 290], ["33", 280], ["32", 175], ["73", 165], ["7M", 165], ["76", 220]];
+  for (const [k, v] of P) if (ac.startsWith(k)) return v;
+  return null;
+}
+function ts(s) {
+  s = (s || "").trim(); let m;
+  if ((m = s.match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`;
+  if ((m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/))) return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`;
+  return null;
+}
+const z2h = s => (s || "").replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/ /g, "").trim();
+async function haneda() {
+  const now = jstNow(), keepFrom = jstNow(-180).s;
+  const [routesTxt, dTxt, iTxt] = await Promise.all([
+    getText(ROUTES_URL).catch(() => "{}"), getText(SRC.D).catch(() => null), getText(SRC.I).catch(() => null)]);
+  const routes = (JSON.parse(routesTxt || "{}").routes) || {};
+  const flights = [], upd = {};
+  for (const [kind, txt] of [["D", dTxt], ["I", iTxt]]) {
+    if (!txt) continue;
+    const d = JSON.parse(txt); upd[kind] = d.last_upd || "";
+    const seen = new Map();
+    for (const f of d.flight_info || []) {
+      const als = (f["航空会社"] || []).map(a => [(a["ＡＬコード"] || "").trim(), (a["便名"] || "").replace(/^0+/, "") || "0", z2h(a["ＡＬ和名称"])]);
+      const sch = ts(f["定刻"]), chg = ts(f["変更時刻"]);
+      if (!sch) continue;
+      const rem = (f["備考和名称"] || "").trim(), cancel = rem.includes("欠航");
+      let eta, ata;
+      if (kind === "D") { eta = ts(f["ETA"]); ata = ts(f["ATA"]); }
+      else {
+        const at = (f["AT"] || "").trim(), et = (f["ET"] || "").trim(), base = (chg || sch).slice(0, 10);
+        ata = /^\d{4}$/.test(at) ? `${base}T${at.slice(0, 2)}:${at.slice(2)}` : null;
+        eta = /^\d{4}$/.test(et) ? `${base}T${et.slice(0, 2)}:${et.slice(2)}` : null;
+      }
+      const arrived = !!ata || (rem.includes("到着") && !rem.includes("予定")) || rem.includes("手荷物");
+      const est = ata || chg || eta || sch;
+      if (est < keepFrom) continue;
+      const spot = (f["スポット番号"] || "").trim();
+      const key = [f["出発地空港コード"], sch, f["ターミナル区分"], spot || est].join("|");
+      const rec = { k: kind, al: als, o: (f["出発地空港和名称"] || "").trim(), oc: (f["出発地空港コード"] || "").trim(),
+        v: (f["経由地空港和名称"] || "").trim(), s: sch, e: est, a: ata, t: (f["ターミナル区分"] || "").trim(),
+        w: (f["ウイング区分"] || "").trim(), x: z2h(f["出口"]), b: z2h(f["バゲージベルト名称"] || f["バゲージベルト番号"]),
+        sp: spot, rm: rem, r: (f["遅延理由"] || "").trim(), c: cancel ? 1 : 0, ar: arrived ? 1 : 0 };
+      if (kind === "I") rec.ac = (f["機種コード"] || "").trim();
+      if (seen.has(key)) {   // 国内線の共同運航（同じ便が会社ごとに別の行で載る）をまとめる
+        const p = seen.get(key);
+        for (const a of als) if (!p.al.some(x => x[0] === a[0] && x[1] === a[1])) p.al.push(a);
+        continue;
+      }
+      seen.set(key, rec); flights.push(rec);
+    }
+  }
+  if (!flights.length) throw new Error("羽田空港のフライト情報を読めませんでした");
+  for (const r of flights) {   // 乗客数の目安
+    const mon = String(+r.s.slice(5, 7));
+    if (r.k === "D") { const rt = routes[r.oc === "SPK" ? "CTS" : r.oc]; if (rt && rt.m && rt.m[mon]) { r.p = rt.m[mon]; r.pb = "R"; } }
+    else { const st = seatsFor(r.ac); if (st) { r.p = Math.round(st * INT_LF); r.pb = "S"; } }
+  }
+  flights.sort((a, b) => a.e < b.e ? -1 : a.e > b.e ? 1 : 0);
+  return { updated: now.s, src_upd: upd, intLF: INT_LF_NOTE, via: "cf",
+    routeSrc: "国土交通省「航空輸送統計年報」令和7年 第3表（羽田発着の路線ごと・同じ月の1便あたり旅客数、往復平均）", flights };
+}
+
+/* ---------- 関東の電車の運行情報 ---------- */
+const YBASE = "https://transit.yahoo.co.jp", AREA = YBASE + "/diainfo/area/4";
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
+function text(s) {
+  s = (s || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
+  return s.replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ENT[e] ?? m)).trim();
+}
+async function trains() {
+  const now = jstNow(), page = await getText(AREA);
+  const mu = text(page).match(/(\d+)月(\d+)日\s*(\d+)時(\d+)分更新/);
+  const p2 = n => String(n).padStart(2, "0");
+  const src_upd = mu ? `${now.y}-${p2(+mu[1])}-${p2(+mu[2])}T${p2(+mu[3])}:${p2(+mu[4])}` : "";
+  const company = {}; let cur = "";
+  for (const t of page.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>|href="(?:https:\/\/transit\.yahoo\.co\.jp)?\/diainfo\/(\d+\/\d+)"/g)) {
+    if (t[1] !== undefined) cur = text(t[1]);
+    else if (cur && !(t[2] in company)) company[t[2]] = cur;
+  }
+  let a = page.indexOf("mdStatusTroubleLine");
+  if (a < 0) a = page.indexOf("のある路線");
+  if (a < 0) throw new Error("運行情報の一覧が見つかりません（ページの形が変わった可能性）");
+  const sec = page.slice(a, page.indexOf("</table>", a));
+  const items = [];
+  for (const row of sec.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
+    const lk = row[1].match(/href="(?:https:\/\/transit\.yahoo\.co\.jp)?\/diainfo\/(\d+\/\d+)"[^>]*>([\s\S]*?)<\/a>/);
+    if (!lk) continue;
+    const tds = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x => text(x[1]));
+    items.push({ id: lk[1], line: text(lk[2]), status: tds[1] || "", short: tds[2] || "", company: company[lk[1]] || "", url: `${YBASE}/diainfo/${lk[1]}` });
+  }
+  // 各路線の詳しい内容（掲載時刻つき）。多いときは先頭30路線まで
+  await Promise.all(items.slice(0, 30).map(async it => {
+    let d; try { d = await getText(it.url); } catch (e) { return; }
+    const dts = d.match(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/);
+    if (dts) { const st = text(dts[1]), body = text(dts[2]); if (st) it.status = st; if (body) it.text = body; }
+    const p = (it.text || d).match(/（(\d+)月(\d+)日\s*(\d+)時(\d+)分掲載）/);
+    if (p) { const y = now.y - (+p[1] > now.m ? 1 : 0); it.posted = `${y}-${p2(+p[1])}-${p2(+p[2])}T${p2(+p[3])}:${p2(+p[4])}`; }
+  }));
+  items.sort((x, y) => (y.posted || "").localeCompare(x.posted || ""));
+  return { updated: now.s, src_upd, via: "cf", source: "Yahoo!路線情報 運行情報（関東）／情報提供：レスキューナウ", items };
+}

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中継のコード（コピー用）</title>
+<style>
+body{margin:0;font:16px/1.6 -apple-system,system-ui,sans-serif;background:#1b1d2b;color:#f3f3f6;padding:16px}
+h1{font-size:20px;margin:0 0 8px}p{margin:0 0 10px;color:#c9cad6}
+button{width:100%;font-size:20px;font-weight:800;padding:16px;border:0;border-radius:12px;background:#2f9e74;color:#fff}
+button.done{background:#1f6fe0}
+textarea{width:100%;height:55vh;margin-top:12px;font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f1020;color:#d9e2ff;border:1px solid #444;border-radius:8px;padding:8px;box-sizing:border-box}
+</style></head><body>
+<h1>かいタクマップ中継のコード</h1>
+<p id="st">読み込み中…</p>
+<button id="cp" type="button">📋 コードを全部コピー</button>
+<textarea id="code" readonly spellcheck="false"></textarea>
+<script>
+{
+const ta=document.getElementById("code"), st=document.getElementById("st"), bt=document.getElementById("cp");
+fetch("relay-worker.txt?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ ta.value=t; const v=(t.match(/VERSION = "([^"]+)"/)||[])[1]||""; st.textContent=`版：${v}・${t.split("\n").length}行。下のボタンでコピーして、Cloudflareの編集画面に全部貼り替えてください。`; })
+ .catch(()=>{ st.textContent="読み込めませんでした。開き直してください。"; });
+bt.onclick=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(ta.value); ok=true; }catch(e){}
+  if(!ok){ ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length); try{ ok=document.execCommand("copy"); }catch(e){} }
+  bt.textContent= ok ? "✅ コピーしました" : "コピーできませんでした。下の文字を長押し→すべて選択→コピー"; bt.className= ok?"done":""; };
+}
+</script>
+</body></html>
