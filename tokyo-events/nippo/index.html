@@ -4223,7 +4223,7 @@ function hdButtons(){
 function staleLive(what,age,hash){
   const t=age>=1440?Math.floor(age/1440)+"日前":age>=60?Math.floor(age/60)+"時間前":age+"分前";
   return `<div class="card" style="padding:12px;margin:6px 0;background:var(--chip);line-height:1.7;white-space:normal">
-    <b>⚠ Claude版では、${what}の最新を取りに行けません。</b><br>Claudeのページは、決まりで外のサイト（羽田空港・中継）につなげないためです。手元にあるのは${t}の情報なので、表示を止めています。
+    <b>⚠ ${what}の更新が止まっています（${t}の情報）。</b><br>マッキー版は自分で外のサイトにつなげないため、マッキー（Claude）が1時間ごとに最新を入れています。2時間半より古いので、表示を止めています。少し待つか、GitHub版で見てください。
     <a class="btn" href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:8px">🗺 GitHub版で最新を見る ↗</a>
     <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">ホーム画面に置いたGitHub版なら、開いたときと「↻ 更新」でその場の最新を取ります。</div></div>`; }
 function hndRender(){
@@ -4232,8 +4232,8 @@ function hndRender(){
   if(!D){ info.innerHTML = hd.loading?"読み込み中…":`<span class="old">到着便の情報を読み込めませんでした。</span>${esc(hd.err)} ${IS_PAGES?"":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#hnd" target="_blank" rel="noopener" style="color:var(--acc)">GitHub版で開く</a>`}`; $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   // Claude版はClaudeの決まりで外のサイト（中継）につなげず、アプリに入れた時点の古い情報しかない。古いときは0便と見せずに案内する
-  if(!IS_PAGES && age>90){ info.innerHTML=staleLive("羽田の到着便",age,"#hnd"); $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
-  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに取得"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。見出しをタップで開く・中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
+  if(!IS_PAGES && age>150){ info.innerHTML=staleLive("羽田の到着便",age,"#hnd"); $("#hdD").innerHTML=""; $("#hdI").innerHTML=""; return; }
+  info.innerHTML=`羽田空港公式のフライト情報（${esc(hdHM((D.src_upd&&D.src_upd.D||"").replace(/\//g,"-").replace(" ","T")))}時点）を${D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに取得":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に更新。見出しをタップで開く・中は${HD_SORT[hd.sort]}。人数は目安。<a href="#" id="hdAbout" style="color:var(--acc)">ⓘ</a>`;
   const sd=$("#hdD").scrollTop, si=$("#hdI").scrollTop;
   $("#hdD").innerHTML=hdColumn("D"); $("#hdI").innerHTML=hdColumn("I");
   $("#hdD").scrollTop=sd; $("#hdI").scrollTop=si;
@@ -4312,7 +4312,7 @@ function hsBtn(){
   b.classList.toggle("hot", n>=HS_ALERT);
 }
 // 1時間に10便以上の時間帯が出たら、営業モードでポップアップでお知らせ（同じ時間帯は1時間に1回まで）
-const hdStale=()=>!IS_PAGES && hd.data && Math.round(Date.now()/60000-hdMin(hd.data.updated))>90;
+const hdStale=()=>!IS_PAGES && hd.data && Math.round(Date.now()/60000-hdMin(hd.data.updated))>150;
 function hsCheck(){
   if(mp.mode!=="biz" || $("#v-map").hidden || document.hidden || !hd.data || hdStale()) return;
   const L=hsSlots(2), hot=L.filter(o=>o.D+o.I>=HS_ALERT); if(!hot.length) return;
@@ -4508,9 +4508,9 @@ function trnRender(){
   const D=tr.data, info=$("#trInfo"), box=$("#trList");
   if(!D){ info.innerHTML=tr.loading?"読み込み中…":`<span class="old">運行情報を読み込めませんでした。</span>${esc(tr.err)}`; box.innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
-  if(!IS_PAGES && age>90){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
+  if(!IS_PAGES && age>150){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
   const L=(D.items||[]).filter(trMatch);
-  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="cf"?"その場で取得（中継）":"1時間ごとに検索"}・<span class="${age>75?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
+  info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
   box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
     return `<div class="tc st${c}" data-i="${(D.items||[]).indexOf(it)}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }).join("")
     : `<div class="muted" style="padding:16px 4px">${(D.items||[]).length?"この種類の情報はありません。":"いま関東の鉄道に遅延・運転見合わせなどの情報はありません。"}</div>`;
