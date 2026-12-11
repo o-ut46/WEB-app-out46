@@ -423,7 +423,15 @@ function gpsStart(){
   }, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
 }
 function gpsStop(){ if(GPS.watch!=null){ navigator.geolocation.clearWatch(GPS.watch); GPS.watch=null; } }
-$("#bGps").onclick=()=>sheet("現在地（GPS）",[
+// 「📍」：押すと現在地に地図を合わせる（使っていなければ使い始める）。長押しで設定
+function gpsTap(){ if(!GPS.on){ GPS.on=true; gpsSave("on"); GPS.follow=true; gpsStart(); gpsBtn(); toast("現在地をさがしています…"); }
+  else if(GPS.pos) map.setView(GPS.pos, Math.max(map.getZoom(),15)); else { GPS.follow=true; gpsStart(); toast("現在地をさがしています…"); } }
+{ let lt=null, long=false; const b=$("#bGps");
+  b.addEventListener("pointerdown",()=>{ long=false; lt=setTimeout(()=>{ long=true; gpsSheet(); },600); });
+  ["pointerup","pointerleave","pointercancel"].forEach(t=>b.addEventListener(t,()=>clearTimeout(lt)));
+  b.addEventListener("contextmenu",e=>{ e.preventDefault(); });
+  b.onclick=()=>{ if(long){ long=false; return; } gpsTap(); }; }
+const gpsSheet=()=>sheet("現在地（GPS）",[
   {label:GPS.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",cls:"acc",fn:()=>{ if(!GPS.on){ GPS.on=true; gpsSave("on"); GPS.follow=true; gpsStart(); gpsBtn(); toast("現在地をさがしています…"); } else if(GPS.pos) map.setView(GPS.pos, Math.max(map.getZoom(),15)); else { GPS.follow=true; toast("現在地をさがしています…"); } }},
   ...(GPS.on?[{label:`🚕 車について地図を動かす：${GPS.track?"オン":"オフ"}`,cls:"sub",fn:()=>{ GPS.track=!GPS.track; try{ localStorage.setItem("out-nippo-gps-track",GPS.track?"on":"off"); }catch(e){} if(GPS.track&&GPS.pos) map.panTo(GPS.pos); toast(GPS.track?"車が画面の端に来たら地図を動かします":"地図は動かしません"); }}]:[]),
   ...(GPS.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ GPS.on=false; GPS.pos=null; gpsStop(); gpsHide(); gpsBtn(); gpsSave("off"); }}]:[]),
