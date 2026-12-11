@@ -4166,7 +4166,11 @@ const MCP_FIX={server_not_connected:"Claudeの設定→コネクタに「かい�
   selection_required:"同じ名前のコネクタが2つあります。出てくる画面でどちらを使うか選んでください。",server_unavailable:"中継が一時的に答えませんでした。少しあとに「↻ 更新」を押してください。",
   tool_error:"中継が羽田・電車のサイトから取れませんでした。少しあとに「↻ 更新」を押してください。"};
 async function liveGet(kind, fallback){
-  if(!IS_PAGES){ const m=await mcpLive(kind); if(m) return m; }
+  if(!IS_PAGES){ const m=await mcpLive(kind); if(m) return m;
+    // マッキーが1時間ごとにアプリの保存場所（データベースの live）に入れた最新
+    for(let i=0;i<15&&!db;i++) await new Promise(r=>setTimeout(r,200));
+    if(db){ try{ const sn=await db.doc("live/"+(kind==="hnd"?"hnd":"train")).get();
+      if(sn&&sn.exists){ const d=sn.data(); const j=typeof d.json==="string"?JSON.parse(d.json):d.json; if(j&&(j.flights||j.items)){ j.via="db"; return j; } } }catch(e){} } }
   const f=LIVE_FILE[kind], tk=ghToken(), rl=IS_PAGES?relayUrl():"";
   const tries=[];
   if(rl){ const fr=liveFresh[kind]; liveFresh[kind]=0; tries.push(()=>fetchT(`${rl}/${kind}${fr?"?fresh=1":""}`,{cache:"no-store"},12000)); }
