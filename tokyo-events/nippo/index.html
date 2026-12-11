@@ -236,6 +236,7 @@ header h1{white-space:nowrap;min-width:0}.verb{white-space:nowrap}@media (max-wi
 .hlp h3{font-size:calc(14px*var(--fs,1));margin:12px 0 4px}.hlp{line-height:1.7;font-size:calc(13px*var(--fs,1))}.hlp ul{margin:0;padding-left:1.2em}.hlp .upd{background:var(--chip);border-radius:8px;padding:6px 10px;margin-top:4px}
 .hndpop{position:absolute;left:10px;bottom:12px;z-index:550;border:0;border-radius:12px;background:rgba(27,30,36,.9);color:#fff;padding:6px 10px;font-size:calc(12px*var(--fs,1));line-height:1.3;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
+.gpsnow{background:var(--chip);border-radius:8px;padding:5px 8px;margin:0 0 6px;font-size:calc(13px*var(--fs,1));line-height:1.5}
 .navpop{bottom:calc(20px + 3.4em*var(--fs,1));background:#0f6e5c;font-size:calc(15px*var(--fs,1));font-weight:800;padding:9px 14px}
 .navc{border-left:5px solid var(--c);background:var(--chip);border-radius:10px;padding:8px 10px;margin-top:6px}
 .navh{display:flex;align-items:baseline;gap:6px;font-size:calc(16px*var(--fs,1))}.navh .navk{margin-left:auto;font-weight:800;color:var(--c);font-size:calc(14px*var(--fs,1))}
@@ -3766,7 +3767,9 @@ function bizInfo(){
   const G=gps||{}; const near = mp.bizSort==="near" && G.pos;
   const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).map(s=>({...s, km:gpsKm(s.p)})).sort(near ? (a,b)=>a.km-b.km||b.h.length-a.h.length : (a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
   const total=hits.reduce((t,s)=>t+s.h.length,0);
-  let h=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
+  const pl=G.pos?gpsPlace():null;
+  let h=(G.on&&GPS_OK)?`<div class="gpsnow">🚕 <b>いま：</b>${G.pos?(pl?esc(pl.name)+`<small class="muted">（記録の住所から約${Math.round(pl.d*1000)}m）</small>`:"近くに記録の住所がありません"):"現在地をさがしています…"}${G.pos&&G.acc?`<small class="muted">・精度約${Math.round(G.acc)}m</small>`:""}</div>`:GPS_OK?`<div class="gpsnow muted">🚕 地図の「📍」を押すと、今いる場所に車のマークが出ます。</div>`:"";
+  h+=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>`;
   if(!ds.length) h+=`<div class="muted">この期間・曜日の日報がありません。上のボタンで年・月・曜日・祝日を変えてください。</div>`;
   else if(!hits.length) h+=`<div class="muted">この時間帯に乗せた記録はありません。下のスライダーでも先の時刻が見られます。</div>`;
@@ -3917,6 +3920,7 @@ map:["地図",`
 <li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。地図を拡大すると、町の名前が出ます。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
+<h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
 <li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
@@ -4025,19 +4029,49 @@ window.addEventListener("message", e=>{
   if(m.type==="ana-pick" && mp.mode==="ana"){ mp.anaSel=m.town||null; if(mp.anaSel) mp.destQ=""; anaInfo(); destShow(); const box=$("#mapInfo"); if(box&&mp.anaSel) box.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 });
 /* ---------- 現在地（GPS）：ホーム画面のGitHub版だけ。地図に青い点、営業モードで近い順・距離 ---------- */
-var gps={on:false, pos:null, acc:null, at:0, watch:null, follow:false};
+var gps={on:false, pos:null, acc:null, at:0, watch:null, follow:false, head:null, show:null, anim:null, track:false};
+try{ gps.track = localStorage.getItem("out-nippo-gps-track")==="on"; }catch(e){}
 var GPS_OK = (/\.github\.io$/.test(location.hostname) || location.protocol==="file:" || location.hostname==="localhost") && !!navigator.geolocation;
 // 現在地の使う・使わないは、詳しい地図（nippo-map）と同じ設定を共有する（同じサイト内のlocalStorage）
 function gpsSave(v){ try{ localStorage.setItem("out-nippo-gps",v); localStorage.setItem("out-nippo-map-gps",v); }catch(e){} }
 function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localStorage.getItem("out-nippo-map-gps"); return a==="on"||(a==null&&b==="on"); }catch(e){ return false; } }
 try{ gps.on = gpsPref(); mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
 function gpsKm(p){ if(!gps||!gps.pos||!p) return null; const q=prj(gps.pos[0],gps.pos[1]); return Math.hypot(p[0]-q[0],p[1]-q[1])/10; }
+// 現在地：車（タクシー）のマーク。進む向きに回し、動いたらなめらかに動かす
+const CAR_PATH=`<rect x="-5" y="-9" width="10" height="18" rx="3.2" fill="#f5b800" stroke="#3a2b00" stroke-width=".9"/>
+  <rect x="-3.8" y="-5.6" width="7.6" height="3.4" rx="1" fill="#2b3a55"/><rect x="-3.8" y="3.4" width="7.6" height="2.6" rx="1" fill="#2b3a55"/>
+  <rect x="-2.6" y="-1.6" width="5.2" height="2.6" rx=".6" fill="#fff" stroke="#3a2b00" stroke-width=".4"/>
+  <circle cx="-3.3" cy="-8.4" r=".9" fill="#fff8c4"/><circle cx="3.3" cy="-8.4" r=".9" fill="#fff8c4"/>
+  <path d="M0 -14 L3 -10.6 L-3 -10.6 Z" fill="#1f6fe0" stroke="#fff" stroke-width=".6"/>`;
 function gpsDraw(){
   const svg=$("#mapSvg"); if(!svg || !mp.vb || !gps || !gps.on || !gps.pos) return;
-  const [px,py]=prj(gps.pos[0],gps.pos[1]), u=mp.vb.w/100, r=Math.max(u*1.4, Math.min((gps.acc||0)/100, u*30));
-  const old=Date.now()-gps.at>120000;
-  mapFg(svg).insertAdjacentHTML("beforeend",`<g pointer-events="none"><circle cx="${px}" cy="${py}" r="${r}" fill="#1f6fe0" fill-opacity=".12" stroke="#1f6fe0" stroke-opacity=".35" stroke-width="${u*0.2}"/>
-    <circle cx="${px}" cy="${py}" r="${u*1.5}" fill="${old?"#8aa6cf":"#1f6fe0"}" stroke="#fff" stroke-width="${u*0.55}"/></g>`);
+  const P=gps.show||gps.pos, [px,py]=prj(P[0],P[1]), u=mp.vb.w/100, r=Math.max(u*1.4, Math.min((gps.acc||0)/100, u*30));
+  const old=Date.now()-gps.at>120000, sc=(u*0.34).toFixed(4);
+  mapFg(svg).insertAdjacentHTML("beforeend",`<g id="gpsMe" pointer-events="none"><circle id="gpsAcc" cx="${px}" cy="${py}" r="${r}" fill="#1f6fe0" fill-opacity=".12" stroke="#1f6fe0" stroke-opacity=".35" stroke-width="${u*0.2}"/>
+    <g id="gpsCar" transform="translate(${px} ${py}) rotate(${gps.head||0}) scale(${sc})" opacity="${old?.55:1}">${gps.head==null?CAR_PATH.replace(/<path[^>]*\/>/,""):CAR_PATH}</g></g>`);
+}
+// 新しい位置へ0.9秒かけて動かす（地図全体は描き直さない）
+function gpsMoveTo(to){
+  const from=gps.show||to, t0=performance.now(), D=900;
+  cancelAnimationFrame(gps.anim);
+  const step=t=>{ const k=Math.min(1,(t-t0)/D), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    gps.show=[from[0]+(to[0]-from[0])*e, from[1]+(to[1]-from[1])*e];
+    const car=document.getElementById("gpsCar"), ac=document.getElementById("gpsAcc");
+    if(car&&mp.vb){ const [px,py]=prj(gps.show[0],gps.show[1]), u=mp.vb.w/100;
+      car.setAttribute("transform",`translate(${px} ${py}) rotate(${gps.head||0}) scale(${(u*0.34).toFixed(4)})`);
+      if(ac){ ac.setAttribute("cx",px); ac.setAttribute("cy",py); } }
+    if(k<1) gps.anim=requestAnimationFrame(step); };
+  gps.anim=requestAnimationFrame(step);
+}
+// 今いる場所の名前：記録にある住所の位置から、いちばん近いもの（400m以内）
+let gpsPlaceAt=0, gpsPlaceV=null;
+function gpsPlace(){
+  if(!gps.pos) return null;
+  if(!geoLoaded){ if(!gpsPlace.ld){ gpsPlace.ld=1; loadGeo().then(()=>{ gpsPlaceAt=0; if(mp.mode==="biz") bizInfo(); }).catch(()=>{}); } return null; }
+  if(Date.now()-gpsPlaceAt<8000 && gpsPlaceV) return gpsPlaceV;
+  let best=null; for(const [k,v] of Object.entries(geo||{})){ if(!v||k.startsWith("T|")||!isFinite(v[0])) continue; const d=kmLL(gps.pos,v); if(!best||d<best.d) best={a:k,d}; }
+  gpsPlaceAt=Date.now(); gpsPlaceV = best&&best.d<=0.4 ? {name:best.a.replace(/^東京都/,"").replace(/(丁目|[0-9０-９]+)[-－‐ー0-9０-９番地号の]*$/,"$1"), d:best.d} : null;
+  return gpsPlaceV;
 }
 function gpsCenter(){
   if(!gps.pos || !mp.vb){ toast("現在地をさがしています…"); return; }
@@ -4052,10 +4086,18 @@ function gpsStart(){
   if(!GPS_OK || !gps.on || gps.watch!=null) return;
   try{
     gps.watch=navigator.geolocation.watchPosition(p=>{
-      const first=!gps.pos;
-      gps.pos=[p.coords.latitude,p.coords.longitude]; gps.acc=p.coords.accuracy; gps.at=Date.now();
-      if((first||gps.follow) && !$("#v-map").hidden){ gps.follow=false; gpsCenter(); }
-      if(!$("#v-map").hidden){ drawMap(); if(mp.mode==="biz") bizInfo(); }
+      const first=!gps.pos, prev=gps.pos, np=[p.coords.latitude,p.coords.longitude];
+      // 向き：端末が教えてくれればそれ、なければ15m以上動いたときの方向
+      const hd=p.coords.heading, sp=p.coords.speed;
+      if(hd!=null && isFinite(hd) && (sp==null||sp>0.8)) gps.head=Math.round(hd);
+      else if(prev){ const dy=(np[0]-prev[0])*111, dx=(np[1]-prev[1])*91; if(Math.hypot(dx,dy)>0.015) gps.head=Math.round((Math.atan2(dx,dy)*180/Math.PI+360)%360); }
+      gps.pos=np; gps.acc=p.coords.accuracy; gps.at=Date.now();
+      const onMap=!$("#v-map").hidden;
+      if(onMap && (first||gps.follow)){ gps.follow=false; gps.show=np; gpsCenter(); }
+      else if(onMap && gps.track && mp.vb){ const [px,py]=prj(np[0],np[1]), v=mp.vb;   // 追従：車が画面の端に近づいたら地図を動かす
+        if(px<v.x+v.w*.2||px>v.x+v.w*.8||py<v.y+v.h*.2||py>v.y+v.h*.8){ gps.show=np; gpsCenter(); } else gpsMoveTo(np); }
+      else if(onMap){ if(document.getElementById("gpsCar")) gpsMoveTo(np); else { gps.show=np; drawMap(); } }
+      if(onMap && mp.mode==="biz" && (first || !gps.bizAt || Date.now()-gps.bizAt>10000)){ gps.bizAt=Date.now(); bizInfo(); }
       gpsButton();
     }, gpsErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
   }catch(e){ gpsErr(); }
@@ -4063,8 +4105,9 @@ function gpsStart(){
 function gpsStop(){ if(gps.watch!=null){ try{ navigator.geolocation.clearWatch(gps.watch); }catch(e){} gps.watch=null; } }
 function gpsButton(){ const b=$("#gpsBtn"); if(!b) return; b.hidden=!GPS_OK; b.textContent = gps.on ? (gps.pos?"📍 ON":"📍 …") : "📍"; b.classList.toggle("ghost", !gps.on); }
 $("#gpsBtn").onclick=()=>openSheet("現在地（GPS）",
-  `<div class="muted" style="line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を青い点で出します。営業モードでは、乗せた場所の一覧に現在地からの距離（直線）が付き、近い順にも並べられます。位置はこの端末の中だけで使い、どこにも送りません。アプリを開いて地図を見ている間だけ使います。${gps.pos?`<br>いまの精度：約${Math.round(gps.acc||0)}m`:""}</div>`,
+  `<div class="muted" style="line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を<b>車のマーク</b>で出します。走ると向きを変えてなめらかに動き、営業モードの上には今いる場所の名前も出ます。営業モードでは、乗せた場所の一覧に現在地からの距離（直線）が付き、近い順にも並べられます。位置はこの端末の中だけで使い、どこにも送りません。アプリを開いて地図を見ている間だけ使います。${gps.pos?`<br>いまの精度：約${Math.round(gps.acc||0)}m`:""}</div>`,
   [{label:gps.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",fn:()=>{ if(!gps.on){ gps.on=true; gpsSave("on"); gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); } else if(gps.pos) gpsCenter(); else { gps.follow=true; toast("現在地をさがしています…"); } }},
+   ...(gps.on?[{label:`🚕 車について地図を動かす：${gps.track?"オン":"オフ"}`,cls:"sub",fn:()=>{ gps.track=!gps.track; try{ localStorage.setItem("out-nippo-gps-track",gps.track?"on":"off"); }catch(e){} if(gps.track&&gps.pos) gpsCenter(); toast(gps.track?"車が画面の端に来たら地図を動かします":"地図は動かしません"); }}]:[]),
    ...(gps.on?[{label:"現在地を使わない",cls:"sub",fn:()=>{ gps.on=false; gps.pos=null; gpsStop(); gpsSave("off"); gpsButton(); drawMap(); if(mp.mode==="biz") bizInfo(); }}]:[]),
    {label:"閉じる",cls:"ghost"}]);
 gpsButton();
