@@ -454,3 +454,10 @@ main,.panel,.table{min-width:0;max-width:100%}
 .asset-hist{margin:4px 0 0}
 .asset-hist td,.asset-hist th{font-size:.8rem;padding:5px 4px}
 .asset-hist td,.asset-hist th{font-size:.74rem;padding:5px 3px;letter-spacing:-.01em}
+
+/* iDeCo の月別表（拠出金・拠出金累計・損益・資産合計）を画面幅に収める */
+table.cols5{font-size:.74rem;table-layout:auto}
+table.cols5 th,table.cols5 td{padding-left:3px;padding-right:3px;white-space:nowrap}
+table.cols5 thead th{font-size:.68rem;white-space:normal;line-height:1.2}
+table.cols5 td:first-child,table.cols5 th:first-child{width:2.4em}
+table.cols5 tfoot td{white-space:nowrap}

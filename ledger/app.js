@@ -869,17 +869,19 @@ function renderAccount() {
   if (ideco) {
     $('profitField').hidden = $('cumField').hidden = $('baseField').hidden = true;
     $('cumHead').hidden = true;
-    $('worthHead').hidden = false; $('worthHead').textContent = '資産合計';   // iDeCo は「評価額」ではなく資産合計
+    $('worthHead').hidden = false; $('worthHead').textContent = '資産合計';   // 証券会社の画面と同じ並び：拠出金累計・損益・資産合計
+    $('totalHead').hidden = false; $('profitHead').textContent = '損益';
     $('legValue').textContent = '資産合計（取込月）'; $('legBase').textContent = '拠出金累計（逆算）';
     renderIdecoTable(tab);
     $('accountChart').replaceChildren(...drawIdecoChart(tab,$('accountChart').clientWidth));
     return;
   }
   $('rows').parentElement.deleteTFoot();
+  $('rows').parentElement.classList.remove('cols5');
   $('idecoBox').hidden = true;
   const nisaWorth = isNisa(active);
   if (nisaWorth) renderNisaBox(tab);
-  $('worthHead').hidden = !nisaWorth; $('worthHead').textContent = '評価額';
+  $('worthHead').hidden = !nisaWorth; $('worthHead').textContent = '評価額'; $('totalHead').hidden = true;
   $('legValue').textContent = '評価（元本＋損益）'; $('legBase').textContent = '投資元本';
   const rows = $('rows');
   rows.replaceChildren();
@@ -1014,6 +1016,8 @@ async function editAmount(key) {
 function renderIdecoTable(tab) {
   const rows = $('rows'), eff = monthsOf(tab);
   rows.replaceChildren();
+  rows.parentElement.classList.add('cols5');   // 5列を画面幅に収める（金額は「円」を省く）
+  const yn = v => v.toLocaleString('ja-JP'), fm = v => (v > 0 ? '+' : '') + yn(v);
   let total = 0;
   for (let m=1;m<=12;m++) {
     const mm = String(m).padStart(2,'0'), key = year+'-'+mm;
@@ -1026,15 +1030,15 @@ function renderIdecoTable(tab) {
     r.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
     cell(r,m+'月');
     const v = key <= reachedKey ? eff[key] : null;   // 月末前の月は空白
-    const ac = v && v.amount ? cell(r,yen(v.amount)) : cell(r,'');
+    const ac = v && v.amount ? cell(r,yn(v.amount)) : cell(r,'');
     if (v && v.amount) total += v.amount;
     ac.classList.add('tap-amount');
     ac.onclick = e => { e.stopPropagation(); editAmount(key); };
-    const pl = monthEvalField(tab,key,'value');   // その月に取り込んだ最新の損益（なければ空白）
-    if (pl !== null) cell(r,format(pl,true),pl); else cell(r,'');
-    // 資産合計＝その月に取り込んだ拠出金累計＋損益（なければ空白）
-    const tt = monthEvalField(tab,key,'total');
-    cell(r,tt !== null && pl !== null ? yen(tt + pl) : '');
+    // 写真から読み取った「拠出金累計」「損益」「資産残高」をその月の行に転記（その月の最新。なければ空白）
+    const tt = monthEvalField(tab,key,'total'), pl = monthEvalField(tab,key,'value');
+    cell(r,tt !== null ? yn(tt) : '');
+    if (pl !== null) cell(r,fm(pl),pl); else cell(r,'');
+    cell(r,tt !== null && pl !== null ? yn(tt + pl) : '');
   }
   const t = rows.parentElement;
   t.deleteTFoot();
@@ -1042,7 +1046,7 @@ function renderIdecoTable(tab) {
   const md = d => `${Number(d.slice(5,7))}/${Number(d.slice(8))}`;
   const when = d => d.slice(0,4) < String(year) ? `${d.slice(0,4)}年から繰越` : `${md(d)} 時点`;
   const f = foot.insertRow();
-  cell(f,year+'年の拠出金');
+  cell(f,year+'年の拠出金').colSpan = 2;
   const c0 = f.insertCell(); c0.colSpan = 3; c0.append(el('b',null,yen(total)));
   // 読み取った拠出金累計と損益（翌年は前年の値を繰り越して表示）
   const tt = latestTotal(tab,year+'-12-31'), ev = latestEval(tab,year+'-12-31');
@@ -1391,6 +1395,27 @@ $('flowReset').onclick = async () => {
 // head：日付より前にある金額（上で切れた明細）、tail：金額のない最後の日付（下で切れた明細）
 // 区分：写真の色ラベルから付けた [[OUT]] / [[IN]] を優先。配当は「NISA」「配当」の文字で判断
 const flowType = t => /\[\[OUT\]\]/.test(t) ? 'out' : /nisa|配当|分配|dividend/i.test(t) ? 'div' : 'in';
+// 読み取りやすいように画像を整える：大きさをそろえ、白黒にしてコントラストを上げる
+async function enhanceImage(file) {
+  const bmp = await createImageBitmap(file);
+  const target = 1600, scale = Math.min(3,Math.max(0.5,target / bmp.width));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+  const ctx = cv.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp,0,0,cv.width,cv.height);
+  const img = ctx.getImageData(0,0,cv.width,cv.height), d = img.data;
+  for (let i=0;i<d.length;i+=4) {
+    // 赤い線や色のついた背景は白に、文字は黒に
+    const r = d[i], g = d[i+1], b = d[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    const sat = Math.max(r,g,b) - Math.min(r,g,b);
+    const v = sat > 90 && lum > 60 ? 255 : lum < 150 ? 0 : 255;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(img,0,0);
+  return await new Promise(res => cv.toBlob(res,'image/png'));
+}
 // 明細の写真で、日付の下にある「入金」「出金」ラベルの色を見て区分を付ける
 // （証券会社の画面は 入金＝水色、出金＝ピンク のラベル）
 async function annotateFlowText(file, data) {
@@ -1459,7 +1484,18 @@ function uniqueFlows(list) {
   return out;
 }
 // 入出金リストでの読み取り：明細の画面は入出金に、資産の画面は iDeCo / NISA の値として反映する
-const textValues = text => [...new Set((text.normalize('NFKC').replace(/[−–]/g,'-').match(/[+\-△▲]?\d[\d,]*/g) ?? []).map(money).filter(validMoney))].filter(v => Math.abs(v) >= 10).slice(0,40);
+// 数字を拾う。「円」が 9 や 4 に化けて 1,886,0009 のように末尾に1桁付くことがあるので、
+// 3桁区切りの後ろに余分な1〜2桁があれば、それを除いた数も候補にする
+const textValues = text => {
+  const toks = text.normalize('NFKC').replace(/[−–]/g,'-').replace(/(\d)[.](\d{3})(?=[,\s円]|$)/gm,'$1,$2').match(/[+\-△▲]?\d[\d,]*/g) ?? [];
+  const out = [];
+  for (const tk of toks) {
+    const m = tk.match(/^([+\-△▲]?\d{1,3}(?:,\d{3})+)\d{1,2}$/);
+    if (m) out.push(money(m[1]));
+    out.push(money(tk));
+  }
+  return [...new Set(out.filter(validMoney))].filter(v => Math.abs(v) >= 10).slice(0,40);
+};
 function screenDate(text) {
   const dm = text.normalize('NFKC').match(/(20\d{2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})/);
   let d = dm && +dm[2] >= 1 && +dm[2] <= 12 && +dm[3] >= 1 && +dm[3] <= 31 ? `${dm[1]}-${dm[2].padStart(2,'0')}-${dm[3].padStart(2,'0')}` : todayStr;
@@ -1467,14 +1503,20 @@ function screenDate(text) {
   return d;
 }
 // iDeCo：資産残高 = 拠出金累計 + 損益 となる組（画面では 資産残高 → 拠出金累計 → 損益 の順）
-function idecoTriple(values) {
+function idecoTriple(values, text = '') {
   let best = null;
+  // 年（2026 など）や小さな数字は金額とみなさない
+  const ok = v => Math.abs(v) >= 1000 && !(v >= 1990 && v <= 2100);
+  const t0 = String(text).normalize('NFKC').replace(/[−–]/g,'-');
+  const rates = [...t0.matchAll(/([+\-]?\d{1,3}\.\d{1,2})\s*%/g)].map(m => Number(m[1]));
   const pos = v => { const i = values.indexOf(v); return i < 0 ? values.indexOf(-v) : i; };
-  for (const a of values) if (a > 0) for (const t of values) {
-    if (t <= 0 || t === a) continue;
+  for (const a of values) if (a > 0 && ok(a)) for (const t of values) {
+    if (t <= 0 || t === a || !ok(t)) continue;
     const p = a - t;
     if (p === 0 || p === a || pos(p) < 0 || pos(p) === values.indexOf(t)) continue;
-    const score = (values.indexOf(a) < values.indexOf(t) ? 1 : 0) + (values.indexOf(t) < pos(p) ? 2 : 0);
+    let score = (values.indexOf(a) < values.indexOf(t) ? 1 : 0) + (values.indexOf(t) < pos(p) ? 2 : 0);
+    // 損益率（損益 ÷ 拠出金累計）が画面の % と合えば確実
+    if (rates.some(r => Math.abs(p / t * 100 - r) < 0.06)) score += 4;
     if (!best || score > best.score || (score === best.score && a > best.a)) best = {a,t,p,score};
   }
   return best;
@@ -1500,16 +1542,27 @@ function nisaSummary(text, values) {
   }
   return {worth,profit};
 }
+// 3つの数字の関係が合わないとき（読み違いがあるとき）は、画面の並び順（資産残高 → 拠出金累計 → 損益）で拾う
+function idecoByOrder(values) {
+  const big = values.filter(v => Math.abs(v) >= 1000 && !(v >= 1990 && v <= 2100));
+  if (big.length < 2) return null;
+  const [a,t,p] = big.length >= 3 ? big : [null,...big];
+  if (!(t > 0)) return null;
+  const profit = p !== undefined && p !== null ? p : (a ? a - t : null);
+  return profit === null ? null : {a:a ?? t + profit,t,p:profit,order:true};
+}
 async function importScans(texts, status, extra = []) {
   const statements = [], assets = [], msgs = [];
   for (const t of texts) (parseFlows(t).items.length >= 2 ? statements : assets).push({text:t,date:screenDate(t)});
   assets.sort((x,y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
   for (const a of assets) {
     const values = textValues(a.text), d = a.date.replaceAll('-','/');
-    const tri = idecoTriple(values);
-    if (tri) {
+    const tri = idecoTriple(values, a.text);
+    const tri2 = tri || (flowTarget === 0 ? idecoByOrder(values) : null);
+    if (tri2) {
+      const tri = tri2;
       registerEval({value:tri.p,total:tri.t,date:a.date},0);
-      msgs.push(`iDeCo（${d}時点）：拠出金累計 ${yen(tri.t)}・損益 ${format(tri.p,true)} を反映`);
+      msgs.push(`iDeCo（${d}時点）：拠出金累計 ${yen(tri.t)}・損益 ${format(tri.p,true)} を反映${tri.order || tri.score < 4 ? '（数字が合っているか確認してください。違うときは「修正」で直せます）' : ''}`);
     } else if (flowTarget === 1) {
       const nr = nisaSummary(a.text,values);
       if (nr) {
@@ -2539,7 +2592,22 @@ async function scanFiles(files, extra = []) {
       for (let i=0;i<files.length;i++) {
         status.textContent = `写真を読み取っています…（${i+1} / ${files.length}枚）`;
         const res = await worker.recognize(files[i],{},{text:true,blocks:true});
-        texts.push(await annotateFlowText(files[i],res.data));
+        let txt = await annotateFlowText(files[i],res.data);
+        // 資産の画面で数字の組が見つからないときは、画像を見やすく整えてもう一度読む
+        const sure = x => { const r = idecoTriple(textValues(x),x); return r && r.score >= 4; };
+        if (parseFlows(txt).items.length < 2 && !sure(txt)) {
+          try {
+            const better = await enhanceImage(files[i]);
+            if (better) {
+              const res2 = await worker.recognize(better,{},{text:true,blocks:true});
+              const txt2 = res2.data.text;
+              const r1 = idecoTriple(textValues(txt),txt), r2 = idecoTriple(textValues(txt2),txt2);
+              if (r2 && (!r1 || r2.score > r1.score)) txt = txt2;
+              else if (!r1 && !r2 && parseFlows(txt2).items.length > parseFlows(txt).items.length) txt = txt2;
+            }
+          } catch {}
+        }
+        texts.push(txt);
         if (revision !== scanRevision) return;
       }
       importScans(texts,status,extra);
