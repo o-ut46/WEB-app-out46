@@ -3217,7 +3217,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n"})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all"})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -3414,6 +3414,66 @@ function anaFlowHtml(o, max){
    <table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">${mp.anaKind!=="drop"?"行き先":"出発地"}</th><th>回数</th><th>割合</th><th>平均</th><th>平均km</th></tr>
    ${fl.map(b=>`<tr><td>${esc(b.t)}</td><td class="n">${b.n}</td><td class="n">${Math.round(b.n/o.n*100)}%</td><td class="n">${yen(Math.round(b.f/b.n))}</td><td class="n">${Math.round(b.km/b.n*10)/10}</td></tr>`).join("")}</table></div>`;
 }
+
+/* ---------- 地域×行き先 分析：どこで乗せると、どこへ向かうことが多いか（時間帯別も） ---------- */
+const OD_TB=[["all","全時間",0,24],["sn","深夜 0-5時",0,5],["mo","早朝 5-9時",5,9],["dy","日中 9-16時",9,16],["ev","夕方 16-20時",16,20],["nt","夜 20-24時",20,24]];
+const odBand=x=>{ const m=tmin(x.on); if(m==null) return null; const h=Math.floor(m/60)%24; const b=OD_TB.find((t,i)=>i&&h>=t[2]&&h<t[3]); return b?b[0]:null; };
+const odKey=(a,u)=>{ if(!a) return ""; return u==="t"?townOf(a):(wardOf(normAddr(a))||wardOf(a)||townOf(a)); };
+function odRides(tb){ const R=[]; for(const d of anaDates()) for(const x of reports[d].rides||[]){ if(!x.from) continue; if(tb&&tb!=="all"&&odBand(x)!==tb) continue; R.push({d,x}); } return R; }
+function odGroup(R,u,side){ const by={}; for(const r of R){ const k=odKey(side==="to"?r.x.to:r.x.from,u)||"（不明）"; const o=by[k] ||= {k,n:0,f:0,km:0,rides:[]}; o.n++; o.f+=r.x.fare||0; o.km+=Number(r.x.km)||0; o.rides.push(r); } return Object.values(by).sort((a,b)=>b.n-a.n||b.f-a.f); }
+const odPct=(n,t)=>t?Math.round(n/t*100):0;
+const odNm=(k,u)=>u==="t"?townShort(k)||k:k;
+function odTop(o,u,m){ return odGroup(o.rides,u,"to").filter(b=>b.k!=="（不明）").slice(0,m||3); }
+function odBlock(){
+  const u=mp.odU||"w", tb=mp.odT||"all", R=odRides(tb), tot=R.length;
+  const tbl=OD_TB.find(t=>t[0]===tb)[1];
+  let h=`<div class="card" style="margin:8px 0;padding:10px;background:var(--chip)"><b>🔀 どこで乗せると、どこへ向かうか</b>
+   <div style="display:flex;gap:6px;margin:6px 0"><button class="btn ghost" id="odU" style="flex:1;padding:6px">${u==="t"?"町ごと":"区・市ごと"} ▾</button><button class="btn ghost" id="odT" style="flex:1;padding:6px">⏰ ${esc(tbl)} ▾</button></div>`;
+  if(!tot) return h+`<div class="muted">この条件（${esc(fLabel())}・${esc(tbl)}）の乗車はありません。</div></div>`;
+  const G=odGroup(R,u,"from").filter(b=>b.k!=="（不明）").slice(0,12);
+  h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:4px">${tot}回。行をタップすると、その地域の時間帯別の行き先と地図の線を出します。</div>
+   <table class="cmp"><tr><th style="text-align:left">乗せた地域</th><th style="text-align:left">よく向かう先（割合）</th><th>平均</th></tr>
+   ${G.map(o=>{ const T=odTop(o,u,3); const same=o.rides.filter(r=>odKey(r.x.to,u)===o.k).length;
+     return `<tr data-od="${esc(o.k)}" style="cursor:pointer${mp.odSel===o.k?";font-weight:700":""}"><td>${esc(odNm(o.k,u))}<br><small class="muted">${o.n}回</small></td><td style="font-size:calc(12px*var(--fs,1));line-height:1.5">${T.map((b,i)=>`${i+1}. ${esc(odNm(b.k,u))} ${odPct(b.n,o.n)}%`).join("<br>")}${same?`<br><small class="muted">同じ${u==="t"?"町":"区・市"}の中 ${odPct(same,o.n)}%</small>`:""}</td><td class="n">${yen(Math.round(o.f/o.n))}<br><small class="muted">${Math.round(o.km/o.n*10)/10}km</small></td></tr>`; }).join("")}</table>`;
+  if(mp.odSel) h+=odDetail(mp.odSel,u);
+  // 時間帯ごとの全体の流れ
+  const all=odRides("all");
+  h+=`<div style="margin-top:10px"><b>⏰ 時間帯ごとの流れ（全体）</b>
+   <table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">時間帯</th><th style="text-align:left">多い乗車地域 → 多い行き先</th><th>回数<br>平均</th></tr>
+   ${OD_TB.slice(1).map(t=>{ const Rb=all.filter(r=>odBand(r.x)===t[0]); if(!Rb.length) return `<tr><td>${esc(t[1]).replace(" ","<br>")}</td><td class="muted">—</td><td class="n">0</td></tr>`;
+     const F=odGroup(Rb,u,"from").filter(b=>b.k!=="（不明）").slice(0,2), D=odGroup(Rb,u,"to").filter(b=>b.k!=="（不明）").slice(0,2), f=Rb.reduce((s,r)=>s+(r.x.fare||0),0);
+     const P=odPairs(Rb,u)[0];
+     return `<tr><td>${esc(t[1]).replace(" ","<br>")}</td><td style="font-size:calc(12px*var(--fs,1));line-height:1.5">乗車：${F.map(b=>`${esc(odNm(b.k,u))} ${odPct(b.n,Rb.length)}%`).join("・")}<br>行き先：${D.map(b=>`${esc(odNm(b.k,u))} ${odPct(b.n,Rb.length)}%`).join("・")}${P&&P.n>1?`<br><small class="muted">一番多い流れ：${esc(odNm(P.a,u))}→${esc(odNm(P.b,u))} ${P.n}回</small>`:""}</td><td class="n">${Rb.length}回<br><small class="muted">${yen(Math.round(f/Rb.length))}</small></td></tr>`; }).join("")}</table></div>`;
+  return h+`</div>`;
+}
+function odPairs(R,u){ const by={}; for(const {x} of R){ const a=odKey(x.from,u), b=odKey(x.to,u); if(!a||!b) continue; const k=a+"→"+b; (by[k] ||= {a,b,n:0,f:0}).n++; by[k].f+=x.fare||0; } return Object.values(by).sort((p,q)=>q.n-p.n||q.f-p.f); }
+function odDetail(k,u){
+  const R=odRides("all").filter(r=>odKey(r.x.from,u)===k); if(!R.length) return "";
+  const D=odGroup(R,u,"to").filter(b=>b.k!=="（不明）").slice(0,4);
+  const rows=OD_TB.slice(1).map(t=>{ const Rb=R.filter(r=>odBand(r.x)===t[0]); return {t,Rb,n:Rb.length,f:Rb.reduce((s,r)=>s+(r.x.fare||0),0)}; });
+  const mx=Math.max(1,...rows.map(r=>r.n));
+  // 時間帯×行き先の表（上位6先）。濃いほど多い
+  const cell=(n,t)=>{ if(!n) return `<td class="n muted">·</td>`; const a=n/Math.max(1,t); return `<td class="n" style="background:rgba(232,89,12,${(0.12+a*0.75).toFixed(2)});color:${a>0.55?"#fff":"inherit"}">${odPct(n,t)}%</td>`; };
+  let h=`<div class="card" style="margin:8px 0;padding:8px;background:var(--card,#fff)"><b>📍 ${esc(odNm(k,u))} で乗せたとき（${R.length}回）</b>
+   <div style="font-size:calc(12px*var(--fs,1));margin:6px 0 2px"><b>時間帯ごとの乗車数</b></div>
+   ${rows.map(r=>`<div style="display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));margin:2px 0"><span style="width:6.5em;flex:none">${esc(r.t[1])}</span><span style="flex:1;background:var(--chip);border-radius:4px;height:12px;overflow:hidden"><i style="display:block;height:100%;width:${r.n/mx*100}%;background:#1d4ed8;border-radius:4px"></i></span><span style="width:6.5em;text-align:right;flex:none">${r.n}回${r.n?" "+yen(Math.round(r.f/r.n))+"円":""}</span></div>`).join("")}
+   <div style="font-size:calc(12px*var(--fs,1));margin:8px 0 2px"><b>時間帯ごとの行き先</b>（その時間帯の乗車に占める割合）</div>
+   <div style="overflow-x:auto"><table class="cmp" style="font-size:calc(11px*var(--fs,1));table-layout:fixed;width:100%"><tr><th style="text-align:left;width:3.6em">時間</th>${D.map(b=>`<th>${esc(odNm(b.k,u))}</th>`).join("")}<th>他</th></tr>
+   ${rows.filter(r=>r.n).map(r=>{ let used=0; const c=D.map(b=>{ const n=r.Rb.filter(x=>odKey(x.x.to,u)===b.k).length; used+=n; return cell(n,r.n); }).join(""); return `<tr><td>${esc(r.t[1].split(" ")[0])}<br><small class="muted">${r.n}回</small></td>${c}<td class="n muted">${odPct(r.n-used,r.n)}%</td></tr>`; }).join("")}</table></div>`;
+  const tips=rows.filter(r=>r.n>=2).map(r=>{ const B=odGroup(r.Rb,u,"to").filter(b=>b.k!=="（不明）")[0]; return B?`${r.t[1].split(" ")[0]}は ${odNm(B.k,u)}（${odPct(B.n,r.n)}%）`:""; }).filter(Boolean);
+  if(tips.length) h+=`<div style="font-size:calc(12px*var(--fs,1));margin-top:6px;line-height:1.6">💡 一番多い行き先：${esc(tips.join("、"))}</div>`;
+  return h+`<button class="btn sub" id="odMap" style="width:100%;margin-top:6px;padding:6px">🗺 地図に送り先の線を出す</button></div>`;
+}
+function odWire(box){
+  const bu=box.querySelector("#odU"); if(!bu) return;
+  bu.onclick=()=>openSheet("まとめ方",`<p class="muted">乗せた場所と行き先を、どの単位でまとめるか選びます。</p>`,[
+    {label:"区・市ごと",cls:(mp.odU||"w")==="w"?"":"sub",fn:()=>{ mp.odU="w"; mp.odSel=null; saveAna(); anaInfo(); }},
+    {label:"町ごと",cls:mp.odU==="t"?"":"sub",fn:()=>{ mp.odU="t"; mp.odSel=null; saveAna(); anaInfo(); }},{label:"やめる",cls:"ghost"}]);
+  box.querySelector("#odT").onclick=()=>openSheet("時間帯（乗せた時刻）",`<p class="muted">上の表をこの時間帯の乗車だけで集計します。</p>`,[
+    ...OD_TB.map(t=>({label:t[1],cls:(mp.odT||"all")===t[0]?"":"sub",fn:()=>{ mp.odT=t[0]; saveAna(); anaInfo(); }})),{label:"やめる",cls:"ghost"}]);
+  box.querySelectorAll("[data-od]").forEach(tr=>tr.onclick=()=>{ mp.odSel=mp.odSel===tr.dataset.od?null:tr.dataset.od; anaInfo(); const d=box.querySelector("#odMap"); if(d) d.scrollIntoView({block:"nearest",behavior:"smooth"}); });
+  const m=box.querySelector("#odMap"); if(m) m.onclick=()=>{ const k=mp.odSel; if((mp.odU||"w")==="t"){ mp.destQ=""; mp.anaSel=k; anaFocus(); } else { mp.destQ=k; mp.anaSel=null; } mp.destAll=false; anaInfo(); destShow(); try{ $("#anaFrame").contentWindow.postMessage({src:"nippo-app",type:"ana-sel",town:mp.anaSel},"*"); }catch(e){} $("#mapSvg").scrollIntoView({block:"start",behavior:"smooth"}); };
+}
 /* ---------- 送り先分析：乗せた場所（町・丁目・区）から、どこへ送ったか ---------- */
 function destQNorm(q){ return String(q||"").replace(/\s+/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/丁目/g,"").replace(/^東京都/,""); }
 function destMatch(a,qn){ const s=normAddr(a).replace(/丁目/g,""); const i=s.indexOf(qn); if(i<0) return false; return !/\d$/.test(qn) || !/\d/.test(s[i+qn.length]||""); }
@@ -3515,7 +3575,7 @@ function anaInfo(){
   let h=`<div class="d1"><b>${esc(ANA_KIND[mp.anaKind])}</b><span class="muted">${anaDates().length}乗務・${total}回</span></div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 4px">${esc(fLabel())}</div>`;
   h+=`<div class="analeg"><b style="margin-right:4px">${ANA_MET[mp.anaMet||"n"]}</b>${anaSteps(mp.anaMet).map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
   const dsel = mp.anaKind==="dest" ? destSel() : null;
-  if(mp.anaKind==="dest"){ h+=destSearchHtml(); h+= dsel ? destBlock(dsel) : `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">地図の色の付いた地域（乗せた場所）をタップするか、上の欄で検索すると、そこから送った先を多い順に出します。</div>`; }
+  if(mp.anaKind==="dest"){ h+=destSearchHtml(); h+= dsel ? destBlock(dsel) : `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">地図の色の付いた地域（乗せた場所）をタップするか、上の欄で検索すると、そこから送った先を多い順に出します。</div>`;  h+=odBlock(); }
   else if(sel){
     const ch=Object.entries(sel.chome).sort((a,b)=>+a[0]-+b[0]).map(([c,n])=>`${c}丁目 ${n}回`).join("・");
     const known=(geo["T|"+sel.town]||[]).map(p=>p[0]).filter(Boolean);
@@ -3527,7 +3587,7 @@ function anaInfo(){
   }
   h+=`<table class="cmp" style="margin-top:6px"><tr><th style="text-align:left">町</th><th>回数</th><th>売上</th><th>平均</th></tr>${raw.slice(0,20).map((o,i)=>`<tr data-tw="${esc(o.town)}" style="cursor:pointer${o.town===mp.anaSel?";font-weight:700":""}"><td>${i+1}. ${esc(o.town)}</td><td class="n">${o.n}</td><td class="n">${man(o.fare)}</td><td class="n">${yen(Math.round(o.fare/o.n))}</td></tr>`).join("")}</table>`;
   if(!raw.length) h=`<div class="muted">この条件（${esc(fLabel())}）の日報がありません。</div>`;
-  box.innerHTML=h; destWire(box);
+  box.innerHTML=h; destWire(box); odWire(box);
   box.querySelectorAll("[data-tw]").forEach(tr=>tr.onclick=()=>{ mp.anaSel=tr.dataset.tw; mp.destQ=""; anaFocus(); anaInfo(); destShow();
     const fr=$("#anaFrame"); if(fr && !fr.hidden && fr.contentWindow) try{ fr.contentWindow.postMessage({src:"nippo-app",type:"ana-sel",town:mp.anaSel},"*"); }catch(e){} });
 }
