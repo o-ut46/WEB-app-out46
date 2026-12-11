@@ -223,7 +223,7 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 #mapCDate{font-weight:700;font-size:calc(13px*var(--fs,1))}
 .mapclock b{font-size:calc(24px*var(--fs,1));font-variant-numeric:tabular-nums;letter-spacing:.02em}
 @media (max-width:600px){.mapclock{left:6px;top:6px;padding:4px 8px;border-radius:8px;font-size:calc(10px*var(--fs,1))}.mapclock b{font-size:calc(15px*var(--fs,1))}#mapCDate,#bizCDate,.mapclock>div:first-child{font-size:calc(10px*var(--fs,1))}}
-.vs{position:absolute;right:6px;top:170px;bottom:14px;width:48px;z-index:600;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;justify-content:center;cursor:pointer}
+.vs{position:absolute;right:6px;top:220px;bottom:14px;width:48px;z-index:600;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;justify-content:center;cursor:pointer}
 .vs[hidden]{display:none}
 .vs-track{position:relative;width:8px;height:100%;background:rgba(40,40,48,.28);border-radius:4px;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
 .vs-fill{position:absolute;left:0;right:0;top:0;background:#c81010;border-radius:4px}
@@ -236,6 +236,8 @@ header h1{white-space:nowrap;min-width:0}.verb{white-space:nowrap}@media (max-wi
 .hlp h3{font-size:calc(14px*var(--fs,1));margin:12px 0 4px}.hlp{line-height:1.7;font-size:calc(13px*var(--fs,1))}.hlp ul{margin:0;padding-left:1.2em}.hlp .upd{background:var(--chip);border-radius:8px;padding:6px 10px;margin-top:4px}
 .hndpop{position:absolute;left:10px;bottom:12px;z-index:550;border:0;border-radius:12px;background:rgba(27,30,36,.9);color:#fff;padding:6px 10px;font-size:calc(12px*var(--fs,1));line-height:1.3;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
+.mapzoom #mapMe{font-size:calc(20px*var(--fs,1));color:#1f6fe0;font-weight:900}
+.mapzoom #mapMe.on{background:#1f6fe0;color:#fff}
 .gpsnow{background:var(--chip);border-radius:8px;padding:5px 8px;margin:0 0 6px;font-size:calc(13px*var(--fs,1));line-height:1.5}
 .navpop{bottom:calc(20px + 3.4em*var(--fs,1));background:#0f6e5c;font-size:calc(15px*var(--fs,1));font-weight:800;padding:9px 14px}
 .navc{border-left:5px solid var(--c);background:var(--chip);border-radius:10px;padding:8px 10px;margin-top:6px}
@@ -524,7 +526,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <button class="hndpop navpop biz-only" id="bizNav" type="button">🧭 次どこ？</button>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
-      <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button></div>
+      <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button><button id="mapMe" hidden aria-label="現在地" title="現在地">◎</button></div>
     </div>
     <iframe id="anaFrame" title="詳しい地図（解析）" allow="geolocation" hidden></iframe>
     <iframe id="detFrame" class="keepdet" title="詳しい地図" allow="geolocation" hidden></iframe>
@@ -550,7 +552,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     </div>
     <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
     <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。イベント名をタップすると詳細が出ます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
-    <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む形で示したものです（例：神宮前2丁目で乗せたら神宮前1〜6丁目全体）。色は回数で分けています（〜5回 濃い青／6〜10回 青／11〜20回 明るい青／21〜30回 緑／31回〜 黄色）。数字は回数です。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
+    <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町です。丁目の位置から「いちばん近い町」で区切っているので重なりません。色は「色：回数／単価 ▾」で、回数か平均料金で分けます（濃い青→青→水色→緑→黄色の順に多い・高い）。拡大すると町の名前が出ます。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
     <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
   </section>
   <!-- 一覧 -->
@@ -3920,7 +3922,7 @@ map:["地図",`
 <li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。地図を拡大すると、町の名前が出ます。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
-<h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
+<h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
 <li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
@@ -4073,6 +4075,14 @@ function gpsPlace(){
   gpsPlaceAt=Date.now(); gpsPlaceV = best&&best.d<=0.4 ? {name:best.a.replace(/^東京都/,"").replace(/(丁目|[0-9０-９]+)[-－‐ー0-9０-９番地号の]*$/,"$1"), d:best.d} : null;
   return gpsPlaceV;
 }
+// 地図の「◎」：1回押すと現在地に地図を合わせる（使っていなければ使い始める）
+function gpsMeTap(){
+  if(!GPS_OK) return;
+  if(!gps.on){ gps.on=true; gpsSave("on"); gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); return; }
+  if(!gps.pos){ gps.follow=true; gpsStart(); toast("現在地をさがしています…"); return; }
+  if(mp.vb && mp.vb.w>60) mp.vb={...mp.vb, w:mp.vb.w*0.5, h:mp.vb.h*0.5};   // 引きすぎのときは寄る
+  gps.show=gps.pos; gpsCenter();
+}
 function gpsCenter(){
   if(!gps.pos || !mp.vb){ toast("現在地をさがしています…"); return; }
   const [px,py]=prj(gps.pos[0],gps.pos[1]); mp.vb={...mp.vb, x:px-mp.vb.w/2, y:py-mp.vb.h/2}; drawMap();
@@ -4103,7 +4113,8 @@ function gpsStart(){
   }catch(e){ gpsErr(); }
 }
 function gpsStop(){ if(gps.watch!=null){ try{ navigator.geolocation.clearWatch(gps.watch); }catch(e){} gps.watch=null; } }
-function gpsButton(){ const b=$("#gpsBtn"); if(!b) return; b.hidden=!GPS_OK; b.textContent = gps.on ? (gps.pos?"📍 ON":"📍 …") : "📍"; b.classList.toggle("ghost", !gps.on); }
+function gpsButton(){ const m=$("#mapMe"); if(m){ m.hidden=!GPS_OK; m.classList.toggle("on",!!(gps.on&&gps.pos)); }
+  const b=$("#gpsBtn"); if(!b) return; b.hidden=!GPS_OK; b.textContent = gps.on ? (gps.pos?"📍 ON":"📍 …") : "📍"; b.classList.toggle("ghost", !gps.on); }
 $("#gpsBtn").onclick=()=>openSheet("現在地（GPS）",
   `<div class="muted" style="line-height:1.6;margin-bottom:8px">携帯・iPadの位置情報で、地図に今いる場所を<b>車のマーク</b>で出します。走ると向きを変えてなめらかに動き、営業モードの上には今いる場所の名前も出ます。営業モードでは、乗せた場所の一覧に現在地からの距離（直線）が付き、近い順にも並べられます。位置はこの端末の中だけで使い、どこにも送りません。アプリを開いて地図を見ている間だけ使います。${gps.pos?`<br>いまの精度：約${Math.round(gps.acc||0)}m`:""}</div>`,
   [{label:gps.on?"📍 今いる場所に地図を合わせる":"📍 現在地を使う",fn:()=>{ if(!gps.on){ gps.on=true; gpsSave("on"); gps.follow=true; gpsStart(); gpsButton(); toast("現在地をさがしています…"); } else if(gps.pos) gpsCenter(); else { gps.follow=true; toast("現在地をさがしています…"); } }},
@@ -4536,6 +4547,7 @@ ${JSON.stringify(S)}`;
     $("#navAi").innerHTML=`<div class="card navai" style="margin-top:10px;padding:10px 12px;background:var(--chip)"><div style="font-weight:800;margin-bottom:4px">🤖 AIの作戦（Claude）</div><div style="white-space:pre-wrap;line-height:1.7;font-size:calc(14px*var(--fs,1))">${esc(t)}</div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:6px">${new Date().toTimeString().slice(0,5)}に作成。提案は参考です。</div></div>`;
   }catch(e){ if($("#navAi")) $("#navAi").innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">AIに聞けませんでした${e&&e.code==="rate_limited"?"（混み合っています。少し待ってください）":""}。</div>`; }
 }
+if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
 $("#bizNav").onclick=e=>{ e.stopPropagation(); navSheet(); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizNav").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 $("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
