@@ -2,8 +2,9 @@
 // アプリが開いたとき・「↻ 更新」を押したときに、その場で
 //   /hnd   … 羽田空港の到着便（羽田空港旅客ターミナル公式サイトのフライト情報）
 //   /train … 関東の電車の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）
+//   /mcp   … 上の2つを、Claudeの「コネクタ」として返す入口（マッキー版から使う）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-05";
+const VERSION = "2026-12-11";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -11,27 +12,83 @@ const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version",
+      "Access-Control-Expose-Headers": "Mcp-Session-Id" };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const kind = url.pathname.replace(/\/+$/, "").split("/").pop();
+    if (kind === "mcp") return mcp(request, ctx, cors);
     if (!["hnd", "train"].includes(kind))
-      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train"] }, cors, 0);
-    const cache = caches.default;
-    const key = new Request(`https://relay.local/${kind}`);
-    if (url.searchParams.get("fresh") !== "1") {
-      const hit = await cache.match(key);
-      if (hit) { const r = new Response(hit.body, hit); Object.entries(cors).forEach(([k, v]) => r.headers.set(k, v)); return r; }
-    }
+      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp"] }, cors, 0);
     try {
-      const data = kind === "hnd" ? await haneda() : await trains();
-      const res = json(data, cors, CACHE_SEC);
-      ctx.waitUntil(cache.put(key, res.clone()));
-      return res;
+      const { res } = await getData(kind, url.searchParams.get("fresh") === "1", ctx);
+      const r = new Response(res.body, res); Object.entries(cors).forEach(([k, v]) => r.headers.set(k, v)); return r;
     } catch (e) {
       return json({ error: String(e && e.message || e) }, cors, 0, 502);
     }
   },
 };
+
+// 取ってきた内容を60秒使い回す（相手のサイトに負担をかけないため）
+async function getData(kind, fresh, ctx) {
+  const cache = caches.default;
+  const key = new Request(`https://relay.local/${kind}`);
+  if (!fresh) { const hit = await cache.match(key); if (hit) return { res: hit, data: null }; }
+  const data = kind === "hnd" ? await haneda() : await trains();
+  const res = json(data, {}, CACHE_SEC);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return { res, data };
+}
+async function getJson(kind, ctx) {
+  const { res, data } = await getData(kind, false, ctx);
+  return data || await res.clone().json();
+}
+
+// ---------- コネクタ（MCP）の入口：/mcp ----------
+// Claude に「コネクタ」として登録すると、マッキー版（Claudeのページ）から羽田・電車の最新を直接取れる。
+// 読むだけの2つの道具だけを出す。ログインは不要（個人の情報は扱わない）。
+const TOOLS = [
+  { name: "haneda_arrivals", title: "羽田空港の到着便",
+    description: "羽田空港旅客ターミナル公式サイトのフライト情報から、羽田空港の国内線・国際線の到着便（予定・見込み・到着済み・遅れ・欠航、乗客数の目安）を返す。",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: true } },
+  { name: "train_status", title: "関東の電車の運行情報",
+    description: "Yahoo!路線情報（情報提供：レスキューナウ）から、関東の電車の運行情報（遅延・運転見合わせなど）を返す。",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: true } },
+];
+async function mcp(request, ctx, cors) {
+  if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { ...cors, Allow: "POST, OPTIONS" } });
+  let msg; try { msg = await request.json(); } catch (e) { return rpcOut({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, cors); }
+  const one = async m => {
+    if (!m || typeof m !== "object") return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } };
+    if (m.id === undefined || m.id === null) return null;   // 通知には返事をしない
+    const ok = result => ({ jsonrpc: "2.0", id: m.id, result });
+    switch (m.method) {
+      case "initialize":
+        return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18",
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "kaitaku-relay", title: "かいタクマップ中継", version: VERSION },
+          instructions: "羽田空港の到着便と関東の電車の運行情報を返す、読むだけのコネクタです。" });
+      case "ping": return ok({});
+      case "tools/list": return ok({ tools: TOOLS });
+      case "tools/call": {
+        const name = m.params && m.params.name, kind = name === "haneda_arrivals" ? "hnd" : name === "train_status" ? "train" : null;
+        if (!kind) return { jsonrpc: "2.0", id: m.id, error: { code: -32602, message: `Unknown tool: ${name}` } };
+        try { const data = await getJson(kind, ctx);
+          return ok({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, isError: false }); }
+        catch (e) { return ok({ content: [{ type: "text", text: "取得に失敗しました：" + String(e && e.message || e) }], isError: true }); }
+      }
+      default: return { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: `Method not found: ${m.method}` } };
+    }
+  };
+  if (Array.isArray(msg)) { const out = (await Promise.all(msg.map(one))).filter(Boolean); return out.length ? rpcOut(out, cors) : new Response(null, { status: 202, headers: cors }); }
+  const out = await one(msg);
+  return out ? rpcOut(out, cors) : new Response(null, { status: 202, headers: cors });
+}
+function rpcOut(obj, cors) {
+  return new Response(JSON.stringify(obj), { headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
 
 function json(obj, headers, maxAge, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { ...headers, "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` } });
