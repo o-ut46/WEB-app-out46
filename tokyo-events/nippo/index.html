@@ -325,6 +325,11 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .aggbar .t3{flex:0 1 auto;min-width:0;border:1px solid var(--line2);border-bottom:3px solid var(--c);border-radius:8px;padding:7px 9px;margin:0;background:var(--field);white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.15))}
 .aggbar .t3.on{background:var(--chip);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--c)}
 .aggbar .t3.nm{max-width:9em;overflow:hidden;text-overflow:ellipsis;display:block}
+#agLegSrc{display:none!important}
+.legbtn{display:flex;align-items:center;gap:4px;margin:4px 0 0;padding:4px 10px;border:1px solid var(--line2);border-radius:999px;background:var(--field);color:var(--sub);font-size:calc(12px*var(--fs,1));font-weight:700}
+.legbtn i{width:10px;height:10px;border-radius:3px;display:inline-block}.legbtn span{margin-left:4px}
+.legsheet{display:flex;flex-direction:column;gap:8px;font-size:calc(14px*var(--fs,1));line-height:1.5}
+.legsheet span{display:block}.legsheet i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3.ag{flex:.75;min-width:0}
 .lv-bot .t3{white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.1))!important}
@@ -1964,7 +1969,8 @@ function renderSummary(){
       <button class="btn ${ag.rainLayer?"":"ghost"} sm" id="agRain" style="flex:.8" title="雨・雪の時間の分と、天気ごとの乗車回数を重ねる">☔❄ 天気${ag.rainLayer?"✓":""}</button>
     </div>
     <div class="cwrap ${axis==="band"?"wide":""}">${sel.length?chartSVG(...(chartLast=[groups,series,metric,axis==="band",rl?(line=wxLine()):line])):`<div class="muted" style="padding:20px 0">比較に使う集計がありません</div>`}<div class="tip" id="chartTip" hidden></div></div>
-    <div class="legend">${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨（1時間1mm以上）の時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span>${(line.multi||[]).map(l=>`<span><i style="background:${l.color};height:4px;border-radius:2px;vertical-align:middle;outline:1px solid ${l.color==="#ffffff"?"#334155":"transparent"}"></i>${esc(l.label)}の1時間あたり乗車回数（${l.hours}時間分）</span>`).join("")}<span>（折れ線は左の内側の目盛り「回/時」）</span>`:""}${!rl&&uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・2本指で広げると拡大、拡大中は横にスクロール。ダブルタップで拡大／元に戻す）</span>`:""}</div>
+    <button class="legbtn" id="agLeg" type="button">${sel.map(s=>`<i style="background:${s.color}"></i>`).join("")}<span>凡例・見かた ▾</span></button>
+    <div class="legend" id="agLegSrc" hidden>${sel.map(s=>`<span><i style="background:${s.color}"></i>${esc(agName(s.k))}：${esc(s.label)}</span>`).join("")}${rl?`<span><i style="background:repeating-linear-gradient(45deg,#0b5ed7 0 2px,rgba(11,94,215,.35) 2px 5px)"></i>斜線＝雨（1時間1mm以上）の時間の乗車の分${metric==="avg"?"（青い線＝雨の時間の平均単価）":""}</span>${(line.multi||[]).map(l=>`<span><i style="background:${l.color};height:4px;border-radius:2px;vertical-align:middle;outline:1px solid ${l.color==="#ffffff"?"#334155":"transparent"}"></i>${esc(l.label)}の1時間あたり乗車回数（${l.hours}時間分）</span>`).join("")}<span>（折れ線は左の内側の目盛り「回/時」）</span>`:""}${!rl&&uni.length?`<span><i style="background:#1f2937;height:3px;border-radius:2px;vertical-align:middle"></i>折れ線＝乗車回数（点の上の数字・右の目盛り）：選んだ集計の全データ${uni.length}乗務・同じ日は1回だけ</span>`:""}${axis==="band"?`<span>（乗車時刻・2本指で広げると拡大、拡大中は横にスクロール。ダブルタップで拡大／元に戻す）</span>`:""}</div>
    </div>`;
   $("#aggMid").innerHTML=`
    <div class="card">
@@ -1981,6 +1987,7 @@ function renderSummary(){
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
   $("#agWxc").onclick=wxCompareSheet;
+  { const lb=$("#agLeg"); if(lb) lb.onclick=()=>openSheet("グラフの凡例・見かた",`<div class="legend legsheet">${$("#agLegSrc").innerHTML}</div>`,[{label:"閉じる",cls:"ghost"}]); }
   $("#agRain").onclick=()=>{ if(!hasWx()){ toast("天気のデータがまだありません"); return; } ag.rainLayer=!ag.rainLayer; upd(); };
   $("#agAxis").onclick=()=>pickSheet("グラフの横軸",Object.entries(AXES),axis,k=>{ ag.axis=k; upd(); });
   box.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.wd; t.wd[k]=!wdOn(t,k); upd(); });
