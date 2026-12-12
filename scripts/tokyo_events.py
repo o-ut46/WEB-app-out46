@@ -716,6 +716,46 @@ def eplus_list(path, cat, maxpages, limit_days, pstyle="/p{}"):
         key = (e["d"], e["t"], e["s"], e["v"])
         if key not in seen: seen.add(key); res.append(e)
     return res
+# ---------- チケットぴあ：ディナーショー（一覧から各公演のページを開き、東京都内の会場だけ） ----------
+PIA = "https://t.pia.jp/event/dinnershow/"
+def pia_dinner():
+    import unicodedata as _u
+    N = lambda x: _u.normalize("NFKC", x or "").strip()
+    s = get(PIA, tries=4); out = []
+    items = re.findall(r'<a href="([^"]+event\.do\?event(?:Bundle)?Cd=[^"]+)">\s*<figure>.*?<h2>(.*?)</h2>', s, re.S)
+    seen = set()
+    for u, t in items:
+        u = u.replace("http://", "https://"); t = N(html.unescape(re.sub(r"<[^>]+>", "", t)))
+        if u in seen or re.search(r"動画配信|ライブ配信|配信", t): continue
+        seen.add(u)
+        if not LOCAL: time.sleep(1.5)
+        L = [N(x) for x in lines(get(u))]
+        def after(key):
+            for i, l in enumerate(L[:-1]):
+                if l == key: return L[i + 1]
+            return ""
+        per, ven = after("公演期間"), after("会場")
+        if not ven.endswith("(東京都)"): continue          # 東京都内の会場だけ
+        ven = ven[:-5].strip()
+        ds = re.findall(r"(20\d\d)/(\d{1,2})/(\d{1,2})", per)
+        if not ds: continue
+        tl = " ".join(l for l in L if re.search(r"(受付|食事|ショー|開演|開場).{0,4}[=＝:]", l))
+        tm = lambda pat: re.search(pat + r"[^=:\d]{0,4}[=:]\s*(\d{1,2}):(\d{2})", tl)
+        rc, ml, sh = tm(r"受付"), tm(r"食事(?:開始)?"), tm(r"(?:ショー|開演)")
+        op = tm(r"開場")
+        def mk(d, e=None):
+            x = ev(d, t, ven, "", "", "", "ディナーショー", "チケットぴあ", PIA, e)
+            if sh: x["s"] = hhmm(sh[1], sh[2]); x["sl"] = "ショー"
+            elif ml: x["s"] = hhmm(ml[1], ml[2]); x["sl"] = "食事"
+            o = rc or op or (ml if sh else None)
+            if o: x["o"] = hhmm(o[1], o[2]); x["ol"] = "受付" if o is rc else "開場" if o is op else "食事"
+            x["w"] = u
+            return x
+        if "～" in per or "~" in per:
+            out.append(mk(iso(*ds[0]), iso(*ds[-1])))
+        else:
+            for y, m, d in ds: out.append(mk(iso(y, m, d)))
+    return out
 def dinner(): return eplus_list("event/dinner-show/tokyo", "ディナーショー", 8, 400, "?page={}")
 def stage(): return eplus_list("play/kanto/tokyo", "舞台", 45, 60)
 def sports(): return eplus_list("sports/kanto/tokyo", "スポーツ", 15, 120)
@@ -948,7 +988,7 @@ def main():
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("dinner", dinner), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("dinner", dinner), ("pia", pia_dinner), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -960,12 +1000,17 @@ def main():
     old = {}
     for e in prev.get("events", []): old.setdefault(e.get("k"), []).append(e)
     events = []
+    # ぴあとイープラスの同じディナーショー（同じ日・同じ会場）は、イープラスの方だけ残す
+    if src.get("pia") and src.get("dinner"):
+        vk = lambda v: re.sub(r"\s|　", "", unicodedata.normalize("NFKC", v or ""))[:6]
+        have = {(e["d"], vk(e["v"])) for e in src["dinner"]}
+        src["pia"] = [e for e in src["pia"] if (e["d"], vk(e["v"])) not in have]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if not r: r = old.get(name, [])
-        elif name in ("walker", "cruise", "dinner", "stage", "sports", "bleague", "svleague"):
+        elif name in ("walker", "cruise", "dinner", "pia", "stage", "sports", "bleague", "svleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
             have = {key(e) for e in r}
@@ -1000,7 +1045,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "dinner": dinner, "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "dinner": dinner, "pia": pia_dinner, "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
