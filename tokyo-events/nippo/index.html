@@ -1893,9 +1893,8 @@ function availMonths(){ const s=new Set(Object.keys(reports).map(sm)); for(let i
 function renderTabEditor(i){
   const t=ag.tabs[i], c=SLOT_COLORS[i];
   if(t.auto){ const n=tabDates(t).length;
-    return `<div class="ted" style="--c:${c}"><div style="font-size:calc(15px*var(--fs,1));font-weight:800">🔄 自動：${esc(autoTitle(t))}</div>
-      <div class="muted" style="line-height:1.6;margin:4px 0 8px">${esc(tabPeriod(t))}。${t.auto==="today"?"毎日、その日の曜日に合わせて自動で切り替わります（祝日は祝日だけを集計）。":t.auto==="month"?"設定の「締め日」（変則月も含む）で区切った、今日を含む月を集計します。締め日を過ぎると次の月に切り替わります。":"昨日までの日数で数え、毎日自動で切り替わります（今日の分は入りません）。"}<br>${n}乗務が対象</div>
-      <div class="row"><button class="btn ghost sm" data-act="copy">📋 コピー</button></div></div>`; }
+    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
+    return `<div class="ted" style="--c:${c};padding-top:4px;margin-top:4px"><div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.5">🔄 ${esc(tabPeriod(t))}・<b style="color:var(--ink)">${n}乗務</b>　<details style="display:inline"><summary style="display:inline;cursor:pointer">ⓘ</summary>${esc(why)}</details></div></div>`; }
   // 単位・連休・期間を1列に並べる（曜日の列はそのまま）
   const rp=rkpOf(t), dim=rp?' style="opacity:.45"':"";
   let range="";
@@ -1969,7 +1968,7 @@ function renderSummary(){
    </div>`;
   $("#aggMid").innerHTML=`
    <div class="card">
-    <h2 style="display:flex;align-items:center;gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${SLOT_COLORS[i]};display:inline-block"></i>集計${i+1}${t.auto?`：${esc(autoTitle(t))}`:"の設定"}${t.auto?"":`<button class="btn ghost sm" data-act="title" style="margin-left:auto;font-size:calc(12px*var(--fs,1));padding:5px 10px">✏ ${t.title?esc(t.title):"タイトルを付ける"}</button>`}</h2>
+    <h2 style="display:flex;align-items:center;gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${SLOT_COLORS[i]};display:inline-block"></i>集計${i+1}${t.auto?`：${esc(autoTitle(t))}`:"の設定"}${t.auto?`<span class="muted" style="font-size:calc(11px*var(--fs,1));font-weight:600">自動</span><button class="btn ghost sm" data-act="copy" style="margin-left:auto;font-size:calc(12px*var(--fs,1));padding:4px 10px">📋 コピー</button>`:`<button class="btn ghost sm" data-act="title" style="margin-left:auto;font-size:calc(12px*var(--fs,1));padding:5px 10px">✏ ${t.title?esc(t.title):"タイトルを付ける"}</button>`}</h2>
     ${renderTabEditor(i)}
    </div>
    <div class="card">
@@ -3207,7 +3206,7 @@ function evPage(d){
   one.sort(by); long.sort(by);
   return head+(one.length?`<div class="sec">この日の公演・催し（${one.length}件）</div>${one.map(e=>evCard(e,d)).join("")}`:"")+(long.length?`<div class="sec">期間中の展示・イベント（${long.length}件）</div>${long.map(e=>evCard(e,d)).join("")}`:"")+evNote();
 }
-function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。${(typeof ON_PAGES!=="undefined"&&ON_PAGES)?"毎日2回、自動で新しくなります。":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#ev" target="_blank" rel="noopener" style="color:var(--acc)">いつも最新の一覧（GitHub版）を開く</a>`}</div>`; }
+function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・チケットぴあ（ディナーショー）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。${(typeof ON_PAGES!=="undefined"&&ON_PAGES)?"毎日2回、自動で新しくなります。":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#ev" target="_blank" rel="noopener" style="color:var(--acc)">いつも最新の一覧（GitHub版）を開く</a>`}</div>`; }
 function evRender(dir){
   const d=ev.cur, t=new Date(d+"T00:00"), w=t.getDay(), h=holiday(d);
   const [mn,mx]=evRange();

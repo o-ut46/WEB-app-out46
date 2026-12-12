@@ -739,9 +739,9 @@ def pia_dinner():
         ven = ven[:-5].strip()
         ds = re.findall(r"(20\d\d)/(\d{1,2})/(\d{1,2})", per)
         if not ds: continue
-        tl = " ".join(l for l in L if re.search(r"(受付|食事|ショー|開演|開場).{0,4}[=＝:]", l))
-        tm = lambda pat: re.search(pat + r"[^=:\d]{0,4}[=:]\s*(\d{1,2}):(\d{2})", tl)
-        rc, ml, sh = tm(r"受付"), tm(r"食事(?:開始)?"), tm(r"(?:ショー|開演)")
+        tl = " ".join(l for l in L if re.search(r"(受付|食事|ディナー|ショー|開演|開場)[^\d/]{0,4}?[=:\s]\s*\d{1,2}:\d{2}", l))
+        tm = lambda pat: re.search(pat + r"[^\d/]{0,4}?[=:\s]\s*(\d{1,2}):(\d{2})", tl)
+        rc, ml, sh = tm(r"受付"), tm(r"(?:食事|ディナー)"), tm(r"(?:ショー|開演)")
         op = tm(r"開場")
         def mk(d, e=None):
             x = ev(d, t, ven, "", "", "", "ディナーショー", "チケットぴあ", PIA, e)
