@@ -987,6 +987,7 @@ async function runQueue(ids){
     if(stopped) break;
   }
   running=false; ctl=null;
+  if(ok) autoBackupSoon();
   setStatus(stopped ? "中止しました。写真は残っています。" :
     `完了：成功 ${ok}枚${ng?` ／ 失敗 ${ng}枚（写真は残しています。「再試行」で読み直せます）`:""}${ocr&&ok?"。アプリの中の読み取りは読み違いがあります。集計一覧で日付を開き「修正する」で確かめてください。":""}`, ng>0);
   renderQueue();
@@ -2268,6 +2269,7 @@ let abT=null;
 function autoBackupSoon(){ if(!abOn()) return; clearTimeout(abT); abT=setTimeout(autoBackup,2500); }
 async function autoBackup(){
   abT=null; if(!abOn()||!Object.keys(reports).length) return;
+  if(running){ abT=setTimeout(autoBackup,2000); return; }   // 写真の読み取りが全部終わってから聞く（1枚ごとには聞かない）
   if(!$("#sheetBg").hidden){ abT=setTimeout(autoBackup,1500); return; }   // 開いている画面を閉じてから
   abSheet(await zipAllBlob());
 }
