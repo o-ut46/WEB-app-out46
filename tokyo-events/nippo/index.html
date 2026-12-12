@@ -335,6 +335,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .aggpick b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.aggpick .flt{font-size:calc(12px*var(--fs,1));color:var(--sub);white-space:nowrap}
 .aggpick .dd{margin-left:auto;flex:none;font-size:calc(12px*var(--fs,1));color:var(--sub);font-weight:700}
 .aggbar.aggpop{display:grid;grid-template-columns:1fr 1fr;gap:6px}.aggbar.aggpop .t3,.aggbar.aggpop .t3.nm{justify-content:flex-start;padding:11px 10px;max-width:none;display:flex}
+#aggMid table.cmp tr>*:first-child{position:sticky;left:0;z-index:2;background:linear-gradient(var(--card),var(--card)),var(--bg);box-shadow:4px 0 4px -3px rgba(0,0,0,.25)}
+#aggMid table.cmp tr>th.cmphead:first-child{position:static;box-shadow:none;background:none}
+#aggMid table.cmp .cmphead .stk{position:sticky;left:4px;display:inline-block}
 .cmpstick{position:sticky;top:0;height:0;z-index:5}
 .cmpstick .in{position:absolute;left:0;right:0;top:0;overflow:hidden;background:linear-gradient(var(--card),var(--card)),var(--bg);box-shadow:0 2px 6px rgba(0,0,0,.25);border-bottom:1px solid var(--line)}
 .cmpstick .in[hidden]{display:none}.cmpstick table.cmp{margin:0;table-layout:fixed}
@@ -1938,12 +1941,13 @@ function cmpStick(){
   st.innerHTML=`<div class="in" hidden><table class="cmp"><tr>${hr.innerHTML}</tr></table></div>`;
   wrap.parentElement.insertBefore(st, wrap);
   const box=st.firstChild, t2=box.firstChild;
-  const fit=()=>{ t2.style.width=tb.getBoundingClientRect().width+"px"; [...t2.rows[0].cells].forEach((c,i)=>{ const w=hr.cells[i]&&hr.cells[i].getBoundingClientRect().width; if(w){ c.style.width=c.style.minWidth=c.style.maxWidth=w+"px"; } }); t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; };
+  const fit=()=>{ t2.style.width=tb.getBoundingClientRect().width+"px"; [...t2.rows[0].cells].forEach((c,i)=>{ const w=hr.cells[i]&&hr.cells[i].getBoundingClientRect().width; if(w){ c.style.width=c.style.minWidth=c.style.maxWidth=w+"px"; } }); t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; c0(); };
   const upd=()=>{ if(!st.isConnected){ mid.removeEventListener("scroll",upd); return; }
     const top=mid.getBoundingClientRect().top, r=hr.getBoundingClientRect(), tr=tb.getBoundingClientRect();
     const show = r.top < top && tr.bottom > top + r.height*2;
     if(show && box.hidden){ fit(); } box.hidden=!show; };
-  wrap.addEventListener("scroll",()=>{ t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; },{passive:true});
+  const c0=()=>{ const f=t2.rows[0].cells[0]; if(f) f.style.transform=`translateX(${wrap.scrollLeft}px)`; };
+  wrap.addEventListener("scroll",()=>{ t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; c0(); },{passive:true});
   mid.addEventListener("scroll",upd,{passive:true}); upd();
 }
 function renderSummary(){
@@ -2013,7 +2017,7 @@ function renderSummary(){
    <div class="card">
     <h2 style="margin-bottom:4px">比較表</h2><div id="aggBarSlot"></div>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>${esc(agName(s.k))}</th>`).join("")}</tr>
-      ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${s.st.days?f(s.st):""}</td>`).join("")}</tr>`).join("")}</table></div>
+      ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead"><span class="stk">${esc(n.slice(1))}</span></th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${s.st.days?f(s.st):""}</td>`).join("")}</tr>`).join("")}</table></div>
     <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
   { const sl=$("#aggBarSlot"); if(sl && ag.view==="agg") sl.appendChild(bot); }
