@@ -1065,6 +1065,39 @@ def main():
             last = max((e["d"] for e in r), default="")
             r = r + [e for e in old.get(name, []) if key(e) not in have and (name in ("walker", "cruise") or e.get("d", "") > last)]
         for e in r: e["k"] = name; events.append(e)
+    # ---- 中止・延期・日程変更：消さずに印を付けて残す ----
+    STOP = re.compile(r"中止|延期|開催見合わせ|公演見合わせ|取りやめ|取り止め")
+    for e in events:
+        m = STOP.search(e.get("t", "") + " " + e.get("note", ""))
+        if m: e["st"] = "延期" if "延期" in m[0] else "中止"
+    today = TODAY.isoformat()
+    nk = lambda e: (e.get("k"), e["d"], e["t"], e.get("s", ""), e.get("v", ""))
+    tv = lambda e: (e.get("k"), re.sub(r"\s", "", e["t"]), re.sub(r"\s", "", e.get("v", "")))
+    have = {nk(e) for e in events}
+    by_tv = {}
+    for e in events: by_tv.setdefault(tv(e), []).append(e)
+    prev_tv = {}
+    for o in prev.get("events", []): prev_tv.setdefault(tv(o), []).append(o)
+    for o in prev.get("events", []):
+        if o.get("e", o["d"]) < today or nk(o) in have: continue
+        k = o.get("k")
+        if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
+        same = by_tv.get(tv(o), [])
+        olds = {x["d"] for x in prev_tv.get(tv(o), [])}
+        moved = [x for x in same if x["d"] not in olds]
+        if moved:                                   # 同じ名前・同じ会場で、前回なかった日付に変わった＝日程変更
+            for x in moved:
+                if not x.get("st"): x["st"] = "日程変更"; x["od"] = o.get("od") or o["d"]
+            continue
+        if o.get("st") in ("中止", "延期"): keep = dict(o)
+        else: keep = dict(o); keep["st"] = "掲載なし"   # 情報元から消えた（中止かどうかは未確認）
+        events.append(keep); have.add(nk(keep))
+    # 前回付けた印は引き継ぐ
+    pst = {nk(o): o for o in prev.get("events", []) if o.get("st")}
+    for e in events:
+        o = pst.get(nk(e))
+        if o and not e.get("st") and o["st"] in ("中止", "延期", "日程変更"): e["st"] = o["st"]; e["od"] = o.get("od", "")
+        if not e.get("od"): e.pop("od", None)
     # 過去は1週間前まで（終了日で判定）
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
