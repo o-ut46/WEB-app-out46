@@ -718,19 +718,10 @@ def eplus_list(path, cat, maxpages, limit_days, pstyle="/p{}"):
     return res
 # ---------- チケットぴあ：ジャンルごとの一覧から各公演のページを開き、東京都内の会場の公演だけ ----------
 PIA = "https://t.pia.jp/event/dinnershow/"
-PIA_PAGES = [  # (一覧のパス, 分類)
-    ("event/dinnershow/", "ディナーショー"), ("event/", "イベント"), ("event/art/", "アート・展覧会"), ("event/kids/", "イベント（子ども向け）"),
-    ("event/circus/", "サーカス・ショー"), ("event/schoolfestival/", "イベント"),
-    ("music/", "コンサート・ライブ"), ("music/hgk/", "コンサート・ライブ（邦楽）"), ("music/ygk/", "コンサート・ライブ（洋楽）"),
-    ("music/festival/", "ライブ・フェス"), ("music/jazz-fusion/", "ライブ（ジャズ）"),
-    ("classic/", "クラシック公演"), ("classic/orchestra/", "クラシック公演（オーケストラ）"), ("classic/instrumental/", "クラシック公演（器楽）"),
-    ("classic/vocal/", "クラシック公演（オペラ・声楽）"), ("classic/chorus/", "クラシック公演（合唱）"), ("classic/brass/", "クラシック公演（吹奏楽）"),
-    ("stage/", "舞台"), ("stage/play/", "舞台（演劇）"), ("stage/musical/", "舞台（ミュージカル）"), ("stage/dance/", "舞台（バレエ・ダンス）"),
-    ("stage/performance/", "舞台（パフォーマンス）"), ("stage/traditional/", "舞台（歌舞伎・古典芸能）"), ("stage/comedy/", "舞台（寄席・お笑い）"),
-    ("sports/", "スポーツ"), ("sports/wrestling/", "スポーツ（プロレス）"), ("sports/fighting/", "スポーツ（格闘技）"), ("sports/boxing/", "スポーツ（ボクシング）"),
-    ("sports/winter/", "スポーツ（フィギュアスケート）"), ("sports/motor/", "スポーツ（モータースポーツ）"), ("anime/", "イベント（アニメ）"), ("kanto/", ""),
-]
-PIA_MAX_NEW = 400      # 1回の取得で新しく開く公演ページの上限（残りは次回）
+# チケットぴあは、ジャンルごとの一覧と公演ページをまとめて読みに行くとアクセスを拒否された（HTTP 403）ため、
+# ディナーショーの一覧だけにし、公演ページも記録して数日に1回だけ読み直す（相手のサイトに負担をかけない）
+PIA_PAGES = [("event/dinnershow/", "ディナーショー")]
+PIA_MAX_NEW = 30       # 1回の取得で新しく開く公演ページの上限（残りは次回）
 PIA_RECHECK = 5        # 一度読んだ公演ページは、この日数たったら読み直す
 def _pia_parse(u, title, cat, L):
     """公演ページの行から、東京都の会場の公演（販売ごとの日付・会場）を取り出す"""
@@ -781,7 +772,8 @@ def pia_all(cache):
     N = lambda x: unicodedata.normalize("NFKC", x or "").strip()
     items = {}
     for path, cat in PIA_PAGES:
-        s = get("https://t.pia.jp/" + path, tries=3)
+        s = get("https://t.pia.jp/" + path, tries=1)
+        if not s: log("  pia: 一覧を読めませんでした（前回分を使います）"); return []
         for u, t in re.findall(r'<a href="([^"]+event\.do\?event(?:Bundle)?Cd=[^"]+)">\s*<figure>.*?<h2>(.*?)</h2>', s, re.S):
             u = u.replace("http://", "https://"); t = N(html.unescape(re.sub(r"<[^>]+>", "", t)))
             if re.search(r"動画配信|ライブ配信|LIVE STREAM|映画|上映", t): continue
@@ -793,7 +785,8 @@ def pia_all(cache):
         fresh = c and c.get("at", "") >= (TODAY - dt.timedelta(days=PIA_RECHECK)).isoformat()
         if not fresh and new < PIA_MAX_NEW:
             if not LOCAL: time.sleep(1.2)
-            html_ = get(u)
+            html_ = get(u, tries=1)
+            if not html_: break        # 断られたら、それ以上は読みに行かない
             if html_:
                 cat2 = "ディナーショー" if re.search(r"ディナー", t) else (cat or "イベント")
                 c = {"at": today, "ev": _pia_parse(u, t, cat2, lines(html_))}; cache[u] = c; new += 1
