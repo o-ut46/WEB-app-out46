@@ -335,6 +335,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .aggpick b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.aggpick .flt{font-size:calc(12px*var(--fs,1));color:var(--sub);white-space:nowrap}
 .aggpick .dd{margin-left:auto;flex:none;font-size:calc(12px*var(--fs,1));color:var(--sub);font-weight:700}
 .aggbar.aggpop{display:grid;grid-template-columns:1fr 1fr;gap:6px}.aggbar.aggpop .t3,.aggbar.aggpop .t3.nm{justify-content:flex-start;padding:11px 10px;max-width:none;display:flex}
+.cmpstick{position:sticky;top:0;height:0;z-index:5}
+.cmpstick .in{position:absolute;left:0;right:0;top:0;overflow:hidden;background:linear-gradient(var(--card),var(--card)),var(--bg);box-shadow:0 2px 6px rgba(0,0,0,.25);border-bottom:1px solid var(--line)}
+.cmpstick .in[hidden]{display:none}.cmpstick table.cmp{margin:0;table-layout:fixed}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3.ag{flex:.75;min-width:0}
 .lv-bot .t3{white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.1))!important}
@@ -1927,6 +1930,22 @@ function renderTabEditor(i){
       <button class="btn sub" data-act="copy">📋 コピー</button>
     </div></div>`;
 }
+// 比較表の見出し（集計名の行）を、下へスクロールしても上に固定して出す
+function cmpStick(){
+  const mid=$("#lvMid"), tb=$("#aggMid table.cmp"); if(!mid||!tb) return;
+  const wrap=tb.parentElement, hr=tb.rows[0]; if(!hr) return;
+  const st=document.createElement("div"); st.className="cmpstick";
+  st.innerHTML=`<div class="in" hidden><table class="cmp"><tr>${hr.innerHTML}</tr></table></div>`;
+  wrap.parentElement.insertBefore(st, wrap);
+  const box=st.firstChild, t2=box.firstChild;
+  const fit=()=>{ t2.style.width=tb.getBoundingClientRect().width+"px"; [...t2.rows[0].cells].forEach((c,i)=>{ const w=hr.cells[i]&&hr.cells[i].getBoundingClientRect().width; if(w){ c.style.width=c.style.minWidth=c.style.maxWidth=w+"px"; } }); t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; };
+  const upd=()=>{ if(!st.isConnected){ mid.removeEventListener("scroll",upd); return; }
+    const top=mid.getBoundingClientRect().top, r=hr.getBoundingClientRect(), tr=tb.getBoundingClientRect();
+    const show = r.top < top && tr.bottom > top + r.height*2;
+    if(show && box.hidden){ fit(); } box.hidden=!show; };
+  wrap.addEventListener("scroll",()=>{ t2.style.transform=`translateX(${-wrap.scrollLeft}px)`; },{passive:true});
+  mid.addEventListener("scroll",upd,{passive:true}); upd();
+}
 function renderSummary(){
   const box=$("#v-list"); if(!box) return;
   ag.view ||= "agg";
@@ -1998,6 +2017,7 @@ function renderSummary(){
     <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
   { const sl=$("#aggBarSlot"); if(sl && ag.view==="agg") sl.appendChild(bot); }
+  cmpStick();
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
   $("#agWxc").onclick=wxCompareSheet;
