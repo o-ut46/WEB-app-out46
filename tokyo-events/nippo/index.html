@@ -420,6 +420,13 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
 <main>
   <!-- 読み取り -->
   <section id="v-read">
+    <div class="card" id="goClaude" hidden>
+      <h2 style="margin:0 0 6px">📷 日報の読み込みはClaude版で</h2>
+      <div class="muted" style="line-height:1.7">写真の読み取りはClaude版（マッキー版）だけで行います。いちばん正確で、APIキーも要りません。<br>
+       ① 下のボタンでClaude版を開いて写真を読み取る<br>② 読み取りが終わると「保存しますか？」が出るので保存<br>③「🔄 GitHub版にも送る」で同期コードをコピー<br>④ こちらの「集計一覧」→「📄 日報」→「🔄 同期」→「📥 受け取る」に貼り付け</div>
+      <a class="btn" href="https://claude.ai/artifact/5QACwcgyX9R9F8xwDXB6QT" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px;font-size:1.1em;padding:14px">📷 Claude版へ移動して読み込む ↗</a>
+      <button class="btn sub" id="goClaudeSync" style="width:100%;margin-top:8px">📥 Claude版から送られた同期コードを受け取る</button>
+    </div>
     <div class="card" id="modeClaude">
       <div class="pick" id="pickLabel" role="button" tabindex="0">
         <b>日報の写真を選ぶ</b>
@@ -2210,20 +2217,42 @@ function autoBackupSoon(){ if(!abOn()) return; clearTimeout(abT); abT=setTimeout
 async function autoBackup(){
   abT=null; if(!abOn()||!Object.keys(reports).length) return;
   if(!$("#sheetBg").hidden){ abT=setTimeout(autoBackup,1500); return; }   // 開いている画面を閉じてから
-  const Z=await zipAllBlob();
-  if(fsDirOK()){ const dir=await idbGet("dir");
-    if(dir){ try{ let p=await dir.queryPermission({mode:"readwrite"}); if(p==="granted"){ await fsWrite(dir,Z.name,Z.blob); toast(`自動保存しました：${dir.name}／${Z.name}`); return; } }catch(e){} } }
-  abSheet(Z);
+  abSheet(await zipAllBlob());
+}
+// 読み込みが終わったら「保存しますか？」：上書き保存（前回と同じ場所・同じ名前）か、別の場所に保存（日時入りの名前）
+const AB_FIX="かいタクマップ_バックアップ.zip", AB_LAST="out-nippo-ablast";
+const abLast=()=>{ try{ return JSON.parse(localStorage.getItem(AB_LAST)||"null"); }catch(e){ return null; } };
+const abMark=(how,where)=>{ try{ localStorage.setItem(AB_LAST,JSON.stringify({how,where,at:new Date().toISOString()})); }catch(e){} };
+async function abOver(Z){
+  if(fsDirOK()){
+    try{ let dir=await idbGet("dir");
+      if(dir){ const p=await dir.requestPermission({mode:"readwrite"}); if(p!=="granted") dir=null; }
+      if(!dir){ toast("保存する場所（フォルダ）を選んでください。次からはそこへ上書きします"); dir=await fsPickDir(); }
+      await fsWrite(dir,AB_FIX,Z.blob); abMark("over",dir.name); toast(`上書き保存しました：${dir.name}／${AB_FIX}`); return true;
+    }catch(e){ if(e&&e.name==="AbortError"){ toast("保存をやめました"); return false; } }
+  }
+  const ok=await saveFile(AB_FIX,Z.blob); if(ok) abMark("over",""); return ok;
+}
+async function abOther(Z){
+  if(fsDirOK() && typeof window.showSaveFilePicker==="function"){
+    try{ const fh=await window.showSaveFilePicker({id:"kaitaku-other",suggestedName:Z.name,types:[{description:"ZIP",accept:{"application/zip":[".zip"]}}]});
+      const w=await fh.createWritable(); await w.write(Z.blob); await w.close(); abMark("other",fh.name); toast(`保存しました：${fh.name}`); return true;
+    }catch(e){ if(e&&e.name==="AbortError"){ toast("保存をやめました"); return false; } }
+  }
+  const ok=await saveFile(Z.name,Z.blob); if(ok) abMark("other",""); return ok;
 }
 function abSheet(Z){
-  const desk=fsDirOK();
-  openSheet("💾 日報を取り込みました",
-    `<div class="muted" style="line-height:1.6">設定・集計設定と日報の全データを、ZIPファイル（${esc(Z.name)}）にまとめました。${desk?"保存するフォルダを一度選ぶと、次からはそのフォルダへ自動で保存します。":"iPhone・iPadでは共有の画面が開きます。「“ファイル”に保存」を選ぶと、前回保存した場所が最初に開きます。"}</div>`,
-    [...(desk?[{label:"📁 フォルダに保存（次から自動）",fn:async()=>{ try{ let dir=await idbGet("dir"); if(dir){ const p=await dir.requestPermission({mode:"readwrite"}); if(p!=="granted") dir=null; } if(!dir) dir=await fsPickDir(); await fsWrite(dir,Z.name,Z.blob); toast(`保存しました：${dir.name}／${Z.name}`); }catch(e){ if(!(e&&e.name==="AbortError")) toast("保存できませんでした"); } }},
-               {label:"📁 保存するフォルダを変える",cls:"sub",fn:async()=>{ try{ const dir=await fsPickDir(); await fsWrite(dir,Z.name,Z.blob); toast(`保存しました：${dir.name}／${Z.name}`); }catch(e){} }}]
-          :[{label:"📥 保存",keep:true,fn:async()=>{ if(await saveFile(Z.name,Z.blob)) closeSheet(); }}]),
-     {label:"次から聞かない（自動保存をやめる）",cls:"sub",fn:()=>{ try{ localStorage.setItem(AB_LS,"off"); }catch(e){} toast("自動保存をやめました（書き出しの画面で戻せます）"); }},
-     {label:"今回は保存しない",cls:"ghost"}]);
+  const desk=fsDirOK(), L=abLast();
+  const last=L?`前回：${(d=>`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`)(new Date(L.at))} ${L.how==="over"?"上書き保存":"別の場所に保存"}${L.where?`（${esc(L.where)}）`:""}`:"まだ保存したことはありません。";
+  openSheet("💾 保存しますか？",
+    `<div class="muted" style="line-height:1.7">日報の全データと設定・集計設定を、ZIPファイルにまとめました。<br>
+     <b>上書き保存</b>：前回と同じ場所の「${esc(AB_FIX)}」を新しい内容に置き換えます。${desk?"最初の1回だけフォルダを選びます。":"iPhone・iPadでは共有の画面で「“ファイル”に保存」→ 前回と同じフォルダ →「保存」→「置き換える」を選びます。"}<br>
+     <b>別の場所に保存</b>：日時入りの名前（${esc(Z.name)}）で、選んだ場所に新しく保存します。前の保存はそのまま残ります。<br>${last}</div>`,
+    [{label:"上書き保存（前回と同じ場所に上書き）",keep:true,fn:async()=>{ if(await abOver(Z)) closeSheet(); }},
+     {label:"別の場所に保存",cls:"sub",keep:true,fn:async()=>{ if(await abOther(Z)) closeSheet(); }},
+     ...(IS_PAGES?[]:[{label:"🔄 GitHub版にも送る（同期）",cls:"sub",fn:()=>verMove("gh","読み込んだ日報")}]),
+     {label:"保存しない",cls:"ghost"},
+     {label:"次から聞かない",cls:"ghost",fn:()=>{ try{ localStorage.setItem(AB_LS,"off"); }catch(e){} toast("聞かないようにしました（書き出しの画面で戻せます）"); }}]);
 }
 // まとめて保存したZIPの中から全データ（JSON）を取り出す
 async function jsonFromZip(buf){
@@ -2474,13 +2503,13 @@ function openSettings(){
     .map(([k,v])=>`<button class="btn block ${cur===k?"":"sub"}" data-store="${k}" ${k==="account"&&!accOk?"disabled":""}>${cur===k?"✓ ":""}${v}</button>`).join("");
   const box=$("#setBody"); if(!box) return;
   box.innerHTML = `
-    <h3 style="margin-top:0">読み取りの精度（Claude）</h3>
+    ${/\.github\.io$/.test(location.hostname)?"":`<h3 style="margin-top:0">読み取りの精度（Claude）</h3>
     <div class="setrow">${tierBtns}</div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
     <h3>保存先</h3>
     <div class="setrow">${storeBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
-    ${(sample&&!sample.api)?"":`<h3>写真の読み取り方</h3>
+    ${(/\.github\.io$/.test(location.hostname)||(sample&&!sample.api))?"":`<h3>写真の読み取り方</h3>
     <div class="setrow">${[["ocr","アプリの中で（無料）"],["api","Claude（APIキー）"]].map(([k,l])=>{ const on=(k==="api")===!useOcr(); return `<button class="btn ${on?"":"sub"}" data-readway="${k}">${on?"✓ ":""}${l}</button>`; }).join("")}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">アプリの中で：無料。写真は端末の中だけで読み、どこにも送りません。初回だけ文字データ（数MB）をダウンロードします。表の読み違いが多いので、読んだあとに集計一覧の「修正する」で確かめてください。<br>Claude：下のAPIキーが要ります（使った分だけ料金）。とても正確です。</div>
     <h3>GitHub版での読み取り（AnthropicのAPIキー）</h3>
@@ -4700,6 +4729,7 @@ function setupSwitch(){
     ${onGh?`<a class="btn sub" href="${URL_CL}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">📷 Claude版を開いて読み取る ↗</a>`:`<a class="btn sub" href="${URL_GH}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">🗺 GitHub版に戻る ↗</a>`}`;
 }
 setupSwitch();
+if(IS_PAGES){ $("#goClaude").hidden=false; $("#modeClaude").hidden=true; $("#noteClaude").hidden=true; $("#goClaudeSync").onclick=syncSheet; }
 async function loadLiveData(){
   if(!ON_PAGES) return;
   const base=new URL("../../data/", location.href);
