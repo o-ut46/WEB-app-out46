@@ -3233,7 +3233,7 @@ function evPage0(d){
   }
   const list=evFor(d,ev.kind);
   const head = r ? `<div class="card evday" data-nd="${d}">📄 この日の日報：${summarize(r).count}回・${yen(summarize(r).fare)}円 ＞</div>` : "";
-  if(!list.length) return head+`<div class="empty">${ev.hour!==null?`${ev.hour}時台に始まる・終わる`:""}${ev.kind==="all"?"":esc(EV_KINDS[ev.kind])+"の"}情報はありません。</div>${evNote()}`;
+  if(!list.length) return head+`<div class="empty">${ev.hour!==null?`${ev.hour}時台に始まる・終わる`:""}${ev.kind==="all"?"":esc(EV_KINDS[ev.kind])+"の"}情報はありません。</div>${evNextHtml(d)}${evNote()}`;
   if(ev.hour!==null){
     const st=list.filter(e=>{ const s=evStart(e,d); return s&&+s.slice(0,2)===ev.hour; }).sort((a,b)=>evStart(a,d).localeCompare(evStart(b,d)));
     const en=list.filter(e=>{ const x=evEnd(e,d); return x&&+x.slice(0,2)===ev.hour; }).sort((a,b)=>evEnd(a,d).localeCompare(evEnd(b,d)));
@@ -3264,6 +3264,14 @@ function evPage0(d){
   one.sort(by); long.sort(by);
   return head+(one.length?`<div class="sec">この日の公演・催し（${one.length}件）</div>${one.map(e=>evCard(e,d)).join("")}`:"")+(long.length?`<div class="sec">期間中の展示・イベント（${long.length}件）</div>${long.map(e=>evCard(e,d)).join("")}`:"")+evNote();
 }
+// 選んだ種類がこの日にないとき、次にある日を出す（押すとその日へ）
+function evNextHtml(d){
+  if(ev.kind==="all"||ev.kind==="nippo") return "";
+  const by={}; for(const e of EVD().events){ if(evStop(e)||evKind(e)!==ev.kind) continue; for(let x=e.d>d?e.d:addDays(d,1); x<=e.e && x<=addDays(d,120); x=addDays(x,1)){ by[x]=(by[x]||0)+1; if(e.d===e.e) break; } }
+  const ds=Object.keys(by).filter(x=>x>d).sort().slice(0,8); if(!ds.length) return "";
+  return `<div class="card" style="padding:10px"><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:6px">次に${esc(EV_KINDS[ev.kind])}がある日</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ds.map(x=>`<button class="pchip" data-evgo="${x}" style="flex:0 1 auto">${md(x)}${wdHtml(x)} ${by[x]}件</button>`).join("")}</div></div>`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-evgo]"); if(b) evGo(b.dataset.evgo); });
 function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・チケットぴあ（ディナーショー）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。${(typeof ON_PAGES!=="undefined"&&ON_PAGES)?"毎日2回、自動で新しくなります。":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#ev" target="_blank" rel="noopener" style="color:var(--acc)">いつも最新の一覧（GitHub版）を開く</a>`}</div>`; }
 function evRender(dir){
   const d=ev.cur, t=new Date(d+"T00:00"), w=t.getDay(), h=holiday(d);
