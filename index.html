@@ -80,5 +80,70 @@
 <script src="./search.js"></script>
 <script src="./app.js"></script>
 <script src="./sync.js"></script>
+<style id="mouse-kit-css">
+/* マウス・トラックパッド（Macなど）向けの見た目。iPhoneの指操作には影響しません */
+@media (hover:hover) and (pointer:fine){
+ :where(button,[role=button],[role=tab],[role=option],[role=menuitem],summary,select,label:has(input),.tap,[data-go],[onclick],input[type=checkbox],input[type=radio],input[type=range],input[type=file]):not(:disabled){cursor:pointer}
+ :where(button,[role=button],[role=tab],[role=option],[role=menuitem],summary,.tap):not(:disabled):hover{filter:brightness(.93) saturate(1.05)}
+ :where(button,[role=button],[role=tab],[role=option],summary,a,select,input,textarea,.tap):focus-visible{outline:2px solid #e0875f;outline-offset:2px}
+ :where(button,[role=button],[role=tab]):disabled{cursor:not-allowed}
+ .mk-scrollx{scrollbar-width:thin}
+ .mk-scrollx::-webkit-scrollbar{height:8px}
+ .mk-scrollx::-webkit-scrollbar-thumb{background:rgba(128,128,128,.45);border-radius:8px}
+ .mk-grab{cursor:grab}.mk-grabbing,.mk-grabbing *{cursor:grabbing!important;user-select:none!important}
+}
+</style>
+<script id="mouse-kit-js">
+/* マウス操作の補助（Macなど）：
+   ・横に流れる列（チップやタブの列など）を、マウスのホイールで横にスクロール
+   ・横に流れる列を、マウスでつかんでドラッグしてスクロール（ドラッグした後のクリックは無視）
+   ・アイコンだけのボタンに、マウスを乗せると名前が出るように（aria-label → title）
+   iPhone・iPad の指操作には何もしません。 */
+(function(){
+ if(window.__mouseKit)return;window.__mouseKit=1;
+ var fine=window.matchMedia&&matchMedia("(hover:hover) and (pointer:fine)");
+ function on(){return !fine||fine.matches}
+ var SKIP="input,textarea,select,option,svg:not(button svg):not(a svg),canvas:not(button canvas),video,audio,[contenteditable],[contenteditable=true],[draggable=true],[data-nomk],.layer";
+ function sx(el){if(!el||el.nodeType!==1||el.closest("[data-nomk]"))return false;var c=getComputedStyle(el);return /(auto|scroll)/.test(c.overflowX)&&el.scrollWidth>el.clientWidth+2}
+ function sy(el,d){var c=getComputedStyle(el);if(!/(auto|scroll)/.test(c.overflowY)||el.scrollHeight<=el.clientHeight+2)return false;return d>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0}
+ function findX(t,dy){for(var el=t;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){if(dy!=null&&sy(el,dy))return null;if(sx(el))return el}return null}
+ /* ホイール：縦回転を横スクロールに（マウスのホイールらしい動きのときだけ。トラックパッドの横スワイプはそのまま） */
+ addEventListener("wheel",function(e){
+  if(!on()||e.ctrlKey||e.shiftKey||e.deltaX!==0)return;
+  var big=e.deltaMode===1||Math.abs(e.deltaY)>=50;if(!big)return;
+  if(e.target.closest&&e.target.closest("input[type=range],select,textarea,svg,canvas,[data-nomk]"))return;
+  var el=findX(e.target,e.deltaY);if(!el)return;
+  var max=el.scrollWidth-el.clientWidth,dy=e.deltaMode===1?e.deltaY*32:e.deltaY;
+  if((dy>0&&el.scrollLeft>=max-1)||(dy<0&&el.scrollLeft<=0))return;
+  e.preventDefault();el.scrollBy({left:dy,behavior:"smooth"})},{passive:false});
+ /* つかんでドラッグ */
+ var D=null,eat=false;
+ document.addEventListener("pointerdown",function(e){
+  if(e.pointerType!=="mouse"||e.button!==0||e.defaultPrevented||!on())return;
+  if(e.target.closest&&e.target.closest(SKIP))return;
+  var el=findX(e.target,null);if(!el)return;
+  D={el:el,x:e.clientX,l:el.scrollLeft,moved:false,id:e.pointerId}});
+ document.addEventListener("pointermove",function(e){
+  if(!D||e.pointerId!==D.id)return;var dx=e.clientX-D.x;
+  if(!D.moved&&Math.abs(dx)<6)return;
+  if(!D.moved){D.moved=true;document.documentElement.classList.add("mk-grabbing");try{getSelection().removeAllRanges()}catch(_){}}
+  D.el.scrollLeft=D.l-dx;e.preventDefault()});
+ function up(e){if(!D)return;if(D.moved){eat=true;setTimeout(function(){eat=false},0)}D=null;document.documentElement.classList.remove("mk-grabbing")}
+ document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up);
+ document.addEventListener("click",function(e){if(eat){e.preventDefault();e.stopPropagation();eat=false}},true);
+ document.addEventListener("dragstart",function(e){if(D)e.preventDefault()});
+ /* 横に流れる列に目印（細いスクロールバー・つかめるカーソル）と、アイコンボタンの名前 */
+ function mark(){if(!on())return;
+  var all=document.body?document.body.getElementsByTagName("*"):[];
+  for(var i=0;i<all.length;i++){var el=all[i];
+   if(el.classList.contains("mk-scrollx")){if(!sx(el))el.classList.remove("mk-scrollx","mk-grab");continue}
+   if(el.scrollWidth>el.clientWidth+2&&sx(el)){el.classList.add("mk-scrollx");if(!el.querySelector("input,textarea"))el.classList.add("mk-grab")}}
+  var bs=document.querySelectorAll("button[aria-label]:not([title]),[role=button][aria-label]:not([title]),a[aria-label]:not([title])");
+  for(var j=0;j<bs.length;j++)bs[j].title=bs[j].getAttribute("aria-label")}
+ var t=0;function soon(){if(t)return;t=setTimeout(function(){t=0;mark()},800)}
+ addEventListener("load",soon);addEventListener("resize",soon);
+ try{new MutationObserver(soon).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
+})();
+</script>
 </body>
 </html>
