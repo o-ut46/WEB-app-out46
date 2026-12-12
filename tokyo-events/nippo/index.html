@@ -2184,14 +2184,9 @@ async function exportJson(){
      {label:"閉じる",cls:"ghost"}]);
 }
 async function exportAll(){
-  if(!geoLoaded) await loadGeo();
-  const st=fileStamp(), name=`かいタクマップ_${st}.zip`;
-  const blob=makeZip([
-    {name:`かいタクマップ_乗車明細_${st}.csv`, data:csvFile(csvRides())},
-    {name:`かいタクマップ_日別集計_${st}.csv`, data:csvFile(csvDays())},
-    {name:`かいタクマップ_全データ_${st}.json`, data:backupText()}]);
+  const Z=await zipAllBlob(), name=Z.name, blob=Z.blob;
   openSheet("まとめて保存（ZIP）",
-    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">乗車明細（CSV）・日別集計（CSV）・全データ（JSON）の3つを、1つのZIPファイルにまとめます。iPhone・iPadの「ファイル」アプリやMacでタップ（ダブルクリック）すると、3つのファイルに戻ります。ファイル名：${esc(name)}（${Math.ceil(blob.size/1024)}KB）</div>`,
+    SAVE_NOTE+`<div class="muted" style="margin-bottom:8px;line-height:1.6">乗車明細（CSV）・日別集計（CSV）・全データ（JSON）の3つ${Z.tiles&&Z.tiles.n?`と、読み込んだ地図データ（${Z.tiles.n.toLocaleString()}枚）`:""}を、1つのZIPファイルにまとめます。iPhone・iPadの「ファイル」アプリやMacでタップ（ダブルクリック）すると、3つのファイルに戻ります。ファイル名：${esc(name)}（${Math.ceil(blob.size/1024)}KB）</div>`,
     [{label:"📥 ファイルに保存",keep:true,fn:()=>saveFile(name, blob)},
      {label:`日報を取り込んだら自動で保存：${abOn()?"オン":"オフ"}`,cls:"sub",fn:()=>{ const on=!abOn(); try{ localStorage.setItem(AB_LS,on?"on":"off"); }catch(e){} toast(on?"取り込んだら自動で保存します":"自動保存をやめました"); }},
      {label:"閉じる",cls:"ghost"}]);
@@ -2205,11 +2200,43 @@ function idb(){ return new Promise((ok,ng)=>{ const r=indexedDB.open("out-nippo-
 async function idbGet(k){ try{ const db=await idb(); return await new Promise(ok=>{ const q=db.transaction("h").objectStore("h").get(k); q.onsuccess=()=>ok(q.result||null); q.onerror=()=>ok(null); }); }catch(e){ return null; } }
 async function idbSet(k,v){ try{ const db=await idb(); await new Promise(ok=>{ const tx=db.transaction("h","readwrite"); tx.objectStore("h").put(v,k); tx.oncomplete=ok; tx.onerror=ok; }); }catch(e){} }
 const fsDirOK=()=>{ try{ return typeof window.showDirectoryPicker==="function" && window.self===window.top; }catch(e){ return false; } };
-async function zipAllBlob(){ if(!geoLoaded) await loadGeo(); const st=fileStamp();
-  return {st, name:`かいタクマップ_${st}.zip`, blob:makeZip([
+// 読み込んだ地図データ（地理院タイル）もZIPに入れる。大きすぎると端末のメモリが足りなくなるので上限を決め、超えたら一覧だけ入れる
+const TILE_ZIP_MAX=150*1024*1024;
+async function tileFiles(){
+  const out={files:[],n:0,bytes:0,over:false,list:dlList()};
+  if(!IS_PAGES || !("caches" in window) || !out.list.length) return out;
+  try{ const c=await caches.open(TILE_CACHE); const keys=(await c.keys()).filter(r=>/cyberjapandata\.gsi\.go\.jp\/xyz\//.test(r.url));
+    for(const k of keys){ const r=await c.match(k); if(!r || r.type==="opaque") continue; const b=new Uint8Array(await r.arrayBuffer()); if(!b.length) continue;
+      if(out.bytes+b.length>TILE_ZIP_MAX){ out.over=true; break; }
+      out.files.push({name:"地図データ/"+k.url.replace(/^https:\/\//,""), data:b}); out.n++; out.bytes+=b.length; }
+  }catch(e){}
+  return out;
+}
+async function zipAllBlob(){ if(!geoLoaded) await loadGeo(); const st=fileStamp(); const T=await tileFiles();
+  const files=[
     {name:`かいタクマップ_乗車明細_${st}.csv`, data:csvFile(csvRides())},
     {name:`かいタクマップ_日別集計_${st}.csv`, data:csvFile(csvDays())},
-    {name:`かいタクマップ_全データ_${st}.json`, data:backupText()}])}; }
+    {name:`かいタクマップ_全データ_${st}.json`, data:backupText()}];
+  if(T.list.length) files.push({name:"地図データ/一覧.json", data:JSON.stringify({app:"out-nippo-tiles",list:T.list,n:T.n,over:T.over})});
+  return {st, name:`かいタクマップ_${st}.zip`, tiles:T, blob:makeZip(files.concat(T.files))}; }
+// ZIPの中の地図データを端末に戻す（GitHub版）
+async function tilesFromZip(buf){
+  if(!IS_PAGES || !("caches" in window)) return 0;
+  const u=new Uint8Array(buf), v=new DataView(buf), dec=new TextDecoder(); let n=0, list=null; const c=await caches.open(TILE_CACHE);
+  for(let i=0;i+30<=u.length;){
+    if(v.getUint32(i,true)!==0x04034b50) break;
+    const flag=v.getUint16(i+6,true), method=v.getUint16(i+8,true), csz=v.getUint32(i+18,true), nl=v.getUint16(i+26,true), xl=v.getUint16(i+28,true);
+    if(flag&8) break;
+    const name=dec.decode(u.subarray(i+30,i+30+nl)), st=i+30+nl+xl, data=u.subarray(st,st+csz);
+    if(method===0 && name.startsWith("地図データ/")){
+      if(name==="地図データ/一覧.json"){ try{ list=JSON.parse(dec.decode(data)).list; }catch(e){} }
+      else if(/^地図データ\/cyberjapandata\.gsi\.go\.jp\/xyz\/.+\.(png|jpg)$/.test(name)){ await c.put("https://"+name.slice(6), new Response(data.slice(),{headers:{"content-type":/\.jpg$/.test(name)?"image/jpeg":"image/png"}})); n++; }
+    }
+    i=st+csz;
+  }
+  if(list && list.length){ const L=dlList(); for(const d of list) if(!L.some(x=>x.r===d.r&&x.l===d.l&&x.t===d.t)) L.push(d); dlSave(L); }
+  return n;
+}
 async function fsWrite(dir,name,blob){ const fh=await dir.getFileHandle(name,{create:true}); const w=await fh.createWritable(); await w.write(blob); await w.close(); }
 async function fsPickDir(){ const dir=await window.showDirectoryPicker({id:"kaitaku-backup",mode:"readwrite"}); await idbSet("dir",dir); return dir; }
 let abT=null;
@@ -2245,7 +2272,7 @@ function abSheet(Z){
   const desk=fsDirOK(), L=abLast();
   const last=L?`前回：${(d=>`${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`)(new Date(L.at))} ${L.how==="over"?"上書き保存":"別の場所に保存"}${L.where?`（${esc(L.where)}）`:""}`:"まだ保存したことはありません。";
   openSheet("💾 保存しますか？",
-    `<div class="muted" style="line-height:1.7">日報の全データと設定・集計設定を、ZIPファイルにまとめました。<br>
+    `<div class="muted" style="line-height:1.7">日報の全データと設定・集計設定${Z.tiles&&Z.tiles.n?`、読み込んだ地図データ（${Z.tiles.n.toLocaleString()}枚・約${mb(Z.tiles.bytes)}）`:""}を、ZIPファイルにまとめました。${Z.tiles&&Z.tiles.over?`<br>⚠ 地図データが大きすぎるため、${mb(TILE_ZIP_MAX)}分までと、読み込んだ地方の一覧だけ入れました。残りは戻した先で「地図データの読み込み」の↻でもう一度取れます。`:""}<br>
      <b>上書き保存</b>：前回と同じ場所の「${esc(AB_FIX)}」を新しい内容に置き換えます。${desk?"最初の1回だけフォルダを選びます。":"iPhone・iPadでは共有の画面で「“ファイル”に保存」→ 前回と同じフォルダ →「保存」→「置き換える」を選びます。"}<br>
      <b>別の場所に保存</b>：日時入りの名前（${esc(Z.name)}）で、選んだ場所に新しく保存します。前の保存はそのまま残ります。<br>${last}</div>`,
     [{label:"上書き保存（前回と同じ場所に上書き）",keep:true,fn:async()=>{ if(await abOver(Z)) closeSheet(); }},
@@ -2394,8 +2421,10 @@ function openImport(){
   $("#impFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return;
     try{
       const isZip=/\.zip$/i.test(f.name) || (new Uint8Array(await f.slice(0,2).arrayBuffer())).join()==="80,75";
-      $("#impText").value = isZip ? await jsonFromZip(await f.arrayBuffer()) : await f.text();
-      toast("ファイルを読みました。下のボタンで取り込んでください");
+      const buf=isZip?await f.arrayBuffer():null;
+      $("#impText").value = isZip ? await jsonFromZip(buf) : await f.text();
+      let tn=0; if(isZip){ try{ tn=await tilesFromZip(buf); }catch(e){} }
+      toast(`ファイルを読みました${tn?`（地図データ${tn}枚を戻しました）`:""}。下のボタンで取り込んでください`);
     }catch(err){ toast(typeof err==="string"?err:"ファイルを読めませんでした"); } };
 }
 async function runImport(mode){
@@ -3697,7 +3726,7 @@ $("#mapKind").onclick=()=>{
     [{label:"簡易地図（アプリ内）",cls:mapKind!=="det"?"":"sub",fn:()=>{ mapKind="simple"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); openMap(mp.date); }},
      {label:IS_PAGES?"🗺 詳しい地図（アプリ内）":"🗺 詳しい地図（GitHub版へ）",cls:mapKind==="det"?"":"sub",fn:()=>{ if(!IS_PAGES){ verMove("gh","詳しい地図","map-det"); return; } mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); updateMapLink(); }},
      {label:"詳しい地図を別の画面で開く",cls:"sub",fn:()=>window.open($("#mapOpen").href||mapUrl(),"_blank")},
-     {label:`⬇ 詳しい地図のダウンロード${dl.length?`（${dl.length}件）`:""}`,cls:"sub",fn:openDl},
+     {label:`⬇ 地図データの読み込み（GitHub）${dl.length?`（${dl.length}件）`:""}`,cls:"sub",fn:()=>{ if(!IS_PAGES){ verMove("gh","地図データの読み込み","map-det"); return; } openDl(); }},
      {label:"やめる",cls:"ghost"}]);
 };
 /* ---------- 詳しい地図のダウンロード（地方ごと。地理院タイルを端末に保存し、通信がなくても見られるようにする） ----------
@@ -3731,7 +3760,7 @@ async function openDl(){
   let used=""; try{ const e=await navigator.storage.estimate(); used=`この端末でアプリが使っている容量：約${mb(e.usage||0)}`; }catch(e){}
   const L=dlList();
   const tk=(()=>{ try{ return (JSON.parse(localStorage.getItem("out-nippo-map-pref")||"{}").tile)||"pale"; }catch(e){ return "pale"; } })();
-  openSheet("詳しい地図のダウンロード",`<div class="muted" style="line-height:1.6;margin-bottom:8px">国土地理院の地図（${DL_TILES[tk]?DL_TILES[tk][0]:"淡色"}）を地方ごとに端末へ保存します。保存した場所は通信がなくても詳しい地図で見られます。Wi-Fiでのダウンロードがおすすめです。アプリを開いている間だけ進み、途中で止めても続きから再開できます。${used?`<br>${used}`:""}</div>
+  openSheet("地図データの読み込み（GitHub）",`<div class="muted" style="line-height:1.6;margin-bottom:8px">国土地理院の地図（${DL_TILES[tk]?DL_TILES[tk][0]:"淡色"}）を地方ごとに端末へ保存します。保存した場所は通信がなくても詳しい地図で見られます。Wi-Fiでのダウンロードがおすすめです。アプリを開いている間だけ進み、途中で止めても続きから再開できます。${used?`<br>${used}`:""}</div>
     ${L.length?`<div style="font-weight:700;margin:4px 0">保存済み</div>${L.map((d,i)=>`<div class="row" style="align-items:center;gap:6px;margin-top:4px"><span style="flex:1">✓ ${esc(REGIONS[d.r]?.[0]||d.r)}・${esc(DL_LEVELS[d.l]?.[0]||d.l)}・${esc(DL_TILES[d.t]?.[0]||d.t)}（${d.done}/${d.n}枚${d.done<d.n?"・途中":""}）</span>${d.done<d.n?`<button class="btn ghost" data-dlre="${i}" style="padding:5px 10px">続き</button>`:""}<button class="btn ghost" data-dldel="${i}" style="padding:5px 10px">削除</button></div>`).join("")}`:""}
     <div style="font-weight:700;margin:10px 0 4px">地方を選ぶ</div>`,
     [...Object.entries(REGIONS).map(([k,v])=>({label:v[0],cls:"sub",fn:()=>dlPickLevel(k,DL_TILES[tk]?tk:"pale")})),{label:"閉じる",cls:"ghost"}]);
