@@ -321,6 +321,10 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .lv-top .cwrap.wide .chart{max-width:none}
 .lv-top .legend{margin:2px 0 0;font-size:calc(11px*var(--fs,1))}
 .lv-mid{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 10px 12px}
+.aggbar{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}
+.aggbar .t3{flex:0 1 auto;min-width:0;border:1px solid var(--line2);border-bottom:3px solid var(--c);border-radius:8px;padding:7px 9px;margin:0;background:var(--field);white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.15))}
+.aggbar .t3.on{background:var(--chip);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--c)}
+.aggbar .t3.nm{max-width:9em;overflow:hidden;text-overflow:ellipsis;display:block}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3.ag{flex:.75;min-width:0}
 .lv-bot .t3{white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.1))!important}
@@ -568,6 +572,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="lv-mid" id="lvMid">
       <div id="aggMid"></div>
       <div id="nippoBox" hidden>
+        <div id="aggBarN"></div>
         <div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px">
           <div class="muted" id="listNote"></div>
           <input type="text" id="listSearch" class="t" placeholder="場所・日付で絞り込む" inputmode="search" style="flex:1;min-width:140px">
@@ -578,7 +583,6 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
         <div id="list"></div>
       </div>
     </div>
-    <div class="lv-bot" id="aggBot"></div>
   </section>
 </main>
 
@@ -1909,20 +1913,21 @@ function renderTabEditor(i){
     </div>
     <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))?"on":""}" data-act="hol" title="祝日の曜日を選ぶ">祝日 ▾</button></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
-      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは下の□でオン／オフ${rp?"・年や月に戻すときは連休のボタンから":""}</span>
+      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは比較表の上の□でオン／オフ${rp?"・年や月に戻すときは連休のボタンから":""}</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
     </div></div>`;
 }
 function renderSummary(){
   const box=$("#v-list"); if(!box) return;
   ag.view ||= "agg";
-  const bot=$("#aggBot");
+  let bot=$("#aggBot"); if(!bot){ bot=document.createElement("div"); bot.id="aggBot"; bot.className="aggbar"; }
   bot.innerHTML=`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><b class="ck" data-on="${k}" role="checkbox" aria-checked="${tb.on}" aria-label="集計${k+1}を比較に使う">${tb.on?"✓":""}</b>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"当月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
-  $("#nameBtn").onclick=pickName; $("#rainBtn").onclick=pickRain;
+  bot.querySelector("#nameBtn").onclick=pickName; bot.querySelector("#rainBtn").onclick=pickRain;
   bot.querySelectorAll("[data-on]").forEach(c=>c.onclick=e=>{ e.stopPropagation(); const tb=ag.tabs[+c.dataset.on]; tb.on=!tb.on; saveAg(); renderSummary(); toast(`集計${+c.dataset.on+1}：${tb.on?"比較に使う":"比較に使わない"}`); });
   bot.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
-  if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; return; }
+  const barN=$("#aggBarN"); if(ag.view==="nippo" || !Object.keys(reports).length) barN.appendChild(bot);
+  if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; $("#nippoBox").hidden=false; return; }
   const i=ag.active, t=ag.tabs[i];
   const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
   const metric=ag.metric, axis = ag.metric==="dist" ? "wday" : ag.axis;
@@ -1968,11 +1973,12 @@ function renderSummary(){
     ${renderTabEditor(i)}
    </div>
    <div class="card">
-    <h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">比較表<span class="cmptitles">${sel.map(s=>`<span><i style="background:${s.color}"></i>${s.k+1}${ag.tabs[s.k].title?` ${esc(ag.tabs[s.k].title)}`:""}</span>`).join("")}</span></h2>
+    <h2 style="margin-bottom:4px">比較表</h2><div id="aggBarSlot"></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin:-2px 0 6px">□で比較に使うかを切り替え、名前を押すとその集計の設定を開きます。</div>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>${esc(agName(s.k))}</th>`).join("")}</tr>
       ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead">${esc(n.slice(1))}</th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${s.st.days?f(s.st):""}</td>`).join("")}</tr>`).join("")}</table></div>
     <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
+  { const sl=$("#aggBarSlot"); if(sl && ag.view==="agg") sl.appendChild(bot); }
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
   $("#agWxc").onclick=wxCompareSheet;
@@ -4038,7 +4044,7 @@ list:["集計一覧",`
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
 <li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
-<li><b>比較に使うか</b>は、下に並ぶ集計1〜6のボタンの左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
+<li><b>比較に使うか</b>は、比較表の上に並ぶ集計1〜6のボタンの左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）を選べます。</li>
 <li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
 <li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨（1時間1mm以上）の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量1mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
