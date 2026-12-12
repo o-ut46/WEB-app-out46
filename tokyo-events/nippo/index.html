@@ -3525,7 +3525,45 @@ function odDetail(k,u){
    ${rows.filter(r=>r.n).map(r=>{ let used=0; const c=D.map(b=>{ const n=r.Rb.filter(x=>odKey(x.x.to,u)===b.k).length; used+=n; return cell(n,r.n); }).join(""); return `<tr><td>${esc(r.t[1].split(" ")[0])}<br><small class="muted">${r.n}回</small></td>${c}<td class="n muted">${odPct(r.n-used,r.n)}%</td></tr>`; }).join("")}</table></div>`;
   const tips=rows.filter(r=>r.n>=2).map(r=>{ const B=odGroup(r.Rb,u,"to").filter(b=>b.k!=="（不明）")[0]; return B?`${r.t[1].split(" ")[0]}は ${odNm(B.k,u)}（${odPct(B.n,r.n)}%）`:""; }).filter(Boolean);
   if(tips.length) h+=`<div style="font-size:calc(12px*var(--fs,1));margin-top:6px;line-height:1.6">💡 一番多い行き先：${esc(tips.join("、"))}</div>`;
-  return h+`<button class="btn sub" id="odMap" style="width:100%;margin-top:6px;padding:6px">🗺 地図に送り先の線を出す</button></div>`;
+  return h+`<div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="odAi" style="flex:1;padding:6px">🤖 AI解析</button><button class="btn sub" id="odMap" style="flex:1;padding:6px">🗺 地図に線を出す</button></div></div>`;
+}
+// 選んだ乗車地域のデータをまとめてClaudeに渡し、時間帯ごとの行き先・多い時間帯などの解説をポップアップで出す
+function odAiData(k,u){
+  const R=odRides("all").filter(r=>odKey(r.x.from,u)===k);
+  const avg=a=>a.length?Math.round(a.reduce((s,r)=>s+(r.x.fare||0),0)/a.length):null;
+  const top=(a,m)=>odGroup(a,u,"to").filter(b=>b.k!=="（不明）").slice(0,m).map(b=>({行き先:odNm(b.k,u),回数:b.n,割合:odPct(b.n,a.length)+"%",平均料金:Math.round(b.f/b.n),平均km:Math.round(b.km/b.n*10)/10}));
+  const hours=Array.from({length:24},(_,h)=>{ const a=R.filter(r=>{ const m=tmin(r.x.on); return m!=null&&Math.floor(m/60)%24===h; }); return a.length?{時:h,回数:a.length,平均料金:avg(a),多い行き先:top(a,2).map(o=>o.行き先+" "+o.回数+"回").join("・")}:null; }).filter(Boolean);
+  const bands=OD_TB.slice(1).map(t=>{ const a=R.filter(r=>odBand(r.x)===t[0]); return {時間帯:t[1],回数:a.length,平均料金:avg(a),行き先:top(a,5)}; });
+  const dk=r=>{ const w=wday(r.d), h=typeof holiday==="function"&&holiday(r.d); return (w===0||w===6||h)?"土日祝":"平日"; };
+  const days={}; for(const r of R){ const g=dk(r); const o=days[g] ||= {回数:0,売上:0,日:new Set()}; o.回数++; o.売上+=r.x.fare||0; o.日.add(r.d); }
+  const pick=R.filter(r=>r.x.pickup).length;
+  return {R, data:{乗車地域:odNm(k,u), まとめ方:u==="t"?"町ごと":"区・市ごと", 集計の条件:fLabel(), 乗車回数:R.length, 平均料金:avg(R), 迎車の割合:odPct(pick,R.length)+"%",
+    同じ地域の中で降りた割合:odPct(R.filter(r=>odKey(r.x.to,u)===k).length,R.length)+"%",
+    曜日の種類別:Object.fromEntries(Object.entries(days).map(([g,o])=>[g,{回数:o.回数,乗務日数:o.日.size,平均料金:Math.round(o.売上/o.回数)}])),
+    全体の行き先上位:top(R,8), 時間帯別:bands, 時刻別:hours}};
+}
+async function odAi(k,u){
+  if(!k) return;
+  if(!sample){ verMove("cl","AI解析"); return; }
+  const {R,data}=odAiData(k,u);
+  if(R.length<3){ openSheet(`🤖 ${odNm(k,u)} のAI解析`,`<div class="muted">この地域で乗せた記録が少なすぎます（${R.length}回）。集計の条件を広げてください。</div>`); return; }
+  openSheet(`🤖 ${odNm(k,u)} で乗せたときのAI解析`,`<div id="odAiBox" class="muted" style="line-height:1.7">考えています…（10〜30秒）<br>${R.length}回分の乗車を、時間帯・行き先ごとに読んでいます。</div>`,[{label:"閉じる",cls:"ghost"}]);
+  const prompt=`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータは、この乗務員自身の日報から集計した「${data.乗車地域}」で乗せたお客様の記録です（集計の条件：${data.集計の条件}）。
+このデータだけをもとに、日本語で解説してください。
+次の4つの見出しを【】で付けて、それぞれ2〜4行の「・」の箇条書きで書く：
+【時間帯ごとの主な行き先】何時ごろはどこへ向かうことが多いか（割合や回数を使う）
+【乗客の多い時間帯】何時ごろが多く、何時ごろが少ないか。平日と土日祝の違いがあれば書く
+【単価が高い時間帯・行き先】長距離になりやすい時刻や行き先
+【営業のヒント】この地域で待つ・流すならいつが良いか、降ろした先で次にどう動くか（2〜3行）
+・データにないことは推測だと分かるように書く。回数が5回未満の数字は「参考程度」と書く。安全運転と法令順守に反することは勧めない。
+・全体で500字以内。【】の見出しと「・」以外の記号の装飾は使わない。
+
+データ：
+${JSON.stringify(data)}`;
+  try{ const r=await sample(prompt,{modelTier:"default"}); const t=String((r&&r.text)||"").trim();
+    const box=$("#odAiBox"); if(!box) return;
+    box.className=""; box.innerHTML=`<div style="white-space:pre-wrap;line-height:1.75;font-size:calc(14px*var(--fs,1))">${esc(t).replace(/【(.+?)】/g,'<b style="display:block;margin-top:8px;color:var(--acc)">【$1】</b>').replace(/\n(?=<b)/g,"").replace(/<\/b>\n/g,"</b>")}</div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px">Claudeが、${R.length}回分の乗車の集計（${esc(data.集計の条件)}）から書いた解説です。数字は表と見比べてください。</div>`;
+  }catch(e){ const box=$("#odAiBox"); if(box) box.innerHTML=`AIに聞けませんでした${e&&e.code==="rate_limited"?"（混み合っています。少し待ってからもう一度押してください）":"。少し待ってからもう一度押してください。"}`; }
 }
 function odWire(box){
   const bu=box.querySelector("#odU"); if(!bu) return;
@@ -3535,6 +3573,7 @@ function odWire(box){
   box.querySelector("#odT").onclick=()=>openSheet("時間帯（乗せた時刻）",`<p class="muted">上の表をこの時間帯の乗車だけで集計します。</p>`,[
     ...OD_TB.map(t=>({label:t[1],cls:(mp.odT||"all")===t[0]?"":"sub",fn:()=>{ mp.odT=t[0]; saveAna(); anaInfo(); }})),{label:"やめる",cls:"ghost"}]);
   box.querySelectorAll("[data-od]").forEach(tr=>tr.onclick=()=>{ mp.odSel=mp.odSel===tr.dataset.od?null:tr.dataset.od; anaInfo(); const d=box.querySelector("#odMap"); if(d) d.scrollIntoView({block:"nearest",behavior:"smooth"}); });
+  const ai=box.querySelector("#odAi"); if(ai) ai.onclick=()=>odAi(mp.odSel, mp.odU||"w");
   const m=box.querySelector("#odMap"); if(m) m.onclick=()=>{ const k=mp.odSel; if((mp.odU||"w")==="t"){ mp.destQ=""; mp.anaSel=k; anaFocus(); } else { mp.destQ=k; mp.anaSel=null; } mp.destAll=false; anaInfo(); destShow(); try{ $("#anaFrame").contentWindow.postMessage({src:"nippo-app",type:"ana-sel",town:mp.anaSel},"*"); }catch(e){} $("#mapSvg").scrollIntoView({block:"start",behavior:"smooth"}); };
 }
 /* ---------- 送り先分析：乗せた場所（町・丁目・区）から、どこへ送ったか ---------- */
