@@ -716,46 +716,100 @@ def eplus_list(path, cat, maxpages, limit_days, pstyle="/p{}"):
         key = (e["d"], e["t"], e["s"], e["v"])
         if key not in seen: seen.add(key); res.append(e)
     return res
-# ---------- チケットぴあ：ディナーショー（一覧から各公演のページを開き、東京都内の会場だけ） ----------
+# ---------- チケットぴあ：ジャンルごとの一覧から各公演のページを開き、東京都内の会場の公演だけ ----------
 PIA = "https://t.pia.jp/event/dinnershow/"
-def pia_dinner():
-    import unicodedata as _u
-    N = lambda x: _u.normalize("NFKC", x or "").strip()
-    s = get(PIA, tries=4); out = []
-    items = re.findall(r'<a href="([^"]+event\.do\?event(?:Bundle)?Cd=[^"]+)">\s*<figure>.*?<h2>(.*?)</h2>', s, re.S)
-    seen = set()
-    for u, t in items:
-        u = u.replace("http://", "https://"); t = N(html.unescape(re.sub(r"<[^>]+>", "", t)))
-        if u in seen or re.search(r"動画配信|ライブ配信|配信", t): continue
-        seen.add(u)
-        if not LOCAL: time.sleep(1.5)
-        L = [N(x) for x in lines(get(u))]
+PIA_PAGES = [  # (一覧のパス, 分類)
+    ("event/dinnershow/", "ディナーショー"), ("event/", "イベント"), ("event/art/", "アート・展覧会"), ("event/kids/", "イベント（子ども向け）"),
+    ("event/circus/", "サーカス・ショー"), ("event/schoolfestival/", "イベント"),
+    ("music/", "コンサート・ライブ"), ("music/hgk/", "コンサート・ライブ（邦楽）"), ("music/ygk/", "コンサート・ライブ（洋楽）"),
+    ("music/festival/", "ライブ・フェス"), ("music/jazz-fusion/", "ライブ（ジャズ）"),
+    ("classic/", "クラシック公演"), ("classic/orchestra/", "クラシック公演（オーケストラ）"), ("classic/instrumental/", "クラシック公演（器楽）"),
+    ("classic/vocal/", "クラシック公演（オペラ・声楽）"), ("classic/chorus/", "クラシック公演（合唱）"), ("classic/brass/", "クラシック公演（吹奏楽）"),
+    ("stage/", "舞台"), ("stage/play/", "舞台（演劇）"), ("stage/musical/", "舞台（ミュージカル）"), ("stage/dance/", "舞台（バレエ・ダンス）"),
+    ("stage/performance/", "舞台（パフォーマンス）"), ("stage/traditional/", "舞台（歌舞伎・古典芸能）"), ("stage/comedy/", "舞台（寄席・お笑い）"),
+    ("sports/", "スポーツ"), ("sports/wrestling/", "スポーツ（プロレス）"), ("sports/fighting/", "スポーツ（格闘技）"), ("sports/boxing/", "スポーツ（ボクシング）"),
+    ("sports/winter/", "スポーツ（フィギュアスケート）"), ("sports/motor/", "スポーツ（モータースポーツ）"), ("anime/", "イベント（アニメ）"), ("kanto/", ""),
+]
+PIA_MAX_NEW = 260      # 1回の取得で新しく開く公演ページの上限（残りは次回）
+PIA_RECHECK = 5        # 一度読んだ公演ページは、この日数たったら読み直す
+def _pia_parse(u, title, cat, L):
+    """公演ページの行から、東京都の会場の公演（販売ごとの日付・会場）を取り出す"""
+    N = lambda x: unicodedata.normalize("NFKC", x or "").strip()
+    L = [N(x) for x in L]
+    D = r"(20\d\d)/(\d{1,2})/(\d{1,2})\(.+?\)"
+    out, seen = [], set()
+    tl = " ".join(l for l in L if re.search(r"(受付|食事|ディナー|ショー|開演|開場)[^\d/]{0,4}?[=:\s]\s*\d{1,2}:\d{2}", l))
+    tm = lambda pat: re.search(pat + r"[^\d/]{0,4}?[=:\s]\s*(\d{1,2}):(\d{2})", tl)
+    rc, ml, sh, op = tm(r"受付"), tm(r"(?:食事|ディナー)"), tm(r"(?:ショー|開演)"), tm(r"開場")
+    def mk(d, e, v, t):
+        x = ev(d, t, v, "", "", "", cat, "チケットぴあ", "https://t.pia.jp/" , e)
+        if sh: x["s"] = hhmm(sh[1], sh[2]); x["sl"] = "ショー" if "ショー" in sh[0] else "開演"
+        elif ml: x["s"] = hhmm(ml[1], ml[2]); x["sl"] = "食事"
+        o = rc or op
+        if o: x["o"] = hhmm(o[1], o[2]); x["ol"] = "受付" if o is rc else "開場"
+        x["w"] = u
+        return x
+    for i in range(3, len(L)):
+        if L[i] != "東京都" or L[i - 1] != "(" : continue
+        v = L[i - 2]; k = i - 3
+        m2 = re.fullmatch(D, L[k]) if k >= 0 else None
+        if not m2: continue
+        m1 = m2
+        if k >= 2 and L[k - 1] in ("～", "~") and re.fullmatch(D, L[k - 2]): m1 = re.fullmatch(D, L[k - 2]); k -= 2
+        t = title
+        if k >= 1 and " / " in L[k - 1].replace("／", "/"):
+            sub = re.split(r"\s*[/／]\s*", L[k - 1], 1)[1].strip()
+            if sub: t = sub
+        d, e = iso(*m1.groups()), iso(*m2.groups())
+        key = (d, e, v)
+        if key in seen: continue
+        seen.add(key); out.append(mk(d, e, v, t))
+    if not out:   # 販売の欄がないとき：公演期間と会場の欄
         def after(key):
-            for i, l in enumerate(L[:-1]):
-                if l == key: return L[i + 1]
+            for q, l in enumerate(L[:-1]):
+                if l == key: return L[q + 1]
             return ""
         per, ven = after("公演期間"), after("会場")
-        if not ven.endswith("(東京都)"): continue          # 東京都内の会場だけ
-        ven = ven[:-5].strip()
-        ds = re.findall(r"(20\d\d)/(\d{1,2})/(\d{1,2})", per)
-        if not ds: continue
-        tl = " ".join(l for l in L if re.search(r"(受付|食事|ディナー|ショー|開演|開場)[^\d/]{0,4}?[=:\s]\s*\d{1,2}:\d{2}", l))
-        tm = lambda pat: re.search(pat + r"[^\d/]{0,4}?[=:\s]\s*(\d{1,2}):(\d{2})", tl)
-        rc, ml, sh = tm(r"受付"), tm(r"(?:食事|ディナー)"), tm(r"(?:ショー|開演)")
-        op = tm(r"開場")
-        def mk(d, e=None):
-            x = ev(d, t, ven, "", "", "", "ディナーショー", "チケットぴあ", PIA, e)
-            if sh: x["s"] = hhmm(sh[1], sh[2]); x["sl"] = "ショー"
-            elif ml: x["s"] = hhmm(ml[1], ml[2]); x["sl"] = "食事"
-            o = rc or op or (ml if sh else None)
-            if o: x["o"] = hhmm(o[1], o[2]); x["ol"] = "受付" if o is rc else "開場" if o is op else "食事"
-            x["w"] = u
-            return x
-        if "～" in per or "~" in per:
-            out.append(mk(iso(*ds[0]), iso(*ds[-1])))
-        else:
-            for y, m, d in ds: out.append(mk(iso(y, m, d)))
+        if ven.endswith("(東京都)"):
+            ds = re.findall(r"(20\d\d)/(\d{1,2})/(\d{1,2})", per)
+            if ds:
+                if "～" in per or "~" in per: out.append(mk(iso(*ds[0]), iso(*ds[-1]), ven[:-5].strip(), title))
+                else:
+                    for y, m, dd in ds: out.append(mk(iso(y, m, dd), None, ven[:-5].strip(), title))
     return out
+def pia_all(cache):
+    N = lambda x: unicodedata.normalize("NFKC", x or "").strip()
+    items = {}
+    for path, cat in PIA_PAGES:
+        s = get("https://t.pia.jp/" + path, tries=3)
+        for u, t in re.findall(r'<a href="([^"]+event\.do\?event(?:Bundle)?Cd=[^"]+)">\s*<figure>.*?<h2>(.*?)</h2>', s, re.S):
+            u = u.replace("http://", "https://"); t = N(html.unescape(re.sub(r"<[^>]+>", "", t)))
+            if re.search(r"動画配信|ライブ配信|LIVE STREAM|映画|上映", t): continue
+            if u not in items or (not items[u][1] and cat): items[u] = (t, cat or (items.get(u, ("", ""))[1]))
+        if not LOCAL: time.sleep(1.0)
+    today = TODAY.isoformat(); new = 0; out = []
+    for u, (t, cat) in items.items():
+        c = cache.get(u)
+        fresh = c and c.get("at", "") >= (TODAY - dt.timedelta(days=PIA_RECHECK)).isoformat()
+        if not fresh and new < PIA_MAX_NEW:
+            if not LOCAL: time.sleep(1.2)
+            html_ = get(u)
+            if html_:
+                cat2 = "ディナーショー" if re.search(r"ディナー", t) else (cat or "イベント")
+                c = {"at": today, "ev": _pia_parse(u, t, cat2, lines(html_))}; cache[u] = c; new += 1
+        if c: out += c.get("ev", [])
+    # 使われなくなった公演ページの記録は消す
+    for u in [u for u in cache if u not in items and cache[u].get("at", "") < (TODAY - dt.timedelta(days=30)).isoformat()]: del cache[u]
+    log("  pia pages", len(items), "new", new)
+    until = (TODAY + dt.timedelta(days=200)).isoformat()
+    seen, res = set(), []
+    for e in out:
+        if e["e"] < KEEP_FROM.isoformat() or e["d"] > until: continue
+        key = (e["d"], e["e"], e["t"], e["v"])
+        if key in seen: continue
+        seen.add(key); res.append(e)
+    return res
+def pia_dinner(): return [e for e in pia_all({}) if e["c"] == "ディナーショー"]
 def dinner(): return eplus_list("event/dinner-show/tokyo", "ディナーショー", 8, 400, "?page={}")
 def stage(): return eplus_list("play/kanto/tokyo", "舞台", 45, 60)
 def sports(): return eplus_list("sports/kanto/tokyo", "スポーツ", 15, 120)
@@ -983,12 +1037,12 @@ def main():
         try: prev = json.load(open(OUT, encoding="utf-8"))
         except Exception: prev = {}
     cache = prev.get("cache", {})
-    wcache, ccache = cache.get("walker", {}), cache.get("cruise", {})
+    wcache, ccache, pcache = cache.get("walker", {}), cache.get("cruise", {}), cache.get("pia", {})
     src = {}
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("dinner", dinner), ("pia", pia_dinner), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -1000,10 +1054,10 @@ def main():
     old = {}
     for e in prev.get("events", []): old.setdefault(e.get("k"), []).append(e)
     events = []
-    # ぴあとイープラスの同じディナーショー（同じ日・同じ会場）は、イープラスの方だけ残す
-    if src.get("pia") and src.get("dinner"):
+    # ぴあの公演が、ほかの情報源（イープラス・会場の公式サイトなど）と同じ日・同じ会場なら、ほかの方を残す
+    if src.get("pia"):
         vk = lambda v: re.sub(r"\s|　", "", unicodedata.normalize("NFKC", v or ""))[:6]
-        have = {(e["d"], vk(e["v"])) for e in src["dinner"]}
+        have = {(e["d"], vk(e["v"])) for n, r in src.items() if n != "pia" and r for e in r}
         src["pia"] = [e for e in src["pia"] if (e["d"], vk(e["v"])) not in have]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
@@ -1022,7 +1076,7 @@ def main():
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
     data = {"updated": dt.datetime.now(JST).isoformat(timespec="minutes"), "keepFrom": KEEP_FROM.isoformat(),
-            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache}}
+            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache}}
     os.makedirs("data", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     # 日報との照合用に、過去のイベントも残す（約400日分）
@@ -1045,7 +1099,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "dinner": dinner, "pia": pia_dinner, "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
