@@ -1049,7 +1049,7 @@ def main():
     events = []
     # ぴあの公演が、ほかの情報源（イープラス・会場の公式サイトなど）と同じ日・同じ会場なら、ほかの方を残す
     if src.get("pia"):
-        vk = lambda v: re.sub(r"\s|　", "", unicodedata.normalize("NFKC", v or ""))[:6]
+        vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
         have = {(e["d"], vk(e["v"])) for n, r in src.items() if n != "pia" and r for e in r}
         src["pia"] = [e for e in src["pia"] if (e["d"], vk(e["v"])) not in have]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
