@@ -3628,7 +3628,7 @@ function applyMapMode(){
   const mw=$("#mapWrap"); if(mw) mw.hidden=detail;
   const fr=$("#anaFrame"); if(fr) fr.hidden=!detail;
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
-  $("#mapMode").textContent = ana ? "📊 解析モード ▼" : biz ? "🚕 営業モード ▼" : "▶ 再生モード ▼";
+  $("#mapMode").textContent = ana ? "📊 解析（Claude）▼" : biz ? "🚕 営業 GPS（GitHub）▼" : "▶ 再生（Claude）▼";
   if(typeof bizButtons==="function") bizButtons();
   if(biz) setTimeout(()=>{ try{ hsBtn(); hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); }catch(e){} },0);
   if(typeof fButtons==="function") fButtons();
@@ -3637,11 +3637,27 @@ function applyMapMode(){
   $("#mapBand").hidden = ana;
 }
 $("#mapMode").onclick=()=>openSheet("地図の表示",
-  `<div class="muted" style="line-height:1.6;margin-bottom:8px">解析モードでは、乗せた（降ろした）住所の町を、その町の全ての丁目を囲む範囲で色付けし、回数を表示します。営業モードでは、端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。</div>`,
-  [{label:"▶ 再生モード（時間で追う）",cls:mp.mode==="play"?"":"sub",fn:()=>{ mp.mode="play"; saveAna(); applyMapMode(); openMap(mp.date); }},
-   {label:"📊 解析モード（町ごとの回数）",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); }},
-   {label:"🚕 営業モード（今の時刻に乗せた場所）",cls:mp.mode==="biz"?"":"sub",fn:()=>{ stopPlay(); mp.mode="biz"; saveAna(); applyMapMode(); bizBuild(); }},
+  `<div class="muted" style="line-height:1.6;margin-bottom:8px">再生モード・解析モードは<b>マッキー版（Claude）</b>、営業モードはGPSが使える<b>GitHub版</b>向けです。選ぶと、向いている版へ移動するか聞きます。<br>解析モードでは、乗せた（降ろした）町を色分けし、送り先も分析します。営業モードでは、これからの1時間に過去よく乗せた場所と現在地を表示します。</div>`,
+  [{label:"▶ 再生モード（Claude）",cls:mp.mode==="play"?"":"sub",fn:()=>{ mp.mode="play"; saveAna(); applyMapMode(); openMap(mp.date); if(IS_PAGES) verMove("cl","再生モード"); }},
+   {label:"📊 解析モード（Claude）",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); if(IS_PAGES) verMove("cl","解析モード"); }},
+   {label:"🚕 営業モード GPS（GitHub）",cls:mp.mode==="biz"?"":"sub",fn:()=>{ stopPlay(); mp.mode="biz"; saveAna(); applyMapMode(); bizBuild(); if(!IS_PAGES) verMove("gh","営業モード","map-biz"); }},
    {label:"やめる",cls:"ghost"}]);
+// 向いている版へ移動する案内。先に同期コードをコピーしておくと、移動先で「受け取る」だけで同じ日報・設定になる
+function verMove(to, what, hash){
+  const gh=to==="gh", name=gh?"GitHub版":"マッキー版", url=(gh?URL_GH:URL_CL)+(gh&&hash?"#"+hash:"");
+  const why=gh?"GPS（現在地・車のマーク）と詳しい地図はGitHub版で使えます。":"写真の読み取りや町の位置の調べなど、Claudeの機能はマッキー版で使えます。";
+  openSheet(`${what}は${name}で`,
+    `<div class="muted" style="line-height:1.7">${why}<br>日報や設定を合わせるときは、<b>① 同期コードをコピー</b> → <b>② ${name}を開く</b> → 移動先で「🔄 同期 → 📥 受け取る」に貼り付け、の順です。</div>
+     <a class="btn" id="vmGo" href="${url}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">② ${name}を開く ↗</a>
+     <textarea class="csv" id="syText" style="margin-top:8px;min-height:60px" placeholder="コピーできなかったときは、ここにコードが出ます"></textarea>
+     <div id="syMsg" class="muted" style="margin-top:6px;line-height:1.6"></div>`,
+    [{label:"① 📤 同期コードをコピー（変わった日だけ）",keep:true,fn:()=>{ try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} return syncSend(false); }},
+     {label:"📤 全部コピー",cls:"sub",keep:true,fn:()=>{ try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} return syncSend(true); }},
+     {label:"移動しないで、ここで使う",cls:"ghost"}]);
+  const ta=$("#syText"); if(ta) ta.hidden=true;
+  const go=$("#vmGo"), ac=$("#sheet .acts"); if(go&&ac&&ac.firstChild) ac.insertBefore(go, ac.firstChild.nextSibling);
+  const m=$("#syMsg"); if(m) new MutationObserver(()=>{ if(ta && ta.value) ta.hidden=false; }).observe(m,{childList:true,subtree:true});
+}
 /* ---------- 地図の種類：簡易地図（アプリ内の図）／詳しい地図（地理院の地図。アプリの中に出す） ---------- */
 let mapKind="simple"; try{ mapKind=localStorage.getItem("out-nippo-mapkind")||"simple"; }catch(e){}
 const IS_PAGES=/\.github\.io$/.test(location.hostname);
@@ -3650,7 +3666,7 @@ $("#mapKind").onclick=()=>{
   const dl=dlList();
   openSheet("地図の種類",`<div class="muted" style="line-height:1.6;margin-bottom:8px">簡易地図は区市町村・鉄道・駅の図で、通信なしでも動きます。詳しい地図は国土地理院の地図（道路・町名入り）で、ふだんは通信が必要です。地方ごとにダウンロードしておくと、通信がなくても見られます${IS_PAGES?"":"（詳しい地図とダウンロードはGitHub版で使えます）"}。</div>`,
     [{label:"簡易地図（アプリ内）",cls:mapKind!=="det"?"":"sub",fn:()=>{ mapKind="simple"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); openMap(mp.date); }},
-     {label:"🗺 詳しい地図（アプリ内）",cls:mapKind==="det"?"":"sub",fn:()=>{ if(!IS_PAGES){ toast("詳しい地図はGitHub版で使えます。別の画面で開きます"); window.open($("#mapOpen").href||mapUrl(),"_blank"); return; } mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); updateMapLink(); }},
+     {label:IS_PAGES?"🗺 詳しい地図（アプリ内）":"🗺 詳しい地図（GitHub版へ）",cls:mapKind==="det"?"":"sub",fn:()=>{ if(!IS_PAGES){ verMove("gh","詳しい地図","map-det"); return; } mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind",mapKind); }catch(e){} applyMapMode(); updateMapLink(); }},
      {label:"詳しい地図を別の画面で開く",cls:"sub",fn:()=>window.open($("#mapOpen").href||mapUrl(),"_blank")},
      {label:`⬇ 詳しい地図のダウンロード${dl.length?`（${dl.length}件）`:""}`,cls:"sub",fn:openDl},
      {label:"やめる",cls:"ghost"}]);
@@ -4189,7 +4205,8 @@ window.addEventListener("storage",e=>{ if(e.key==="out-nippo-gps"||e.key==="out-
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") gpsSync(); });
 setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && !$("#v-map").hidden && document.visibilityState==="visible"; if(on) gpsStart(); else gpsStop(); },2000);
 /* ---------- アドレスの #ev（旧「東京イベント＆クルーズ」から来たとき）でイベントタブを開く ---------- */
-function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="hnd"){ try{ $("#tab-hnd").click(); }catch(e){} } else if(h==="trn"){ try{ $("#tab-trn").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} } }
+function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="hnd"){ try{ $("#tab-hnd").click(); }catch(e){} } else if(h==="trn"){ try{ $("#tab-trn").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} }
+  else if(h==="map-biz"||h==="map-det"){ try{ if(h==="map-det" && IS_PAGES){ mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind","det"); }catch(e){} } stopPlay(); mp.mode="biz"; saveAna(); $("#tab-map").click(); applyMapMode(); bizBuild(); updateMapLink(); }catch(e){} } }
 setTimeout(openFromHash,0); window.addEventListener("hashchange",openFromHash);
 /* ---------- GitHub Pages で開いたときは、毎日自動で更新される祝日・天気・イベントを読む ---------- */
 const ON_PAGES = /\.github\.io$/.test(location.hostname);
