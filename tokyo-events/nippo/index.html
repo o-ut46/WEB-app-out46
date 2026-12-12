@@ -1690,15 +1690,15 @@ const shiftOn=()=>!!shiftEnd()||shiftEx().length>0;
 const mdJ=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
 const shiftRangeJp=ym=>{ const [a,b]=shiftRange(ym); return a?`${mdJ(a)}〜${mdJ(b)}`:""; };
 function defTab(i){ const now=ymNow();
-  return [{on:true,auto:"today",unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
-          {on:true,auto:"3d",unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(9).fill(true)},
-          {on:true,auto:"7d",unit:"month",preset:"3m",wd:Array(9).fill(true)},
-          {on:true,unit:"month",preset:"6m",wd:Array(9).fill(true)},
+  return [{on:true,auto:"3d",unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
+          {on:true,auto:"7d",unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(9).fill(true)},
+          {on:true,auto:"month",unit:"month",preset:"3m",wd:Array(9).fill(true)},
+          {on:true,auto:"year",unit:"month",preset:"6m",wd:Array(9).fill(true)},
           {on:true,unit:"month",preset:"12m",wd:Array(9).fill(true)},
           {on:true,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)}][i]; }
 let ag={metric:"fare", axis:"band", active:0, tabs:Array.from({length:AGN},(_,i)=>defTab(i))};
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
-// 集計1〜3は自動：1＝今日と同じ曜日（今日が祝日なら祝日）、2＝直近3日、3＝直近7日
+// 集計1〜4は自動（下の autoV 5 で並びを変更）：1＝直近3日、2＝直近7日、3＝当月、4＝本年
 if(!ag.autoV){ ["today","3d","7d"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.autoV=1; }
 // 集計4＝当月（設定の締め日で区切った、今日を含む月）
 if(ag.autoV<2){ const t=ag.tabs[3]; t.auto="month"; t.on=true; t.title=""; ag.autoV=2; }
@@ -1706,10 +1706,13 @@ if(ag.autoV<2){ const t=ag.tabs[3]; t.auto="month"; t.on=true; t.title=""; ag.au
 if(ag.autoV<3){ ag.tabs.forEach(t=>t.on=true); ag.autoV=3; }
 // 直近3日・1週間・ひと月のボタンをやめ、連休は「期間」として選ぶ形に
 if(ag.autoV<4){ ag.tabs.forEach(t=>{ t.dp=null; if(t.rk&&t.rk.length){ t.rkp=t.rk[0]; } t.rk=null; }); ag.autoV=4; }
-const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月"};
+// 自動の並びを変更：集計1＝直近3日、2＝直近7日、3＝当月（締め日で区切る）、4＝本年。5・6は自分で選ぶ
+if(ag.autoV<5){ ["3d","7d","month","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.tabs.slice(4).forEach(t=>{ if(t.auto) delete t.auto; }); ag.autoV=5; }
+const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月", year:"本年"};
 const WJ="日月火水木金土";
 function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[wday(d)]+"曜"+(holiday(d)?"（祝）":""); }
   if(t.auto==="month") return `当月（${+sm(iso(new Date())).slice(5,7)}月）`;
+  if(t.auto==="year") return `本年（${smY(iso(new Date()))}年）`;
   return t.auto==="3d"?"直近3日":t.auto==="7d"?"直近7日":""; }
 // 集計の名前：タイトルがあればそれ、自動の集計はその中身、なければ「集計N」
 const agName=k=>{ const t=ag.tabs[k]; return (t&&t.title)||(t&&t.auto&&autoTitle(t))||`集計${k+1}`; };
@@ -1779,6 +1782,7 @@ function tabDates(t){
   if(t.auto==="today"){ const td=iso(new Date()); const w=wday(td);
     return ds.filter(d=>dayOk(d) && (holiday(td) ? !!holiday(d) : (wday(d)===w && !holiday(d)))); }
   if(t.auto==="month"){ const m=sm(iso(new Date())); return ds.filter(d=>sm(d)===m && dayOk(d)); }
+  if(t.auto==="year"){ const y=smY(iso(new Date())); return ds.filter(d=>smY(d)===y && dayOk(d)); }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return ds.filter(d=>d>=a&&d<=b&&dayOk(d)); }
   let f;
   const rp=rkpOf(t);
@@ -1794,6 +1798,7 @@ const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}�
 function tabPeriod(t){
   if(t.auto==="today"){ const td=iso(new Date()); return holiday(td)?`祝日・休日の乗務（今日は${WJ[wday(td)]}曜の祝日：${holiday(td)}・全期間）`:`${WJ[wday(td)]}曜の乗務（祝日は除く・全期間）`; }
   if(t.auto==="month"){ const m=sm(iso(new Date())), [a,b]=shiftRange(m); return `当月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}・締め日${shiftEnd()?shiftEnd()+"日":"は月末"}）`; }
+  if(t.auto==="year"){ const y=smY(iso(new Date())); const [a]=shiftRange(y+"-01"), [,b]=shiftRange(y+"-12"); return `本年：${y}年（${a?`${jpDate(a)}〜${jpDate(b)}`:"1月〜12月"}${shiftOn()?"・締め日で区切った月":""}）`; }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return `${AUTO[t.auto]}（${jpDate(a)}〜${jpDate(b)}）`; }
   const rp=rkpOf(t); if(rp) return "🏖 "+rkYLabel(rp);
   if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); return `${DPRE[t.dp][0]}（${jpDate(a)}〜${jpDate(b)}）`; }
@@ -1910,7 +1915,7 @@ function availMonths(){ const s=new Set(Object.keys(reports).map(sm)); for(let i
 function renderTabEditor(i){
   const t=ag.tabs[i], c=SLOT_COLORS[i];
   if(t.auto){ const n=tabDates(t).length;
-    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
+    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":t.auto==="year"?"今年の1月〜12月（締め日で区切った月で数える）。年が変わると次の年へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
     return `<div class="ted" style="--c:${c};padding-top:4px;margin-top:4px"><div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.5">🔄 ${esc(tabPeriod(t))}・<b style="color:var(--ink)">${n}乗務</b>　<details style="display:inline"><summary style="display:inline;cursor:pointer">ⓘ</summary>${esc(why)}</details></div></div>`; }
   // 単位・連休・期間を1列に並べる（曜日の列はそのまま）
   const rp=rkpOf(t), dim=rp?' style="opacity:.45"':"";
@@ -4126,7 +4131,7 @@ read:["設定・読み込み",`
 list:["集計一覧",`
 <h3>できること</h3><ul>
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
-<li><b>集計1〜3は自動</b>です。集計1＝今日と同じ曜日の乗務（祝日は除く。今日が祝日なら祝日・休日の乗務）、集計2＝直近3日、集計3＝直近7日（どちらも昨日まで）、<b>集計4＝当月</b>（設定の締め日で区切った、今日を含む月）。毎日その日に合わせて切り替わり、名前は「月曜」「水曜（祝）」「直近3日」のように出ます。</li>
+<li><b>集計1〜4は自動</b>です。集計1＝直近3日、集計2＝直近7日（どちらも昨日まで）、集計3＝<b>当月</b>（設定の締め日で区切った、今日を含む月）、集計4＝<b>本年</b>（今年の1月〜12月。締め日で区切った月で数える）。毎日その日に合わせて切り替わります。</li>
 <li>集計5・6は自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
 <li><b>比較に使うか</b>は、比較表の上の「集計・比較 ▾」を押して出るリストで、集計1〜6の左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）を選べます。</li>
