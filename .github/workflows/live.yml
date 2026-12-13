@@ -19,11 +19,16 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+      - name: Hour (JST)
+        id: hr
+        run: echo "h=$(TZ=Asia/Tokyo date +%-H)" >> "$GITHUB_OUTPUT"
+      # 羽田は24時間（遅れ便などで状況が変わるため）
       - name: Haneda arrivals
         if: ${{ github.event_name == 'schedule' || inputs.target == 'all' || inputs.target == 'hnd' }}
         run: python3 scripts/hnd_fetch.py || true
+      # 電車は朝5時〜深夜3時（27時）。3時台・4時台の定期実行は休む（手動の更新はいつでも）
       - name: Train status
-        if: ${{ github.event_name == 'schedule' || inputs.target == 'all' || inputs.target == 'train' }}
+        if: ${{ (github.event_name == 'schedule' && steps.hr.outputs.h != '3' && steps.hr.outputs.h != '4') || inputs.target == 'all' || inputs.target == 'train' }}
         run: python3 scripts/train_fetch.py || true
       - name: Commit
         run: |

@@ -396,6 +396,8 @@ table.cmp th{white-space:normal;line-height:1.25;vertical-align:bottom;font-size
 .tc.st0{border-left-color:#dc2626}.tc.st1{border-left-color:#ea580c}.tc.st2{border-left-color:#16a34a}
 .tc .h{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.tc .tln{font-weight:800;font-size:calc(15px*var(--fs,1))}.tc .tco{color:var(--sub);font-size:calc(11px*var(--fs,1))}
 .tc .sb{border-radius:5px;padding:0 6px;font-weight:800;font-size:calc(11px*var(--fs,1));color:#fff;background:#6b7280}.tc.st0 .sb{background:#dc2626}.tc.st1 .sb{background:#ea580c}.tc.st2 .sb{background:#16a34a}
+.trtabs{display:flex;gap:6px;margin:2px 0 6px}.trtabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:10px;padding:7px 4px;font-weight:800;font-size:calc(13px*var(--fs,1))}.trtabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.trgh{font-weight:800;margin:10px 2px 5px;font-size:calc(14px*var(--fs,1))}
 .tc .tln{white-space:nowrap}.tc .pt{margin-left:auto;color:var(--sub);font-size:calc(11px*var(--fs,1));font-variant-numeric:tabular-nums}.tc .tx{margin-top:3px}
 .hdinfo{flex:none;font-size:calc(11px*var(--fs,1));color:var(--sub);padding:4px 8px;line-height:1.4}
 .hdinfo b{color:var(--ink)}.hdinfo .old{color:var(--red);font-weight:700}
@@ -534,6 +536,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
   </section>
   <!-- 電車の運行情報 -->
   <section id="v-trn" hidden>
+    <div class="trtabs" id="trTabs"><button data-t="all">関東の運行情報</button><button data-t="focus">京急・NEX・新幹線</button></div>
     <div class="hdtop">
       <button class="btn ghost sm" id="trKind"></button>
       <button class="btn ghost sm" id="trReload">↻ 更新</button>
@@ -4357,13 +4360,13 @@ hnd:["羽田",`
 <li>各便に航空会社（JAL・ANAなど）、ターミナル、到着口、乗客の目安を表示。タップで詳細と、遅延時に帰りの交通費が出る可能性（航空会社都合の遅延のとき）を出します。</li>
 <li>「▼」で何時間先まで出すか、ターミナルを選べます。</li></ul>
 <h3>乗客の目安</h3><ul><li>国内線は国交省の統計の路線・月ごとの1便あたり旅客数、国際線は機種の座席数×搭乗率。実際の人数ではありません。</li></ul>
-<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。マッキー版は「かいタク中継」コネクタで同じように取ります。中継がないとき・つながらないときは、次のとおりです（自動の取得は<b>朝5時〜深夜1時</b>）。<br>羽田空港の公式フライト情報を<b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>を押すと、その場で取り込みを頼みます（設定にGitHubトークンが必要。ないときは最新の取り込み結果を読み直すだけ）。上に「○分前に更新」と出ます。</div>`],
+<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。マッキー版は「かいタク中継」コネクタで同じように取ります。中継がないとき・つながらないときは、次のとおりです（自動の取得は<b>24時間</b>。遅れ便などで状況が変わるため）。<br>羽田空港の公式フライト情報を<b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>を押すと、その場で取り込みを頼みます（設定にGitHubトークンが必要。ないときは最新の取り込み結果を読み直すだけ）。上に「○分前に更新」と出ます。</div>`],
 trn:["電車運行情報",`
 <h3>できること</h3><ul>
 <li>関東の鉄道の運転見合わせ・遅延・運転再開などの情報を、掲載の新しい順に見られます。</li>
 <li>「▼」で全部・運転見合わせ・遅延・その他に絞れます。タップで詳しい内容が出ます。</li></ul>
 <h3>情報元</h3><ul><li>Yahoo!路線情報（関東）。情報提供はレスキューナウ。</li></ul>
-<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。マッキー版は「かいタク中継」コネクタで同じように取ります。中継がないとき・つながらないときは、次のとおりです（自動の取得は<b>朝5時〜深夜1時</b>）。<br><b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>でその場で取り込みを頼めます（設定にGitHubトークンが必要）。</div>`]};
+<h3>更新のタイミング</h3><div class="upd">設定で<b>中継（Cloudflare Workers）</b>を入れていると、タブを開いたときと「↻ 更新」を押したときに<b>その場で</b>最新を取ります（同じ内容は1分間使い回し）。マッキー版は「かいタク中継」コネクタで同じように取ります。中継がないとき・つながらないときは、次のとおりです（自動の取得は<b>朝5時〜深夜3時（27時）</b>。新幹線の影響があるため）。<br>上の<b>「京急・NEX・新幹線」</b>タブでは、京急線・成田エクスプレス・新幹線の全路線を、平常のものも含めてまとめて出します。<br><b>1時間に1回</b>（毎時7分ごろ・予備で37分ごろ）自動で取り込みます。タブを開いている間は1分ごとに読み直します。<b>↻ 更新</b>でその場で取り込みを頼めます（設定にGitHubトークンが必要）。</div>`]};
 function helpSheet(k){
   k=HELP[k]?k:"read"; const [t,h]=HELP[k];
   openSheet(`？ 使い方：${t}`, `<div class="hlp">${h}</div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:10px">ほかのタブの使い方：</div>`,
@@ -5291,7 +5294,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden && !$("#v
 
 
 /* ---------- 電車の運行情報（関東：Yahoo!路線情報／情報提供 レスキューナウ） ---------- */
-const tr={data:null, err:"", loading:false, at:0, kind:(()=>{ try{ return localStorage.getItem("out-trn-kind")||"all"; }catch(e){ return "all"; } })()};
+const tr={data:null, err:"", loading:false, at:0, tab:(()=>{ try{ return localStorage.getItem("out-trn-tab")==="focus"?"focus":"all"; }catch(e){ return "all"; } })(), kind:(()=>{ try{ return localStorage.getItem("out-trn-kind")||"all"; }catch(e){ return "all"; } })()};
 const TR_KIND={all:"全部",stop:"運転見合わせ",delay:"遅延",other:"その他"};
 const trCls=st=>/見合わせ|運休|停止|不通/.test(st)?0:/遅延|遅れ|ダイヤ/.test(st)?1:/再開|平常/.test(st)?2:3;
 const trMatch=it=>{ const c=trCls(it.status||""); return tr.kind==="all"||(tr.kind==="stop"&&c===0)||(tr.kind==="delay"&&c===1)||(tr.kind==="other"&&c>=2); };
@@ -5301,12 +5304,29 @@ function trnRender(){
   if(!D){ info.innerHTML=tr.loading?"読み込み中…":`<span class="old">運行情報を読み込めませんでした。</span>${esc(tr.err)}`; box.innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   if(!IS_PAGES && age>150){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
+  $("#trTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===tr.tab));
+  $("#trKind").style.visibility=tr.tab==="focus"?"hidden":"";
+  const when=`${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索`;
+  if(tr.tab==="focus"){
+    const F=D.focus;
+    if(!Array.isArray(F)||!F.length){ info.innerHTML=`京急線・成田エクスプレス・新幹線のまとめ（Yahoo!路線情報／情報提供：レスキューナウ）・${when}。`;
+      box.innerHTML=`<div class="muted" style="padding:16px 4px">このまとめはまだ届いていません。少しあとに「↻ 更新」を押してください。</div>`; trBind(box,[]); return; }
+    const bad=F.filter(x=>trCls(x.status||"")<2).length;
+    info.innerHTML=`京急線・成田エクスプレス・新幹線の全路線（平常のものも）・${when}。${bad?`<b>${bad}路線</b>に遅れ・見合わせなどの情報あり。`:"いまはすべて平常どおりです。"}`;
+    let h="", g="";
+    for(const it of F){ if(it.group!==g){ g=it.group; h+=`<div class="trgh">${g==="京急線"?"🚃":g==="新幹線"?"🚄":"✈"} ${esc(g)}</div>`; } h+=trCard(it,"f"+F.indexOf(it),!!it.posted&&trCls(it.status||"")<2); }
+    box.innerHTML=h; trBind(box,F); return;
+  }
   const L=(D.items||[]).filter(trMatch);
   info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
-  box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
-    return `<div class="tc st${c}" data-i="${(D.items||[]).indexOf(it)}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }).join("")
+  box.innerHTML = L.length ? L.map(it=>trCard(it,(D.items||[]).indexOf(it),true)).join("")
     : `<div class="muted" style="padding:16px 4px">${(D.items||[]).length?"この種類の情報はありません。":"いま関東の鉄道に遅延・運転見合わせなどの情報はありません。"}</div>`;
-  box.querySelectorAll(".tc").forEach(el=>el.onclick=()=>{ const it=D.items[+el.dataset.i]; if(!it) return;
+  trBind(box,D.items||[]);
+}
+function trCard(it,key,showT){ const c=trCls(it.status||""); const t=showT&&it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
+  return `<div class="tc st${c}" data-i="${key}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }
+function trBind(box,arr){
+  box.querySelectorAll(".tc").forEach(el=>el.onclick=()=>{ const k=String(el.dataset.i), it=k[0]==="f"?arr[+k.slice(1)]:arr[+k]; if(!it) return;
     openSheet(`${it.line}（${it.status||""}）`,`<div style="line-height:1.7">${esc(it.text||it.short||"")}</div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">${esc(it.company||"")}。情報：Yahoo!路線情報（情報提供：レスキューナウ）。最新は各鉄道会社の案内で確かめてください。</div>`,
       [{label:"Yahoo!路線情報で見る",cls:"sub",fn:()=>window.open(it.url,"_blank")},{label:"閉じる",cls:"ghost"}]); });
 }
@@ -5320,6 +5340,7 @@ async function trnLoad(force){
 }
 function trnOpen(){ trnRender(); trnLoad(false); }
 $("#trReload").onclick=()=>liveRefresh("train", ()=>trnLoad(true), $("#trReload"));
+$("#trTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{ tr.tab=b.dataset.t; try{ localStorage.setItem("out-trn-tab",tr.tab); }catch(e){} trnRender(); });
 $("#trKind").onclick=()=>pickSheet("出す情報",Object.entries(TR_KIND),tr.kind,k=>{ tr.kind=k; try{ localStorage.setItem("out-trn-kind",k); }catch(e){} trnRender(); });
 setInterval(()=>{ if(!$("#v-trn").hidden && !document.hidden){ trnLoad(false); trnRender(); } },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && !$("#v-trn").hidden) trnLoad(false); });
