@@ -239,6 +239,7 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .mapzoom #mapMe{font-size:calc(20px*var(--fs,1));color:#1f6fe0;font-weight:900}
 .mapzoom #mapMe.on{background:#1f6fe0;color:#fff}
 .gpsnow{background:var(--chip);border-radius:8px;padding:5px 8px;margin:0 0 6px;font-size:calc(13px*var(--fs,1));line-height:1.5}
+.aimpop{bottom:calc(20px + 6.6em*var(--fs,1))!important;background:#b45309!important}
 .navpop{bottom:calc(20px + 3.4em*var(--fs,1));background:#0f6e5c;font-size:calc(15px*var(--fs,1));font-weight:800;padding:9px 14px}
 .navc{border-left:5px solid var(--c);background:var(--chip);border-radius:10px;padding:8px 10px;margin-top:6px}
 .navh{display:flex;align-items:baseline;gap:6px;font-size:calc(16px*var(--fs,1))}.navh .navk{margin-left:auto;font-weight:800;color:var(--c);font-size:calc(14px*var(--fs,1))}
@@ -342,6 +343,8 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .cmpstick .in{position:absolute;left:0;right:0;top:0;overflow:hidden;background:linear-gradient(var(--card),var(--card)),var(--bg);box-shadow:0 2px 6px rgba(0,0,0,.25);border-bottom:1px solid var(--line)}
 .cmpstick .in[hidden]{display:none}.cmpstick table.cmp{margin:0;table-layout:fixed}
 .etag.st-stop{background:#dc2626!important;color:#fff!important}.etag.st-chg{background:#d97706!important;color:#fff!important}
+.aimc{display:block;width:100%;text-align:left;border:1px solid var(--line2);border-left:5px solid #b45309;border-radius:10px;background:var(--field);color:var(--ink);padding:8px 10px;margin:4px 0;font-size:calc(14px*var(--fs,1))}
+.aimc .aimr{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:calc(12px*var(--fs,1));margin-top:2px}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3.ag{flex:.75;min-width:0}
 .lv-bot .t3{white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.1))!important}
@@ -552,6 +555,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="mapclock play-only"><div id="mapCDate">--/--</div><b id="mapClock">--:--:--</b><div><span id="mapState"></span>　<span id="mapElapsed"></span></div></div>
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
       <button class="hndpop navpop biz-only" id="bizNav" type="button">🧭 次どこ？</button>
+      <button class="hndpop navpop aimpop biz-only" id="bizAim" type="button">🎯 狙う</button>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button><button id="mapMe" hidden aria-label="現在地" title="現在地">◎</button></div>
@@ -2912,7 +2916,7 @@ function drawMap0(){
         if(names) g+=`<text x="${sx+rS*1.6}" y="${sy+fS*0.35}" font-size="${fS}" fill="${C_LM}" stroke="${C_BG}" stroke-width="${fS*0.18}" paint-order="stroke" pointer-events="none">${nm}</text>`; } } }
   if(w>=55 && w<500) LANDMARKS.forEach(([n,la,ln])=>{ const [px,py]=prj(la,ln); g+=`<rect x="${px-u*0.8}" y="${py-u*0.8}" width="${u*1.6}" height="${u*1.6}" fill="${C_LM}"/><text x="${px+u*1.4}" y="${py+u*1.1}" font-size="${u*2.6}" fill="${C_LM}">${n}</text>`; });
   if(mp.mode==="ana"){ mapFg(svg).innerHTML=drawDest(drawAna(g,u),u)+anaLabels(u); return; }
-  if(mp.mode==="biz"){ mapFg(svg).innerHTML=drawBiz(g,u); return; }
+  if(mp.mode==="biz"){ mapFg(svg).innerHTML=drawBiz(g,u)+aimSvg(u); return; }
   const vis=mp.ev.filter(inBand).slice().sort((p,q)=>p.onR-q.onR);
   // 線の色：実車＝青、空車（降車→次の乗車）＝赤。走り終えた線は少し濃い色の半透明
   const LC={occ:"#1f6fe0",occDone:"#0b3d8c",emp:"#1f6fe0",empDone:"#0b3d8c"};
@@ -3346,7 +3350,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all"})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all"})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -4180,7 +4184,7 @@ map:["地図",`
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
 <h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
-<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li>
+<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「次どこ？」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
 <li><b>🔁 この辺りで降ろした後</b>：今いる辺りで今の時間帯に降ろした後、次のお客さんまでの時間（中央値）、近くで乗せられた割合、次に乗せた場所を出します。</li>
 <li><b>⏱ これからの稼ぎどき</b>：これから6時間の、時間ごとの1乗務あたり売上（同じ曜日の種類）。いちばん多い時間を枠で囲みます。</li>
@@ -4817,9 +4821,9 @@ function navPickHere(){
   const R=navRides(), cnt={}; R.forEach(o=>{ if(o.tt) cnt[o.tt]=(cnt[o.tt]||0)+1; if(o.ft) cnt[o.ft]=(cnt[o.ft]||0)+1; });
   const L=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
   openSheet("📍 いる場所を選ぶ",`<input type="search" id="navQ" placeholder="町名で探す（例：六本木、西新宿）" style="width:100%" enterkeyhint="search"><div id="navL" style="display:grid;gap:4px;margin-top:8px"></div>`,
-    [...(GPS_OK?[{label:"📍 GPSの現在地を使う",cls:"sub",fn:()=>{ mp.navHere=null; if(!gps.on){ gps.on=true; gpsSave("on"); gpsStart(); gpsButton(); } setTimeout(navSheet,gps.pos?0:2500); }}]:[]),{label:"やめる",cls:"ghost"}]);
+    [...(GPS_OK?[{label:"📍 GPSの現在地を使う",cls:"sub",fn:()=>{ mp.navHere=null; if(!gps.on){ gps.on=true; gpsSave("on"); gpsStart(); gpsButton(); } const f=mp._pickFor==="aim"?aimSheet:navSheet; mp._pickFor=null; setTimeout(f,gps.pos?0:2500); }}]:[]),{label:"やめる",cls:"ghost"}]);
   const draw=()=>{ const q=destQNorm($("#navQ").value); $("#navL").innerHTML=L.filter(([t])=>!q||t.includes(q)).slice(0,30).map(([t,n])=>`<button class="btn sub" data-nh="${esc(t)}" style="justify-content:flex-start;padding:8px 10px">${esc(t)}<small class="muted" style="margin-left:6px">${n}回</small></button>`).join("");
-    $("#navL").querySelectorAll("[data-nh]").forEach(b=>b.onclick=()=>{ mp.navHere=b.dataset.nh; closeSheet(); navSheet(); }); };
+    $("#navL").querySelectorAll("[data-nh]").forEach(b=>b.onclick=()=>{ mp.navHere=b.dataset.nh; closeSheet(); const f=mp._pickFor==="aim"?aimSheet:navSheet; mp._pickFor=null; f(); }); };
   $("#navQ").oninput=draw; draw();
 }
 // ② AIの作戦：計算した数字とイベント・羽田をClaudeに渡して、短い作戦を作ってもらう
@@ -4851,6 +4855,91 @@ ${JSON.stringify(S)}`;
 }
 if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
 $("#bizNav").onclick=e=>{ e.stopPropagation(); navSheet(); };
+/* ---------- 🎯 狙う：今いる場所から「何分で行けて・どの単価のお客を」乗せやすい地域を出し、選んだ地域までの道と途中の町を出す ---------- */
+const AIM_T=[["all","全部"],["10","10分以内",0,10],["20","20分以内",10,20],["30","30分以内",20,30],["far","それ以上",30,999]];
+const AIM_F=[["all","全部",0,1e9],["3","3,000円未満",0,3000],["5","3,000〜5,000円未満",3000,5000],["8","5,000〜8,000円未満",5000,8000],["10","8,000〜10,000円未満",8000,10000],["15","10,000〜15,000円未満",10000,15000],["20","15,000〜20,000円未満",15000,20000],["max","20,000円以上",20000,1e9],["high","💰 とにかく高単価",5000,1e9]];
+const aimMin=km=>Math.max(1,Math.round(km*1.3/NAV_SPEED*60));    // 直線距離×1.3を、都内の平均速度で走ったときの分
+function aimCalc(){
+  const R=navRides(), pos=navTownPos(R), now=new Date(), T=now.getHours()*60+now.getMinutes(), here=navHere(R,pos);
+  const dtNow=navDayType(bizToday()), wxNow=navNowWx();
+  const wOf=o=>(o.dt===dtNow?1:0.35)*(wxNow&&o.wx?(o.wx===wxNow?1:0.5):0.8)*(o.age<=60?1:o.age<=365?0.8:0.6);
+  if(!here||!here.p) return {here:null, R};
+  const fb=AIM_F.find(f=>f[0]===(mp.aimF||"all")), inF=o=>o.fare>=fb[2]&&o.fare<fb[3];
+  // その時間に乗務していた日（分母）：到着する時刻ごとに数える
+  const actAt={}; const act=t=>{ const k=Math.round(t/15); if(actAt[k]!=null) return actAt[k]; let a=0;
+    for(const d of Object.keys(reports).filter(byName)){ const r=reports[d]; if(!navCovers(r,((t%1440)+1440)%1440)) continue; const age=(Date.parse(iso(now))-Date.parse(d))/864e5; a+=(navDayType(d)===dtNow?1:0.35)*(age<=60?1:age<=365?0.8:0.6); }
+    return actAt[k]=Math.max(a,1); };
+  const towns={}; for(const o of R){ if(o.ft) (towns[o.ft] ||= []).push(o); }
+  const areas=[];
+  for(const [t,L] of Object.entries(towns)){
+    const p=pos(t); if(!p) continue; const km=kmLL(here.p,p), min=aimMin(km), at=T+min;
+    let w=0, wf=0, n=0, fs=[], all=0;
+    for(const o of L){ const dl=((o.m-at)%1440+1440)%1440, dd=dl>720?dl-1440:dl; if(dd<-20||dd>60) continue;   // 着いた頃（20分前〜60分後）に乗せた記録
+      all++; if(!inF(o)) continue; const ww=wOf(o)*(dd<0?0.7:1-dd/120); w+=ww; wf+=o.fare*ww; n++; fs.push(o.fare); }
+    if(!n) continue;
+    const rate=Math.min(1,w/act(at)), avg=wf/w, ev=rate*avg;
+    const score = mp.aimF==="high" ? avg*Math.sqrt(rate)*(n>=2?1:0.6) : ev*(n>=2?1:0.7);
+    areas.push({t,p,km:Math.round(km*1.3*10)/10,min,n,all,rate,avg:Math.round(avg),ev:Math.round(ev),max:Math.max(...fs),score});
+  }
+  areas.sort((a,b)=>b.score-a.score);
+  return {here,R,pos,T,dtNow,wxNow,areas,towns,wOf,act};
+}
+function aimSheet(){
+  const C=aimCalc(); const tb=AIM_T.find(x=>x[0]===(mp.aimT||"all")), fb=AIM_F.find(x=>x[0]===(mp.aimF||"all"));
+  const hereTxt=!C.here?"現在地が分かりません":C.here.by==="gps"?`📍 ${C.here.town?esc(C.here.town):"GPSの現在地"}`:`📍 ${esc(C.here.town)}（選んだ場所）`;
+  let body="";
+  if(!C.here) body=`<div class="card" style="padding:10px">${GPS_OK?"GPSをオンにするか、":""}「📍 いる場所を選ぶ」で今いる場所を選んでください。</div>`;
+  else { const sec=AIM_T.slice(1).filter(x=>tb[0]==="all"||x[0]===tb[0]);
+    body=sec.map(x=>{ const L=C.areas.filter(a=>a.min>x[2]&&a.min<=x[3]).slice(0,tb[0]==="all"?4:10);
+      return `<div class="sec" style="margin-top:10px">🕒 ${esc(x[1])}</div>${L.length?L.map(a=>`<button class="aimc" data-aim="${esc(a.t)}"><div><b>${esc(townShort(a.t)||a.t)}</b><small class="muted"> ${esc(wardOf(a.t))}</small></div>
+        <div class="aimr"><span>🚕 約${a.min}分・${a.km}km</span><span>乗せられる見込み <b>${Math.round(a.rate*100)}%</b></span><span>平均 <b>${yen(a.avg)}円</b>${a.max>a.avg*1.3?`（最高${yen(a.max)}円）`:""}</span><span class="muted">${a.n}回${a.n<3?"・参考程度":""}</span></div></button>`).join(""):`<div class="muted" style="font-size:calc(12px*var(--fs,1))">この条件で乗せた記録はありません。</div>`}`; }).join(""); }
+  openSheet("🎯 狙う（今いる場所から）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hereTxt}・${hm(C.T||0).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}<br>着いた頃（20分前〜60分後）に、その地域で乗せた記録から出しています。</div>
+    <div style="display:flex;gap:6px;margin:8px 0"><button class="btn sub" id="aimTB" style="flex:1;padding:8px">🕒 ${esc(tb[1])} ▾</button><button class="btn sub" id="aimFB" style="flex:1.3;padding:8px">💴 ${esc(fb[1])} ▾</button></div>${body}
+    <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">時間は直線距離×1.3を平均${NAV_SPEED}km/時で走った目安です。見込み＝着いた頃にその単価のお客を乗せた回数÷その時間に乗務していた日数（同じ曜日の種類・天気・最近の記録を重く）。</div>`,
+    [{label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:()=>{ mp._pickFor="aim"; navPickHere(); }},{label:"閉じる",cls:"ghost"}]);
+  const sh=$("#sheet");
+  sh.querySelector("#aimTB").onclick=()=>pickSheet("何分で行けるところ",AIM_T.map(x=>[x[0],x[1]]),mp.aimT||"all",v=>{ mp.aimT=v; saveAna(); aimSheet(); });
+  sh.querySelector("#aimFB").onclick=()=>pickSheet("狙う単価（1回の料金）",AIM_F.map(x=>[x[0],x[1]]),mp.aimF||"all",v=>{ mp.aimF=v; saveAna(); aimSheet(); });
+  sh.querySelectorAll("[data-aim]").forEach(b=>b.onclick=()=>aimDetail(C,b.dataset.aim));
+}
+// 選んだ地域：着くまでの時間、まっすぐ行く道と、途中で乗せられそうな町を通る道
+function aimDetail(C,t){
+  const a=C.areas.find(x=>x.t===t); if(!a) return;
+  const H=C.here.p, dir=kmLL(H,a.p);
+  const via=C.areas.filter(v=>v.t!==t && v.p && (kmLL(H,v.p)+kmLL(v.p,a.p)-dir)<=Math.max(1.5,dir*0.25) && kmLL(H,v.p)<dir)   // 寄り道が少ない町
+     .sort((x,y)=>y.ev-x.ev).slice(0,3).sort((x,y)=>kmLL(H,x.p)-kmLL(H,y.p));
+  const viaMin=via.length? aimMin([H,...via.map(v=>v.p),a.p].reduce((s,p,i,A)=>i?s+kmLL(A[i-1],p):0,0)) : a.min;
+  const pNone=via.reduce((q,v)=>q*(1-Math.min(0.9,v.rate)),1)*(1-Math.min(0.9,a.rate));
+  const ll=p=>p[0].toFixed(5)+","+p[1].toFixed(5);
+  const g1=`https://www.google.com/maps/dir/?api=1&origin=${ll(H)}&destination=${ll(a.p)}&travelmode=driving`;
+  const g2=g1+(via.length?`&waypoints=${encodeURIComponent(via.map(v=>ll(v.p)).join("|"))}`:"");
+  mp.aim={t, p:a.p, via:via.map(v=>({t:v.t,p:v.p}))};
+  openSheet(`🎯 ${townShort(t)||t} へ`,`<div class="navc" style="--c:#b45309"><div class="navh"><b>${esc(t)}</b></div>
+    <div class="navm">到着まで <b>約${a.min}分</b>（${a.km}km）</div>
+    <div class="muted navr">着いた頃に乗せられる見込み ${Math.round(a.rate*100)}%・平均${yen(a.avg)}円（${a.n}回）</div></div>
+    <div class="sec" style="margin-top:10px">🛣 まっすぐ行く（最短）</div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1))">実際の道順と渋滞はGoogleマップで確かめてください。</div>
+    <a class="btn" href="${g1}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:6px">🗺 Googleマップで最短ルート ↗</a>
+    <div class="sec" style="margin-top:12px">🚕 途中で乗せられそうな町を通る</div>
+    ${via.length?`<div style="line-height:1.7;font-size:calc(13px*var(--fs,1))">${via.map((v,i)=>`${i+1}. <b>${esc(townShort(v.t)||v.t)}</b>（今から約${v.min}分・見込み${Math.round(v.rate*100)}%・平均${yen(v.avg)}円）`).join("<br>")}</div>
+      <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">寄り道は少なめ（合計 約${viaMin}分）。どこかで乗せられる見込みは <b>${Math.round((1-pNone)*100)}%</b>（まっすぐだと${Math.round(Math.min(0.9,a.rate)*100)}%）。</div>
+      <a class="btn sub" href="${g2}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:6px">🗺 途中の町を通るルート ↗</a>`
+     :`<div class="muted">道の途中に、この時間帯に乗せた記録のある町は見つかりませんでした。</div>`}`,
+    [{label:"🗺 この画面の地図に線を出す",fn:()=>{ drawMap(); }},{label:"↩ 一覧へ戻る",cls:"sub",fn:aimSheet},{label:"線を消す",cls:"ghost",fn:()=>{ mp.aim=null; drawMap(); }}]);
+}
+function aimSvg(u){
+  const A=mp.aim; if(!A||!A.p||!gps) return "";
+  const H=(gps.pos&&Date.now()-gps.at<10*60000)?gps.pos:(mp.navHere?navTownPos(navRides())(mp.navHere):null); if(!H) return "";
+  const pts=[H,...A.via.map(v=>v.p),A.p].map(p=>prj(p[0],p[1]));
+  const st=[prj(H[0],H[1]),prj(A.p[0],A.p[1])];
+  return `<g pointer-events="none"><line x1="${st[0][0]}" y1="${st[0][1]}" x2="${st[1][0]}" y2="${st[1][1]}" stroke="#b45309" stroke-width="${u*0.5}" stroke-dasharray="${u*1.2} ${u*0.8}" opacity=".7"/>
+    ${A.via.length?`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="#0e9f6e" stroke-width="${u*0.6}" stroke-linejoin="round" opacity=".85"/>`:""}
+    ${A.via.map(v=>{ const [x,y]=prj(v.p[0],v.p[1]); return `<circle cx="${x}" cy="${y}" r="${u*1.1}" fill="#0e9f6e" stroke="#fff" stroke-width="${u*0.25}"/><text x="${x}" y="${y-u*1.8}" font-size="${u*2.6}" text-anchor="middle" fill="#0e9f6e" stroke="#fff" stroke-width="${u*0.5}" paint-order="stroke" font-weight="700">${esc(townShort(v.t)||v.t)}</text>`; }).join("")}
+    <circle cx="${st[1][0]}" cy="${st[1][1]}" r="${u*1.6}" fill="#b45309" stroke="#fff" stroke-width="${u*0.3}"/><text x="${st[1][0]}" y="${st[1][1]-u*2.4}" font-size="${u*3}" text-anchor="middle" fill="#b45309" stroke="#fff" stroke-width="${u*0.6}" paint-order="stroke" font-weight="800">🎯 ${esc(townShort(A.t)||A.t)}</text></g>`;
+}
+$("#bizAim").onclick=e=>{ e.stopPropagation(); aimSheet(); };
+["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizAim").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizNav").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 $("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizHnd").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
