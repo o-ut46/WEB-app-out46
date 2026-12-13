@@ -557,7 +557,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="mapclock play-only"><div id="mapCDate">--/--</div><b id="mapClock">--:--:--</b><div><span id="mapState"></span>　<span id="mapElapsed"></span></div></div>
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
-      <button class="hndpop navpop biz-only" id="bizNav" type="button">🧭 次どこ？</button>
+      <button class="hndpop navpop biz-only" id="bizNav" type="button">🤖 お任せ</button>
       <button class="hndpop navpop aimpop biz-only" id="bizAim" type="button">🎯 狙う</button>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
@@ -4193,8 +4193,8 @@ map:["地図",`
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
 <h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
-<h3>🧭 次どこ？（営業ナビ）</h3><ul>
-<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「次どこ？」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li><li><b>🤖 お任せ</b>（🎯狙うの一番上）：今の売上（税込）と目標（初めは15万円）、出庫・帰庫、これから取る休憩を入れると、あといくら・1時間あたりの必要なペース・いつもどおりなら届くかを出します。休憩はいつも売上が少ない時間に入れる案と、自分の日報での「休憩の長さと売上」の表も出します。足りないときは高単価の地域を出します。「🤖 AIに作戦を聞く」で文章の作戦も出せます（マッキー版）。出庫・帰庫は設定にも残ります。</li>
+<h3>🤖 お任せ・🎯 狙う（営業ナビ）</h3><ul>
+<li>営業モードの地図の左下「🤖 お任せ」→「🧭 これから90分の詳しい分析」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「お任せ」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li><li><b>🤖 お任せ</b>（営業モードの地図の左下。🎯狙うの一番上からも開けます）：今の売上（税込）と目標（初めは15万円）、出庫・帰庫、これから取る休憩を入れると、あといくら・1時間あたりの必要なペース・いつもどおりなら届くかを出します。休憩はいつも売上が少ない時間に入れる案と、自分の日報での「休憩の長さと売上」の表も出します。足りないときは高単価の地域を出します。「🤖 AIに作戦を聞く」で文章の作戦も出せます（マッキー版）。出庫・帰庫は設定にも残ります。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
 <li><b>🔁 この辺りで降ろした後</b>：今いる辺りで今の時間帯に降ろした後、次のお客さんまでの時間（中央値）、近くで乗せられた割合、次に乗せた場所を出します。</li>
 <li><b>⏱ これからの稼ぎどき</b>：これから6時間の、時間ごとの1乗務あたり売上（同じ曜日の種類）。いちばん多い時間を枠で囲みます。</li>
@@ -4213,7 +4213,7 @@ ev:["イベント",`
 <li>年・月・時間帯で絞り込めます。「今日」で今日に戻ります。</li>
 <li>各イベントの下に、<b>🌐 公式サイト</b>（そのイベント・アーティスト・主催者の公式サイト、または会場・チケットサイトのそのイベントのページ）と、<b>🔗 情報元</b>（取り込んだ一覧ページ）を出します。公式サイトが見つからないイベントは情報元だけです。それぞれタップで開きます。カードのほかの所をタップすると、公式サイト（なければ情報元）を開きます。</li></ul>
 <h3>情報元</h3><ul><li>会場の公式サイト（東京ドーム・ビッグサイト・国際フォーラム・有明アリーナ・Zeppなど）、イープラス、ウォーカープラス、各リーグの公式日程（Jリーグ・NPB・リーグワン・Bリーグ・SVリーグ・日本相撲協会）、東京都港湾局（客船）、屋形船・水上バスの公式サイト。</li></ul>
-<h3>中止・日程変更</h3><ul><li>情報元に「中止」「延期」と出たイベントは消さずに、<b style="color:#dc2626">中止</b>・<b style="color:#dc2626">延期</b>の印を付けて、その日のリストの<b>最後</b>にまとめて出します。</li><li>同じ名前・同じ会場で日付が変わったものは<b style="color:#d97706">日程変更</b>の印と、もとの日付を出し、新しい日付のリストに入れます。</li><li>前回まで載っていたのに情報元から消えたものは「情報元に見当たらない」として最後に残します（中止かどうかは未確認）。</li><li>中止などのイベントは、営業ナビ（🧭 次どこ？）には入れません。</li></ul><h3>更新のタイミング</h3><div class="upd"><b>毎週火曜の12時ごろ</b>に自動で取り込みます（GitHubの自動処理のため、数十分〜数時間遅れることがあります）。開始・終了時刻が未発表のものは「未発表」と出ます。<br>右上の<b>🔎</b>で、羽田・電車・イベントをまとめてAIに聞けます（マッキー版）。</div>`],
+<h3>中止・日程変更</h3><ul><li>情報元に「中止」「延期」と出たイベントは消さずに、<b style="color:#dc2626">中止</b>・<b style="color:#dc2626">延期</b>の印を付けて、その日のリストの<b>最後</b>にまとめて出します。</li><li>同じ名前・同じ会場で日付が変わったものは<b style="color:#d97706">日程変更</b>の印と、もとの日付を出し、新しい日付のリストに入れます。</li><li>前回まで載っていたのに情報元から消えたものは「情報元に見当たらない」として最後に残します（中止かどうかは未確認）。</li><li>中止などのイベントは、営業ナビ（🤖 お任せ・🎯 狙う）には入れません。</li></ul><h3>更新のタイミング</h3><div class="upd"><b>毎週火曜の12時ごろ</b>に自動で取り込みます（GitHubの自動処理のため、数十分〜数時間遅れることがあります）。開始・終了時刻が未発表のものは「未発表」と出ます。<br>右上の<b>🔎</b>で、羽田・電車・イベントをまとめてAIに聞けます（マッキー版）。</div>`],
 hnd:["羽田",`
 <h3>できること</h3><ul>
 <li>羽田空港の到着便を、左に国内線・右に国際線で並べて見られます。</li>
@@ -4815,7 +4815,7 @@ function navShow(C){
   const hrHtml=`<div class="sec" style="margin-top:12px">⏱ これからの稼ぎどき（${C.dtNow==="hol"?"土日祝":"平日"}・1乗務あたり）</div>
     <div class="navhr">${hr.map(o=>`<div class="${best&&o===best?"on":""}"><small>${o.h}時台</small><b>${o.yen!=null?yen(o.yen)+"円":"—"}</b><small>${o.n!=null?o.n+"回":""}</small></div>`).join("")}</div>`;
   const wxTxt=C.wxNow?NAV_WX[C.wxNow]:"天気不明";
-  openSheet("🧭 次どこ？",
+  openSheet("🧭 これから90分の詳しい分析",
     `<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hm(C.T).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}・${wxTxt}${mp.navWx&&mp.navWx!=="auto"?"（選んだ天気）":""}　${hereTxt}</div>
      <div class="sec" style="margin-top:8px">これから90分で行くと良いエリア</div>
      ${top.length?top.map(card).join(""):`<div class="muted">この時間帯に乗せた記録がまだありません。</div>`}
@@ -4864,7 +4864,7 @@ ${JSON.stringify(S)}`;
   }catch(e){ if($("#navAi")) $("#navAi").innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">AIに聞けませんでした${e&&e.code==="rate_limited"?"（混み合っています。少し待ってください）":""}。</div>`; }
 }
 if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
-$("#bizNav").onclick=e=>{ e.stopPropagation(); navSheet(); };
+$("#bizNav").onclick=e=>{ e.stopPropagation(); omakaseSheet(); };
 /* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
 function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
 function shiftSet(o){ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
@@ -4921,7 +4921,7 @@ function omakaseSheet(){
       <label class="f">帰庫<input type="time" id="omRet" value="${esc(sh.ret)}"></label>
       <label class="f" style="grid-column:1/-1">これから取る休憩（分）<input type="number" inputmode="numeric" id="omBrk" value="${esc(M.brk??60)}"></label></div>
     <div id="omOut" style="margin-top:10px"></div>`,
-    [{label:"🧮 計算する",keep:true,fn:omkRun},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"閉じる",cls:"ghost"}]);
+    [{label:"🧮 計算する",keep:true,fn:omkRun},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
 }
 async function omkRun(ai){
   const v=id=>$("#"+id)?$("#"+id).value:""; const cur=+v("omCur")||0, goal=+v("omGoal")||150000, brk=Math.max(0,+v("omBrk")||0);
@@ -5001,7 +5001,7 @@ function aimSheet(){
       return `<div class="sec" style="margin-top:10px">🕒 ${esc(x[1])}</div>${L.length?L.map(a=>`<button class="aimc" data-aim="${esc(a.t)}"><div><b>${esc(townShort(a.t)||a.t)}</b><small class="muted"> ${esc(wardOf(a.t))}</small></div>
         <div class="aimr"><span>🚕 約${a.min}分・${a.km}km</span><span>乗せられる見込み <b>${Math.round(a.rate*100)}%</b></span><span>平均 <b>${yen(a.avg)}円</b>${a.max>a.avg*1.3?`（最高${yen(a.max)}円）`:""}</span><span class="muted">${a.n}回${a.n<3?"・参考程度":""}</span></div></button>`).join(""):`<div class="muted" style="font-size:calc(12px*var(--fs,1))">この条件で乗せた記録はありません。</div>`}`; }).join(""); }
   openSheet("🎯 狙う（今いる場所から）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hereTxt}・${hm(C.T||0).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}<br>着いた頃（20分前〜60分後）に、その地域で乗せた記録から出しています。</div>
-    <button class="btn" id="aimOmk" style="width:100%;margin-top:8px;padding:10px;background:#7c3aed">🤖 お任せ（目標 税込15万円に近づける）</button>
+    <button class="btn" id="aimOmk" style="width:100%;margin-top:8px;padding:10px;background:#0f6e5c">🤖 お任せ（目標 税込15万円に近づける）</button>
     <div style="display:flex;gap:6px;margin:8px 0"><button class="btn sub" id="aimTB" style="flex:1;padding:8px">🕒 ${esc(tb[1])} ▾</button><button class="btn sub" id="aimFB" style="flex:1.3;padding:8px">💴 ${esc(fb[1])} ▾</button></div>${body}
     <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">時間は直線距離×1.3を平均${NAV_SPEED}km/時で走った目安です。見込み＝着いた頃にその単価のお客を乗せた回数÷その時間に乗務していた日数（同じ曜日の種類・天気・最近の記録を重く）。</div>`,
     [{label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:()=>{ mp._pickFor="aim"; navPickHere(); }},{label:"閉じる",cls:"ghost"}]);
