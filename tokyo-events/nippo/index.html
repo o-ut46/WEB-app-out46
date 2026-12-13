@@ -5314,7 +5314,7 @@ function trnRender(){
     const bad=F.filter(x=>trCls(x.status||"")<2).length;
     info.innerHTML=`京急線・成田エクスプレス・新幹線の全路線（平常のものも）・${when}。${bad?`<b>${bad}路線</b>に遅れ・見合わせなどの情報あり。`:"いまはすべて平常どおりです。"}`;
     let h="", g="";
-    for(const it of F){ if(it.group!==g){ g=it.group; h+=`<div class="trgh">${g==="京急線"?"🚃":g==="新幹線"?"🚄":"✈"} ${esc(g)}</div>`; } h+=trCard(it,"f"+F.indexOf(it),!!it.posted&&trCls(it.status||"")<2); }
+    for(const it of F){ if(it.group!==g){ g=it.group; h+=`<div class="trgh">${g==="京急線"?"🚃":g==="新幹線"?"🚄":"✈"} ${esc(g)}${g==="成田エクスプレス"?`<span class="muted" style="font-weight:400;font-size:calc(11px*var(--fs,1))">（走る路線の情報）</span>`:""}</div>`; } h+=trCard(it,"f"+F.indexOf(it),!!it.posted&&trCls(it.status||"")<2); }
     box.innerHTML=h; trBind(box,F); return;
   }
   const L=(D.items||[]).filter(trMatch);
@@ -5449,13 +5449,13 @@ function ktTrn(){
   const D=tr.data; if(!D) return;
   const now=Date.now()/60000; if(now-hdMin(D.updated)>150) return;
   const seen=ktSeen(), L=[], ids=new Set();
-  for(const it of [...(D.focus||[]),...(D.items||[])]){ const c=trCls(it.status||""); if(c>1||ids.has(it.id)) continue; ids.add(it.id);
+  for(const it of [...(D.focus||[]),...(D.items||[])]){ const c=trCls(it.status||""); if(c===2||ids.has(it.id)) continue; ids.add(it.id);
     const key=`t:${it.id}:${it.posted||it.status}`; if(seen[key]) continue;
     L.push({key,c,row:`<b>${esc(it.status||"情報")}</b> ${esc(it.line)}${it.company?`（${esc(it.company)}）`:""}<br><span style="color:#444">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,"").slice(0,70))}</span>`}); }
   if(!L.length) return;
   L.sort((a,b)=>a.c-b.c); ktMark(L.map(x=>x.key));
   const s=L.filter(x=>x.c===0).length, d=L.length-s;
-  const title=`🚃 電車 ${s?`見合わせ ${s}路線`:""}${s&&d?"・":""}${d?`遅延 ${d}路線`:""}`;
+  const title=`🚃 電車 ${s?`見合わせ ${s}路線`:""}${s&&d?"・":""}${d?`遅延など ${d}路線`:""}`;
   ktShow("tr",title,L.slice(0,8).map(x=>x.row),Math.max(0,L.length-8));
   ktNotify("速報 "+title, L.slice(0,4).map(x=>x.row.replace(/<br>/g," ").replace(/<[^>]+>/g,"")).join("\n"), "kt-tr");
 }

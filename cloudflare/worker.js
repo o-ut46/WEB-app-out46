@@ -8,7 +8,7 @@
 //   /info  … 「かいタク役立ち情報」に、招待コード（1コード1台）を確かめてから、イベント・羽田・電車を返す（KVの「LOC」）
 //   /admin … 招待コードの発行・停止・端末のやり直し（かいタクマップGitHub版の設定から、管理キーを持つ人だけ）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-13f";
+const VERSION = "2026-12-13g";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -392,11 +392,11 @@ async function trains() {
   const seen = new Map();
   for (const pg of pages) for (const lk of pg.matchAll(/href="(?:https:\/\/transit\.yahoo\.co\.jp)?\/diainfo\/(\d+\/\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
     const id = lk[1], name = text(lk[2]), comp = company[id] || "";
-    const g = name.includes("新幹線") ? "新幹線" : name.includes("成田エクスプレス") ? "成田エクスプレス" : (/京急|京浜急行/.test(comp) || name.includes("京急")) ? "京急線" : "";
+    const g = name.includes("新幹線") ? "新幹線" : (name.includes("成田エクスプレス") || name.startsWith("成田線[千葉") || (name.includes("総武") && name.includes("快速")) || name === "横須賀線") ? "成田エクスプレス" : (/京急|京浜急行/.test(comp) || name.includes("京急")) ? "京急線" : "";
     if (g && name && name.length < 30 && !seen.has(id)) seen.set(id, { group: g, id, line: name, company: comp, status: "", url: `${YBASE}/diainfo/${id}` });
   }
   const GO = { "京急線": 0, "成田エクスプレス": 1, "新幹線": 2 };
-  const focus = [...seen.values()].slice(0, 22).sort((x, y) => (GO[x.group] - GO[y.group]) || x.id.localeCompare(y.id, "en", { numeric: true }));
+  const focus = [...seen.values()].slice(0, 22).sort((x, y) => (GO[x.group] - GO[y.group]) || (+x.id.split("/")[0] - +y.id.split("/")[0]));
   // 各路線の詳しい内容（掲載時刻つき）。サブリクエストの上限（50）があるので、まとめの分を引いた数まで
   await Promise.all([...items.slice(0, Math.max(5, 46 - focus.length)), ...focus].map(detail));
   items.sort((x, y) => (y.posted || "").localeCompare(x.posted || ""));

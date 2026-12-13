@@ -26,7 +26,8 @@ def text(s):
 
 def group_of(line, comp):
     if "新幹線" in line: return "新幹線"
-    if "成田エクスプレス" in line: return "成田エクスプレス"
+    # 成田エクスプレスはYahoo!に単独のページがないので、走る路線（成田線［千葉〜成田空港］・総武快速線・横須賀線）で見る
+    if "成田エクスプレス" in line or line.startswith("成田線[千葉") or ("総武" in line and "快速" in line) or line == "横須賀線": return "成田エクスプレス"
     if "京急" in comp or "京浜急行" in comp or "京急" in line: return "京急線"
     return ""
 
@@ -60,7 +61,7 @@ def focus_lines(page, company, now):
     for it in out:
         try: detail(it, now)
         except Exception as e: print("focus detail failed", it["url"], e, file=sys.stderr)
-    out.sort(key=lambda x: (GORDER.get(x["group"], 9), x["id"]))
+    out.sort(key=lambda x: (GORDER.get(x["group"], 9), [int(n) for n in x["id"].split("/")]))
     return out
 
 def main():
