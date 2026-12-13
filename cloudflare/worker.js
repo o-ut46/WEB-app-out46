@@ -4,8 +4,9 @@
 //   /train … 関東の電車の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）
 //   /mcp   … 上の2つを、Claudeの「コネクタ」として返す入口（マッキー版から使う）
 //   /loc   … GitHub版のGPSの現在地を、合言葉（共有コード）ごとに預かる（KVの「LOC」が必要。6時間で消える）
+//   /sync  … 日報と設定（同期コード）を共有コードごとに預かり、GitHub版とマッキー版で自動で受け渡す（KVの「LOC」）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-13";
+const VERSION = "2026-12-13b";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -20,8 +21,9 @@ export default {
     const kind = url.pathname.replace(/\/+$/, "").split("/").pop();
     if (kind === "mcp") return mcp(request, ctx, cors, env);
     if (kind === "loc") return locPost(request, env, cors);
+    if (kind === "sync") return syncHttp(request, env, cors, url);
     if (!["hnd", "train"].includes(kind))
-      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp", "/loc"], loc: !!(env && env.LOC) }, cors, 0);
+      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp", "/loc", "/sync"], loc: !!(env && env.LOC) }, cors, 0);
     try {
       const { res } = await getData(kind, url.searchParams.get("fresh") === "1", ctx);
       const r = new Response(res.body, res); Object.entries(cors).forEach(([k, v]) => r.headers.set(k, v)); return r;
@@ -62,7 +64,45 @@ const TOOLS = [
     description: "かいタクマップのGitHub版が送った、最新のGPSの現在地（緯度・経度・精度・向き・時刻）を、共有コードで返す。",
     inputSchema: { type: "object", properties: { code: { type: "string", description: "共有コード（16文字以上）" } }, required: ["code"], additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name: "sync_get", title: "預けた日報を読む",
+    description: "かいタクマップの日報と設定（同期コード）を、共有コードで読む。since（前回読んだ時刻）より新しいものがなければ、新しいものはないと返す。",
+    inputSchema: { type: "object", properties: { code: { type: "string" }, since: { type: "string" } }, required: ["code"], additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name: "sync_put", title: "日報を預ける",
+    description: "かいタクマップの日報と設定（同期コード）を、共有コードで預ける（前のものと置き換え）。",
+    inputSchema: { type: "object", properties: { code: { type: "string" }, payload: { type: "string" }, at: { type: "string" }, from: { type: "string" } }, required: ["code", "payload", "at"], additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
 ];
+// 日報と設定（同期コードの文字）を、共有コードごとに預かる。いちばん新しいもの1つだけを置く
+const SYNC_MAX = 20 * 1024 * 1024;
+async function syncPut(env, b) {
+  if (!env || !env.LOC) throw new Error("KVの「LOC」がつながっていません（Cloudflareの設定）");
+  if (!codeOk(b.code)) throw new Error("共有コードが正しくありません");
+  if (typeof b.payload !== "string" || !b.payload.startsWith("KTMSYNC")) throw new Error("同期コードの形が違います");
+  if (b.payload.length > SYNC_MAX) throw new Error("大きすぎます");
+  const at = typeof b.at === "string" ? b.at.slice(0, 40) : new Date().toISOString();
+  const cur = await env.LOC.get("syncat:" + b.code);
+  if (cur && cur > at) return { ok: true, skipped: true, at: cur };       // もっと新しいものがあるときは置き換えない
+  await env.LOC.put("sync:" + b.code, JSON.stringify({ at, from: String(b.from || "").slice(0, 20), payload: b.payload }));
+  await env.LOC.put("syncat:" + b.code, at);
+  return { ok: true, at };
+}
+async function syncGet(env, code, since) {
+  if (!env || !env.LOC) throw new Error("KVの「LOC」がつながっていません（Cloudflareの設定）");
+  if (!codeOk(code)) throw new Error("共有コードが正しくありません");
+  const at = await env.LOC.get("syncat:" + code);
+  if (!at) return { found: false };
+  if (since && at <= since) return { found: true, fresh: false, at };
+  const v = JSON.parse(await env.LOC.get("sync:" + code) || "null");
+  if (!v) return { found: false };
+  return { found: true, fresh: true, ...v };
+}
+async function syncHttp(request, env, cors, url) {
+  try {
+    if (request.method === "POST") { const b = await request.json(); return json(await syncPut(env, b), cors, 0); }
+    return json(await syncGet(env, url.searchParams.get("code"), url.searchParams.get("since") || ""), cors, 0);
+  } catch (e) { return json({ error: String(e && e.message || e) }, cors, 0, 400); }
+}
 // GitHub版の現在地を預かる。共有コードは16〜64文字の英数字。位置は6時間で自動的に消える
 const LOC_TTL = 6 * 3600;
 const codeOk = c => typeof c === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(c);
@@ -95,11 +135,17 @@ async function mcp(request, ctx, cors, env) {
         return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "kaitaku-relay", title: "かいタクマップ中継", version: VERSION },
-          instructions: "羽田空港の到着便と関東の電車の運行情報、かいタクマップGitHub版が送った現在地（共有コードが必要）を返す、読むだけのコネクタです。" });
+          instructions: "羽田空港の到着便と関東の電車の運行情報、かいタクマップGitHub版が送った現在地を返し、かいタクマップの日報を共有コードごとに預かって受け渡すコネクタです（共有コードが必要）。" });
       case "ping": return ok({});
       case "tools/list": return ok({ tools: TOOLS });
       case "tools/call": {
         const name = m.params && m.params.name, kind = name === "haneda_arrivals" ? "hnd" : name === "train_status" ? "train" : null;
+        if (name === "sync_get" || name === "sync_put") {
+          const a = m.params.arguments || {};
+          try { const data = name === "sync_get" ? await syncGet(env, a.code, a.since || "") : await syncPut(env, a);
+            return ok({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, isError: false }); }
+          catch (e) { return ok({ content: [{ type: "text", text: String(e && e.message || e) }], isError: true }); }
+        }
         if (name === "my_location") {
           try { const data = await locGet(env, m.params.arguments && m.params.arguments.code);
             return ok({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, isError: false }); }
