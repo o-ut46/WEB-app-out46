@@ -345,6 +345,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .etag.st-stop{background:#dc2626!important;color:#fff!important}.etag.st-chg{background:#d97706!important;color:#fff!important}
 .aimc{display:block;width:100%;text-align:left;border:1px solid var(--line2);border-left:5px solid #b45309;border-radius:10px;background:var(--field);color:var(--ink);padding:8px 10px;margin:4px 0;font-size:calc(14px*var(--fs,1))}
 .aimc .aimr{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:calc(12px*var(--fs,1));margin-top:2px}
+details.tlife{border:1px solid var(--line2);border-radius:10px;background:var(--field);margin:4px 0;padding:0 10px}
+details.tlife summary{padding:10px 0;font-weight:700;cursor:pointer;list-style:none}details.tlife summary::before{content:"▸ ";color:var(--sub)}details.tlife[open] summary::before{content:"▾ "}
+details.tlife>div{padding:0 0 10px;line-height:1.7;font-size:calc(13px*var(--fs,1))}
 .lv-bot{flex:none;display:flex;gap:2px;background:var(--field);border-top:1px solid var(--line);padding:0 4px env(safe-area-inset-bottom);box-shadow:0 -2px 8px rgba(0,0,0,.05)}
 .lv-bot .t3.ag{flex:.75;min-width:0}
 .lv-bot .t3{white-space:nowrap;font-size:calc(13px*min(var(--fs,1),1.1))!important}
@@ -2516,7 +2519,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_LS=["out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
 const PREF_AT="out-nippo-prefs-at";
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
@@ -2596,6 +2599,12 @@ function openSettings(){
     ${/\.github\.io$/.test(location.hostname)?"":`<h3 style="margin-top:0">読み取りの精度（Claude）</h3>
     <div class="setrow">${tierBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
+    <h3>🕒 出庫・帰庫の時刻</h3>
+    <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
+    <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
+    <h3>📚 タクライフまとめ</h3>
+    <div class="muted" style="margin-bottom:6px;line-height:1.6">売上を上げることにつながる話だけを、ウェブの記事・公的資料からまとめました。押すと開きます。</div>
+    ${takuLifeHtml()}
     <h3>保存先</h3>
     <div class="setrow">${storeBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
@@ -2634,6 +2643,7 @@ function openSettings(){
   box.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); openSettings(); if(typeof renderList==="function"&&!$("#v-list").hidden) renderList(); });
   box.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); openSettings(); });
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
+  { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
     await switchStore(to); openSettings();
@@ -4184,7 +4194,7 @@ map:["地図",`
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
 <h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🧭 次どこ？（営業ナビ）</h3><ul>
-<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「次どこ？」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li>
+<li>営業モードの地図の左下「🧭 次どこ？」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「次どこ？」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li><li><b>🤖 お任せ</b>（🎯狙うの一番上）：今の売上（税込）と目標（初めは15万円）、出庫・帰庫、これから取る休憩を入れると、あといくら・1時間あたりの必要なペース・いつもどおりなら届くかを出します。休憩はいつも売上が少ない時間に入れる案と、自分の日報での「休憩の長さと売上」の表も出します。足りないときは高単価の地域を出します。「🤖 AIに作戦を聞く」で文章の作戦も出せます（マッキー版）。出庫・帰庫は設定にも残ります。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
 <li><b>🔁 この辺りで降ろした後</b>：今いる辺りで今の時間帯に降ろした後、次のお客さんまでの時間（中央値）、近くで乗せられた割合、次に乗せた場所を出します。</li>
 <li><b>⏱ これからの稼ぎどき</b>：これから6時間の、時間ごとの1乗務あたり売上（同じ曜日の種類）。いちばん多い時間を枠で囲みます。</li>
@@ -4855,6 +4865,103 @@ ${JSON.stringify(S)}`;
 }
 if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
 $("#bizNav").onclick=e=>{ e.stopPropagation(); navSheet(); };
+/* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
+function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
+function shiftSet(o){ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
+/* ---------- 📚 タクライフまとめ（売上を上げることにつながる話だけ。出典つき） ---------- */
+const TAKU_LIFE=[
+ ["駅待ちより「流し」を重視する","ターミナル駅の乗り場は確実に乗せられる一方、待ち時間が長く、最寄り駅から自宅までの短距離になりやすい。用事のあった場所から自宅へ帰る流しのお客は長距離になりやすい。時間帯とエリアを意識して流すと、長距離のお客に当たる確率を上げられる。","くるまのニュース","https://kuruma-news.jp/post/553103/2"],
+ ["情報を集めて先回りする","電車の遅延や、プロ野球の延長戦などは長距離のお客が出るきっかけになる。稼ぐ運転手は情報収集を欠かさない。→ このアプリの「電車」「イベント」「🔎 AI検索」で確かめられます。","くるまのニュース","https://kuruma-news.jp/post/553103/2"],
+ ["稼ぎやすいタイミングを狙う","金・土の夜（飲み会帰り）、雨の日（ふだん歩く距離でも乗る）、終電後の深夜1時以降（長距離が増える）は売上を上げやすい。駅の乗り場は需要が安定しているが、回転の見極めが大事。","マネーフォワード クラウド","https://biz.moneyforward.com/establish/basic/?p=86374"],
+ ["自分の売上データで「鳴る場所・時間」を知る","走ったルートや時間帯ごとの売上を振り返り、どのエリアがどの時間に鳴りやすいかをデータで分析し続けることが、上位の運転手になる鍵とされる。→ このアプリの集計・解析モード・🎯狙うがこれにあたります。","マネーフォワード クラウド","https://biz.moneyforward.com/establish/basic/?p=86374"],
+ ["空車の深夜は「推奨の目的地」へ動く","都内のタクシーの走行データから、深夜に主要駅の乗り場へ向かう移動時間と待ち時間を考えて目的地を選ぶ研究では、売上がない深夜の車が推奨の目的地へ向かって乗せられた場合、ひと月で最大約19.5%の売上増が見込めると試算された。","情報処理学会論文誌（2021）","https://ipsj.ixsq.nii.ac.jp/record/212236/files/IPSJ-TOM1403011.pdf"],
+ ["休憩は「配車アプリが鳴りやすい場所」で取る","配車アプリの普及で、時間帯ごとに配車の依頼が出やすい地域で休憩を取るなど、待つ時間も営業につなげている運転手が多い。アプリ配車は迎車料金の分も売上になる。","WEB CARTOP（carview!）","https://carview.yahoo.co.jp/news/detail/87bde5b7db40542db7a43e25667e8469d95ad530/"],
+ ["訪日客（インバウンド）の長距離","訪日外国人の需要は長距離の利用も多く、外せないとされる。","WEB CARTOP（carview!）","https://carview.yahoo.co.jp/news/detail/87bde5b7db40542db7a43e25667e8469d95ad530/"],
+ ["固定客・予約客をつくる","予約客をしっかり持っている運転手は、景気が悪いときでも売上を保ちやすい。月1回程度使う顧客が50人を超える例もある。","ニューズウィーク日本版","https://www.newsweekjapan.jp/articles/-/40505?page=2"],
+ ["運賃の改定を知っておく","2026年4月20日から、23区と武蔵野市・三鷹市では初乗りが1.0kmで500円、加算が232mごとに100円になった（実質の値上げ）。","WEB CARTOP（carview!）","https://carview.yahoo.co.jp/news/detail/87bde5b7db40542db7a43e25667e8469d95ad530/?mode=top"],
+ ["大きな乗り場の「同時乗車」を知っておく","東京駅八重洲口では5台同時乗車が2025年2月17日から本格運用、新宿駅西口地下前では2台同時乗車への協力をお願いしている。乗り場の回転が速くなっている。","東京ハイヤー・タクシー協会 白書2025","https://taxi-tokyo.or.jp/assets/pdf/datalibrary/hakusyo2025all.pdf"],
+ ["仲間との情報交換","SNSで「狙い目」の場所を知らせ合うことで、それまで行かなかったエリアにも行くようになり売上が上がったという運転手の例がある。LINEのオープンチャットは参加者しか中身を読めないため、ここには内容を入れていません。","ITmedia NEWS","https://www.itmedia.co.jp/news/article/1308/09/1130809025/"],
+ ["拘束時間・休憩のルールは守る","タクシー運転者の拘束時間・休息期間などは「改善基準告示」で決まっています（2024年4月に改正）。売上を追うときも、この範囲の中で休憩の取り方を工夫します。","厚生労働省 学習テキスト","https://driver-roudou-jikan.mhlw.go.jp/pdf/ltxt-taxi.pdf"],
+];
+function takuLifeHtml(){ return TAKU_LIFE.map(([t,b,src,u])=>`<details class="tlife"><summary>${esc(t)}</summary><div>${esc(b)}<div class="muted" style="margin-top:4px;font-size:calc(11px*var(--fs,1))">出典：<a href="${u}" target="_blank" rel="noopener">${esc(src)}</a></div></div></details>`).join("")+`<div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:6px">2026年12月にまとめた内容です。</div>`; }
+/* ---------- 🤖 お任せ：目標（税込15万円）に向けて、今の売上と残り時間から作戦を立てる ---------- */
+function omkBreakStats(){
+  // 自分の日報：休憩の長さごとの売上（税込）と、休憩を除いた1時間あたり
+  const B=[[0,60,"1時間未満"],[60,120,"1〜2時間"],[120,180,"2〜3時間"],[180,240,"3〜4時間"],[240,9999,"4時間以上"]].map(b=>({b,n:0,s:0,w:0}));
+  for(const d of Object.keys(reports).filter(byName)){ const r=reports[d], S=summarize(r); if(!S||S.bind==null||S.bind<300) continue;
+    const sales=r.salesInc||S.fare; if(!sales) continue; const g=B.find(x=>S.breakMin>=x.b[0]&&S.breakMin<x.b[1]); g.n++; g.s+=sales; g.w+=Math.max(1,S.work||S.bind); }
+  return B.filter(x=>x.n).map(x=>({label:x.b[2],n:x.n,avg:Math.round(x.s/x.n),perH:Math.round(x.s/x.w*60)}));
+}
+function omkCalc(cur,goal,brk){
+  const sh=shiftGet(), now=new Date(), T=now.getHours()*60+now.getMinutes();
+  const ret=tmin(sh.ret), dep=tmin(sh.dep); if(ret==null) return null;
+  let left=((ret-T)%1440+1440)%1440; if(dep!=null){ const fromDep=((T-dep)%1440+1440)%1440, dur=((ret-dep)%1440+1440)%1440||1440; if(fromDep>dur) left=0; }
+  const dtNow=navDayType(bizToday());
+  // 時間ごとの1乗務あたり売上（同じ曜日の種類、その時間に乗務していた日だけ）
+  const hrs=[]; for(let k=0;k*60<left;k++){ const h=(Math.floor(T/60)+k)%24, part=Math.min(60,left-k*60)/60; let f=0,sh2=0,n=0;
+    for(const d of Object.keys(reports).filter(byName)){ const r=reports[d]; if(navDayType(d)!==dtNow||!navCovers(r,h*60+30)) continue; sh2++;
+      for(const x of r.rides||[]){ const m=tmin(x.on); if(m!=null&&Math.floor(m/60)===h){ f+=+x.fare||0; n++; } } }
+    hrs.push({h,part,yen:sh2?f/sh2:0,n:sh2?n/sh2:0,days:sh2}); }
+  const need=Math.max(0,goal-cur);
+  // 休憩は、売上が少ない時間に入れる
+  let rest=brk; const order=hrs.map((o,i)=>i).sort((a,b)=>hrs[a].yen-hrs[b].yen); const brkAt=[];
+  for(const i of order){ if(rest<=0) break; const take=Math.min(rest,hrs[i].part*60); hrs[i].brk=take; rest-=take; brkAt.push(hrs[i].h); }
+  const exp=Math.round(hrs.reduce((s,o)=>s+o.yen*(o.part-(o.brk||0)/60),0));
+  const workMin=Math.max(0,left-brk), perH=workMin?Math.round(need/(workMin/60)):null;
+  const histPerH=workMin?Math.round(exp/(workMin/60)):null;
+  return {sh,left,hrs,need,exp,workMin,perH,histPerH,brkAt:brkAt.sort((a,b)=>a-b),dtNow};
+}
+function omakaseSheet(){
+  const sh=shiftGet(), M=JSON.parse(localStorage.getItem("out-nippo-omk")||"{}");
+  openSheet("🤖 お任せ（目標に近づける）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin-bottom:6px">今の売上と残りの時間から、目標に届くための作戦を立てます。数字は自分の日報（同じ曜日の種類）から出します。</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label class="f">今の売上（税込・円）<input type="number" inputmode="numeric" id="omCur" value="${esc(M.cur??"")}" placeholder="例 52000"></label>
+      <label class="f">目標（税込・円）<input type="number" inputmode="numeric" id="omGoal" value="${esc(M.goal??150000)}"></label>
+      <label class="f">出庫<input type="time" id="omDep" value="${esc(sh.dep)}"></label>
+      <label class="f">帰庫<input type="time" id="omRet" value="${esc(sh.ret)}"></label>
+      <label class="f" style="grid-column:1/-1">これから取る休憩（分）<input type="number" inputmode="numeric" id="omBrk" value="${esc(M.brk??60)}"></label></div>
+    <div id="omOut" style="margin-top:10px"></div>`,
+    [{label:"🧮 計算する",keep:true,fn:omkRun},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"閉じる",cls:"ghost"}]);
+}
+async function omkRun(ai){
+  const v=id=>$("#"+id)?$("#"+id).value:""; const cur=+v("omCur")||0, goal=+v("omGoal")||150000, brk=Math.max(0,+v("omBrk")||0);
+  shiftSet({dep:v("omDep"),ret:v("omRet")}); try{ localStorage.setItem("out-nippo-omk",JSON.stringify({cur,goal,brk,at:Date.now()})); }catch(e){}
+  const C=omkCalc(cur,goal,brk), out=$("#omOut"); if(!out) return;
+  if(!C){ out.innerHTML=`<div class="muted">帰庫の時刻を入れてください。</div>`; return; }
+  if(C.left<=0){ out.innerHTML=`<div class="muted">帰庫の時刻を過ぎています。出庫・帰庫の時刻を確かめてください。</div>`; return; }
+  const gap=C.exp-C.need, ok=gap>=0;
+  const A=aimCalc(); const prevF=mp.aimF; if(!ok){ mp.aimF="high"; } const H=ok?A.areas:aimCalc().areas; mp.aimF=prevF;
+  const top=(H||[]).filter(a=>a.min<=30).slice(0,3);
+  const BS=omkBreakStats(), bestB=BS.slice().sort((a,b)=>b.avg-a.avg)[0];
+  out.innerHTML=`<div class="navc" style="--c:${ok?"#0e9f6e":"#dc2626"}"><div class="navh"><b>あと ${yen(C.need)}円</b><small class="muted">残り ${hm(C.left)}（休憩${brk}分を除くと ${hm(C.workMin)}）</small></div>
+     <div class="navm">必要なペース <b>1時間 ${yen(C.perH||0)}円</b></div>
+     <div class="muted navr">いつもどおりなら残りで約${yen(C.exp)}円（1時間${yen(C.histPerH||0)}円）→ ${ok?`<b style="color:#0e9f6e">目標に届く見込み（${yen(gap)}円の余裕）</b>`:`<b style="color:#dc2626">${yen(-gap)}円足りない見込み</b>。単価を上げるか、休憩を短くする必要があります`}</div></div>
+    <div class="sec" style="margin-top:10px">⏰ これからの時間ごとの稼ぎ（いつもの1乗務あたり）</div>
+    <div class="navhr">${C.hrs.map(o=>`<div class="${o.brk?"":o.yen===Math.max(...C.hrs.map(x=>x.yen))?"on":""}"><small>${o.h}時台</small><b>${o.days?yen(Math.round(o.yen))+"円":"—"}</b><small>${o.brk?`☕休憩${Math.round(o.brk)}分`:o.n?o.n.toFixed(1)+"回":""}</small></div>`).join("")}</div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">休憩は、いつも売上が少ない ${C.brkAt.map(h=>h+"時台").join("・")||"—"} に入れると、売上への影響が一番小さくなります。</div>
+    <div class="sec" style="margin-top:10px">🎯 今から狙う（30分以内${ok?"":"・高単価"}）</div>
+    ${top.length?top.map(a=>`<button class="aimc" data-omaim="${esc(a.t)}"><div><b>${esc(townShort(a.t)||a.t)}</b><small class="muted"> ${esc(wardOf(a.t))}</small></div><div class="aimr"><span>🚕 約${a.min}分</span><span>見込み <b>${Math.round(a.rate*100)}%</b></span><span>平均 <b>${yen(a.avg)}円</b></span></div></button>`).join(""):`<div class="muted">今の場所が分からないか、この時間の記録がありません（🎯狙うの「📍 いる場所を選ぶ」）。</div>`}
+    <div class="sec" style="margin-top:10px">☕ 休憩の長さと売上（自分の日報）</div>
+    ${BS.length?`<table class="cmp"><tr><th style="text-align:left">休憩</th><th>日数</th><th>1日の売上</th><th>働いた1時間</th></tr>${BS.map(b=>`<tr${b===bestB?' style="font-weight:700"':""}><td>${b.label}</td><td class="n">${b.n}</td><td class="n">${yen(b.avg)}円</td><td class="n">${yen(b.perH)}円</td></tr>`).join("")}</table>
+      <div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin-top:4px">休憩を30分延ばすと、いまのペースでは約${yen(Math.round((C.histPerH||0)/2))}円減る計算です。「働いた1時間」が休憩の長さで大きく変わらなければ、休憩を取っても集中して稼げている、ということです。日数が少ない行は参考程度に。</div>`:`<div class="muted">休憩の記録がある日報がまだありません。</div>`}
+    <div id="omAi"></div>`;
+  out.querySelectorAll("[data-omaim]").forEach(b=>b.onclick=()=>{ const C2=aimCalc(); aimDetail(C2,b.dataset.omaim); });
+  if(!ai) return;
+  const box=$("#omAi"); if(!sample){ closeSheet(); verMove("cl","AIの作戦"); return; }
+  box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
+  const data={今:hm(new Date().getHours()*60+new Date().getMinutes()),曜日の種類:C.dtNow==="hol"?"土日祝":"平日",今の売上:cur,目標:goal,あと:C.need,残り時間分:C.left,休憩予定分:brk,必要な1時間あたり:C.perH,いつもの残りの見込み:C.exp,
+    時間ごと:C.hrs.map(o=>({時:o.h,いつもの売上:Math.round(o.yen),回数:+o.n.toFixed(1),休憩を入れる分:o.brk?Math.round(o.brk):undefined})),
+    狙える地域:top.map(a=>({町:a.t,移動分:a.min,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg})),休憩の長さと売上:BS};
+  try{ const r=await sample(`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータ（この乗務員の日報から計算した数字）だけを使って、今日の目標（税込）に最大限近づけるための作戦を日本語で書いてください。
+【結論】届くか・あといくら（1〜2行）
+【これからの動き】時間ごとに、どこを狙うか・単価をどう上げるか（3〜5行の「・」）
+【休憩】いつ・どのくらい取ると売上への影響が小さいか、休憩の長さで売上がどう変わっているか（2〜3行）
+・データにないことは推測と分かるように。回数が少ない数字は参考程度と書く。安全運転と法令（拘束時間・休憩のルール）を守る範囲で。全体で450字以内。
+
+データ：${JSON.stringify(data)}`,{modelTier:"default"});
+    const t=String((r&&r.text)||"").trim(); const b=$("#omAi"); if(b) b.innerHTML=`<div class="card" style="margin-top:10px;padding:10px 12px;background:var(--chip);white-space:pre-wrap;line-height:1.75">${esc(t).replace(/【(.+?)】/g,'<b style="color:var(--acc)">【$1】</b>')}</div>`;
+  }catch(e){ const b=$("#omAi"); if(b) b.innerHTML=`<div class="muted">AIに聞けませんでした。少し待ってからもう一度押してください。</div>`; }
+}
 /* ---------- 🎯 狙う：今いる場所から「何分で行けて・どの単価のお客を」乗せやすい地域を出し、選んだ地域までの道と途中の町を出す ---------- */
 const AIM_T=[["all","全部"],["10","10分以内",0,10],["20","20分以内",10,20],["30","30分以内",20,30],["far","それ以上",30,999]];
 const AIM_F=[["all","全部",0,1e9],["3","3,000円未満",0,3000],["5","3,000〜5,000円未満",3000,5000],["8","5,000〜8,000円未満",5000,8000],["10","8,000〜10,000円未満",8000,10000],["15","10,000〜15,000円未満",10000,15000],["20","15,000〜20,000円未満",15000,20000],["max","20,000円以上",20000,1e9],["high","💰 とにかく高単価",5000,1e9]];
@@ -4894,10 +5001,12 @@ function aimSheet(){
       return `<div class="sec" style="margin-top:10px">🕒 ${esc(x[1])}</div>${L.length?L.map(a=>`<button class="aimc" data-aim="${esc(a.t)}"><div><b>${esc(townShort(a.t)||a.t)}</b><small class="muted"> ${esc(wardOf(a.t))}</small></div>
         <div class="aimr"><span>🚕 約${a.min}分・${a.km}km</span><span>乗せられる見込み <b>${Math.round(a.rate*100)}%</b></span><span>平均 <b>${yen(a.avg)}円</b>${a.max>a.avg*1.3?`（最高${yen(a.max)}円）`:""}</span><span class="muted">${a.n}回${a.n<3?"・参考程度":""}</span></div></button>`).join(""):`<div class="muted" style="font-size:calc(12px*var(--fs,1))">この条件で乗せた記録はありません。</div>`}`; }).join(""); }
   openSheet("🎯 狙う（今いる場所から）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hereTxt}・${hm(C.T||0).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}<br>着いた頃（20分前〜60分後）に、その地域で乗せた記録から出しています。</div>
+    <button class="btn" id="aimOmk" style="width:100%;margin-top:8px;padding:10px;background:#7c3aed">🤖 お任せ（目標 税込15万円に近づける）</button>
     <div style="display:flex;gap:6px;margin:8px 0"><button class="btn sub" id="aimTB" style="flex:1;padding:8px">🕒 ${esc(tb[1])} ▾</button><button class="btn sub" id="aimFB" style="flex:1.3;padding:8px">💴 ${esc(fb[1])} ▾</button></div>${body}
     <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">時間は直線距離×1.3を平均${NAV_SPEED}km/時で走った目安です。見込み＝着いた頃にその単価のお客を乗せた回数÷その時間に乗務していた日数（同じ曜日の種類・天気・最近の記録を重く）。</div>`,
     [{label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:()=>{ mp._pickFor="aim"; navPickHere(); }},{label:"閉じる",cls:"ghost"}]);
   const sh=$("#sheet");
+  sh.querySelector("#aimOmk").onclick=omakaseSheet;
   sh.querySelector("#aimTB").onclick=()=>pickSheet("何分で行けるところ",AIM_T.map(x=>[x[0],x[1]]),mp.aimT||"all",v=>{ mp.aimT=v; saveAna(); aimSheet(); });
   sh.querySelector("#aimFB").onclick=()=>pickSheet("狙う単価（1回の料金）",AIM_F.map(x=>[x[0],x[1]]),mp.aimF||"all",v=>{ mp.aimF=v; saveAna(); aimSheet(); });
   sh.querySelectorAll("[data-aim]").forEach(b=>b.onclick=()=>aimDetail(C,b.dataset.aim));
