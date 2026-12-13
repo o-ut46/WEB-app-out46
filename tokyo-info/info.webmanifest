@@ -1,0 +1,17 @@
+{
+  "name": "かいタク役立ち情報",
+  "short_name": "かいタク役立ち",
+  "description": "東京のイベント・羽田空港の到着便・関東の電車の運行情報（招待された人だけ）",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e7dec7",
+  "theme_color": "#4a4235",
+  "id": "kaitaku-info",
+  "icons": [
+    {"src": "info-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any"},
+    {"src": "info-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "info-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

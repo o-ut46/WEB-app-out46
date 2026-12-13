@@ -5,8 +5,10 @@
 //   /mcp   … 上の2つを、Claudeの「コネクタ」として返す入口（マッキー版から使う）
 //   /loc   … GitHub版のGPSの現在地を、合言葉（共有コード）ごとに預かる（KVの「LOC」が必要。6時間で消える）
 //   /sync  … 日報と設定（同期コード）を共有コードごとに預かり、GitHub版とマッキー版で自動で受け渡す（KVの「LOC」）
+//   /info  … 「かいタク役立ち情報」に、招待コード（1コード1台）を確かめてから、イベント・羽田・電車を返す（KVの「LOC」）
+//   /admin … 招待コードの発行・停止・端末のやり直し（かいタクマップGitHub版の設定から、管理キーを持つ人だけ）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-13b";
+const VERSION = "2026-12-13c";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -22,8 +24,10 @@ export default {
     if (kind === "mcp") return mcp(request, ctx, cors, env);
     if (kind === "loc") return locPost(request, env, cors);
     if (kind === "sync") return syncHttp(request, env, cors, url);
+    if (kind === "info") return infoHttp(request, env, ctx, cors);
+    if (kind === "admin") return adminHttp(request, env, cors);
     if (!["hnd", "train"].includes(kind))
-      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp", "/loc", "/sync"], loc: !!(env && env.LOC) }, cors, 0);
+      return json({ ok: true, app: "kaitaku-map relay", version: VERSION, paths: ["/hnd", "/train", "/mcp", "/loc", "/sync", "/info", "/admin"], loc: !!(env && env.LOC) }, cors, 0);
     try {
       const { res } = await getData(kind, url.searchParams.get("fresh") === "1", ctx);
       const r = new Response(res.body, res); Object.entries(cors).forEach(([k, v]) => r.headers.set(k, v)); return r;
@@ -102,6 +106,83 @@ async function syncHttp(request, env, cors, url) {
     if (request.method === "POST") { const b = await request.json(); return json(await syncPut(env, b), cors, 0); }
     return json(await syncGet(env, url.searchParams.get("code"), url.searchParams.get("since") || ""), cors, 0);
   } catch (e) { return json({ error: String(e && e.message || e) }, cors, 0, 400); }
+}
+// ---------- かいタク役立ち情報：招待コード（1コード1台） ----------
+// KV「inv:<コード>」に {name, dev, ua, made, bound, last, stop} を置く。最初に使った端末の番号（dev）を覚え、ほかの端末では返さない
+const INV_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 0/O・1/I など、見間違えやすい文字は使わない
+const invNorm = c => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const invOk = c => /^[A-Z0-9]{10}$/.test(c);
+const devOk = d => typeof d === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(d);
+const invShow = c => c.slice(0, 5) + "-" + c.slice(5);
+function invMake() { const b = crypto.getRandomValues(new Uint8Array(10)); return [...b].map(x => INV_ABC[x % 32]).join(""); }
+function uaKind(ua) { ua = ua || ""; return /iPad/.test(ua) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Macintosh/.test(ua) ? "Mac/iPad" : /Windows/.test(ua) ? "Windows" : "その他"; }
+async function infoHttp(request, env, ctx, cors) {
+  const no = (error, msg, st) => json({ error, msg }, cors, 0, st || 403);
+  if (!env || !env.LOC) return no("setup", "中継の準備ができていません", 501);
+  if (request.method !== "POST") return no("method", "POSTで送ってください", 405);
+  let b; try { b = await request.json(); } catch (e) { return no("form", "形式が違います", 400); }
+  const code = invNorm(b.code);
+  if (!invOk(code) || !devOk(b.dev)) return no("code", "招待コードが正しくありません");
+  const rec = JSON.parse(await env.LOC.get("inv:" + code) || "null");
+  if (!rec) return no("code", "招待コードが正しくありません");
+  if (rec.stop) return no("stop", "この招待コードは止められています");
+  const now = Date.now();
+  if (!rec.dev) { rec.dev = b.dev; rec.bound = now; rec.ua = uaKind(request.headers.get("User-Agent")); rec.last = now; await env.LOC.put("inv:" + code, JSON.stringify(rec)); }
+  else if (rec.dev !== b.dev) return no("device", "この招待コードは、ほかの端末で使われています");
+  else if (!rec.last || now - rec.last > 3600e3) { rec.last = now; ctx.waitUntil(env.LOC.put("inv:" + code, JSON.stringify(rec))); }
+  const k = b.k;
+  try {
+    if (k === "hnd" || k === "train") { const { res } = await getData(k, !!b.fresh, ctx); return json({ ok: true, name: rec.name || "", data: await res.clone().json() }, cors, 0); }
+    if (k === "ev") return json({ ok: true, name: rec.name || "", data: await eventsData(ctx) }, cors, 0);
+    return json({ ok: true, name: rec.name || "" }, cors, 0);
+  } catch (e) { return json({ error: "upstream", msg: String(e && e.message || e) }, cors, 0, 502); }
+}
+// イベントは、かいタクマップと同じ data/tokyo-events.json（毎日自動で更新）。昨日より前に終わったものは外して軽くする。10分使い回す
+const EV_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/tokyo-events.json";
+async function eventsData(ctx) {
+  const cache = caches.default, key = new Request("https://relay.local/ev");
+  const hit = await cache.match(key); if (hit) return await hit.json();
+  const r = await fetch(EV_URL, { headers: { "User-Agent": UA } }); if (!r.ok) throw new Error("イベント " + r.status);
+  const d = await r.json();
+  const y = new Date(Date.now() + 9 * 3600e3 - 864e5).toISOString().slice(0, 10);
+  const out = { updated: d.updated, events: (d.events || []).filter(e => (e.e || e.d) >= y) };
+  ctx.waitUntil(cache.put(key, json(out, {}, 600)));
+  return out;
+}
+async function sha(t) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function adminHttp(request, env, cors) {
+  const no = (msg, st) => json({ error: msg }, cors, 0, st || 403);
+  if (!env || !env.LOC) return no("KVの「LOC」がつながっていません（Cloudflareの設定）", 501);
+  if (request.method !== "POST") return no("POSTで送ってください", 405);
+  let b; try { b = await request.json(); } catch (e) { return no("形式が違います", 400); }
+  if (!codeOk(b.key)) return no("管理キーが正しくありません");
+  const h = await sha("kaitaku-admin:" + b.key), cur = await env.LOC.get("admin");
+  if (b.op === "claim") {
+    if (cur && cur !== h) return no("すでに別の管理キーが登録されています");
+    if (!cur) await env.LOC.put("admin", h);
+    return json({ ok: true }, cors, 0);
+  }
+  if (!cur) return no("まだ管理キーが登録されていません");
+  if (cur !== h) return no("管理キーが違います");
+  const all = async () => { const L = await env.LOC.list({ prefix: "inv:" }); const out = [];
+    for (const k of L.keys) { const v = JSON.parse(await env.LOC.get(k.name) || "null"); if (v) out.push({ code: invShow(k.name.slice(4)), name: v.name || "", made: v.made || 0, bound: v.bound || 0, last: v.last || 0, ua: v.ua || "", used: !!v.dev, stop: !!v.stop }); }
+    return out.sort((a, b) => b.made - a.made); };
+  const code = invNorm(b.code), key = "inv:" + code;
+  const get = async () => { if (!invOk(code)) return null; return JSON.parse(await env.LOC.get(key) || "null"); };
+  if (b.op === "list") return json({ ok: true, list: await all() }, cors, 0);
+  if (b.op === "add") {
+    let c = invMake(); for (let i = 0; i < 5 && await env.LOC.get("inv:" + c); i++) c = invMake();
+    await env.LOC.put("inv:" + c, JSON.stringify({ name: String(b.name || "").slice(0, 30), made: Date.now() }));
+    return json({ ok: true, code: invShow(c), list: await all() }, cors, 0);
+  }
+  const rec = await get(); if (!rec) return no("その招待コードはありません", 404);
+  if (b.op === "stop" || b.op === "resume") rec.stop = b.op === "stop";
+  else if (b.op === "reset") { delete rec.dev; delete rec.bound; delete rec.ua; }
+  else if (b.op === "rename") rec.name = String(b.name || "").slice(0, 30);
+  else if (b.op === "del") { await env.LOC.delete(key); return json({ ok: true, list: await all() }, cors, 0); }
+  else return no("やり方が違います", 400);
+  await env.LOC.put(key, JSON.stringify(rec));
+  return json({ ok: true, list: await all() }, cors, 0);
 }
 // GitHub版の現在地を預かる。共有コードは16〜64文字の英数字。位置は6時間で自動的に消える
 const LOC_TTL = 6 * 3600;

@@ -2523,7 +2523,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-loccode","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
 const PREF_AT="out-nippo-prefs-at";
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
@@ -2614,6 +2614,9 @@ function openSettings(){
     <div class="setrow" style="margin-top:6px"><button class="btn block ${asOn()?"":"sub"}" id="asOnB">${asOn()?"✓ ":""}自動で同期する</button><button class="btn block ${asOn()?"sub":""}" id="asOffB">${asOn()?"":"✓ "}しない</button></div>
     <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">状態：${asState.at?`${new Date(asState.at).toTimeString().slice(0,5)} ${asState.ok?"✅ ":"❌ "}${esc(asState.msg)}`:"まだ動いていません"}</div>
     <button class="btn sub" id="asNow" style="margin-top:4px;padding:6px 10px">🔄 今すぐ同期</button>
+    <h3>👥 かいタク役立ち情報（招待コード）</h3>
+    <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
+    ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
     <h3>🕒 出庫・帰庫の時刻</h3>
     <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
     <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
@@ -2658,6 +2661,7 @@ function openSettings(){
   box.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); openSettings(); if(typeof renderList==="function"&&!$("#v-list").hidden) renderList(); });
   box.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); openSettings(); });
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
+  { const b=$("#invOpen"); if(b) b.onclick=()=>invSheet(); }
   { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
     { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } locSetCode(v); toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
@@ -2669,6 +2673,57 @@ function openSettings(){
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
     await switchStore(to); openSettings();
   });
+}
+/* ---------- かいタク役立ち情報の招待コード（発行・停止・端末のやり直し）。中継の /admin を管理キーで使う ---------- */
+const INFO_URL="https://o-ut46.github.io/WEB-app-out46/tokyo-info/", ADMIN_LS="out-nippo-adminkey";
+const adminKey=()=>{ try{ return localStorage.getItem(ADMIN_LS)||""; }catch(e){ return ""; } };
+let invList=null, invErr="";
+async function invApi(op, more){
+  const rl=relayUrl(); if(!rl) throw new Error("中継のアドレスがありません（設定の「羽田・電車をその場で取る中継」）");
+  let r; try{ r=await fetchT(rl+"/admin",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:adminKey(),op,...(more||{})})},15000); }
+  catch(e){ throw new Error("中継につながりませんでした"); }
+  let j={}; try{ j=await r.json(); }catch(e){ throw new Error(r.status===404?"中継が古いままです（中継のコードを貼り替えてください）":"HTTP "+r.status); }
+  if(!r.ok||!j.ok) throw new Error(j.error||("HTTP "+r.status));
+  if(j.list) invList=j.list; return j;
+}
+async function invStart(){
+  if(!adminKey()){ const b=crypto.getRandomValues(new Uint8Array(24)); const k="adm_"+[...b].map(x=>x.toString(16).padStart(2,"0")).join(""); try{ localStorage.setItem(ADMIN_LS,k); }catch(e){} try{ prefsTouch(); prefsPush&&prefsPush(); }catch(e){} }
+  await invApi("claim"); await invApi("list");
+}
+const invWhen=t=>{ if(!t) return ""; const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function invState(x){ return x.stop?`<b style="color:var(--red)">⛔ 停止中</b>`:x.used?`✅ 使用中（${esc(x.ua||"端末")}・最後 ${invWhen(x.last)}）`:`<span style="color:var(--warn)">⏳ まだ使われていません</span>`; }
+function invGuide(x){ return `かいタク役立ち情報（イベント・羽田・電車）の招待です。\n① このアドレスを開く\n${INFO_URL}\n② iPhone・iPadは、共有ボタン→「ホーム画面に追加」して、ホーム画面のアイコンから開く\n③ 招待コード「${x.code}」を入れる\n※コードは最初に入れた1台だけで使えます。ほかの人には教えないでください。`; }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); return true; }catch(e){ try{ const a=document.createElement("textarea"); a.value=t; a.setAttribute("readonly",""); a.style.position="fixed"; a.style.opacity="0"; document.body.appendChild(a); a.select(); a.setSelectionRange(0,t.length); const ok=document.execCommand("copy"); a.remove(); return ok; }catch(_){ return false; } } }
+async function invSheet(load){
+  if(load!==false && adminKey()){ openSheet("👥 招待コードの管理",`<div class="muted">読み込み中…</div>`,[{label:"閉じる",cls:"ghost"}]); try{ await invApi("list"); invErr=""; }catch(e){ invErr=String(e.message||e); } }
+  if(!adminKey()){
+    openSheet("👥 招待コードの管理",`<div style="line-height:1.7">はじめに「管理を始める」を押すと、この端末に<b>管理キー</b>を作って中継に登録します。招待コードの発行・停止は、管理キーがある端末（このGitHub版）からだけできます。<br><span class="muted" style="font-size:calc(12px*var(--fs,1))">管理キーは設定のバックアップ（ZIP）と日報の同期に入ります。</span></div>`,
+      [{label:"管理を始める",fn:async()=>{ toast("登録しています…"); try{ await invStart(); invErr=""; toast("管理を始めました"); }catch(e){ invErr=String(e.message||e); } invSheet(false); }},{label:"やめる",cls:"ghost"}]);
+    return; }
+  const L=invList||[];
+  const html=(invErr?`<div class="card" style="padding:10px;background:var(--warnbg);line-height:1.6">❌ ${esc(invErr)}${/すでに別の管理キー/.test(invErr)?`<br><span style="font-size:calc(12px*var(--fs,1))">Cloudflareの「Storage &amp; Databases → Workers KV → kaitaku-loc」で、キー「admin」を消すと、やり直せます。</span>`:""}</div>`:"")
+    +`<div class="muted" style="line-height:1.6;margin-bottom:6px">アプリのアドレス：<a href="${INFO_URL}" target="_blank" rel="noopener" style="color:var(--acc)">${INFO_URL}</a><br>押すと、案内文のコピー・停止・端末のやり直しができます。</div>`
+    +(L.length?L.map((x,i)=>`<button class="card" data-inv="${i}" style="display:block;width:100%;text-align:left;padding:10px;margin:0 0 6px;font:inherit;color:inherit;cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(x.name||"（名前なし）")}</b><code style="font-size:calc(14px*var(--fs,1));letter-spacing:.06em">${esc(x.code)}</code></div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:2px">${invState(x)}</div></button>`).join(""):`<div class="muted" style="padding:6px 0">まだ招待コードはありません。</div>`);
+  openSheet("👥 招待コードの管理",html,[{label:"＋ 新しい招待コード",keep:true,fn:invAdd},{label:"↻ 読み直す",cls:"sub",keep:true,fn:()=>invSheet()},{label:"閉じる",cls:"ghost"}]);
+  $("#sheet").querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>invItem(L[+b.dataset.inv]));
+}
+function invAdd(){
+  openSheet("＋ 新しい招待コード",`<label class="f">使う人の名前（あとで見分けるため）<input type="text" id="invName" maxlength="30" placeholder="例：山田さん"></label>`,
+    [{label:"発行する",keep:true,fn:async()=>{ const name=($("#invName").value||"").trim(); if(!name){ toast("名前を入れてください"); return; }
+        try{ const j=await invApi("add",{name}); const x=(invList||[]).find(v=>v.code===j.code)||{code:j.code,name}; toast("発行しました"); invItem(x,true); }catch(e){ toast("発行できませんでした："+(e.message||e)); } }},
+     {label:"やめる",cls:"ghost",fn:()=>invSheet(false)}]);
+  setTimeout(()=>{ const i=$("#invName"); if(i) i.focus(); },50);
+}
+function invItem(x,fresh){ if(!x) return;
+  const act=(op,msg,more)=>async()=>{ try{ await invApi(op,{code:x.code,...(more||{})}); toast(msg); }catch(e){ toast("できませんでした："+(e.message||e)); } invSheet(false); };
+  openSheet(`${x.name||"（名前なし）"}の招待コード`,`<div style="text-align:center;margin:4px 0 10px"><code style="font-size:calc(26px*var(--fs,1));letter-spacing:.1em;user-select:all">${esc(x.code)}</code></div>
+    <div class="muted" style="line-height:1.6">${fresh?"発行しました。下の「案内文をコピー」で、アドレスとコードの入った案内文をコピーして、本人に送ってください。<br>":""}状態：${invState(x)}${x.bound?`<br>使い始め：${invWhen(x.bound)}`:""}</div>`,
+    [{label:"📋 案内文をコピー",keep:true,fn:async()=>{ toast(await copyText(invGuide(x))?"案内文をコピーしました":"コピーできませんでした（コードを長押しでコピーしてください）"); }},
+     x.stop?{label:"▶ 使えるように戻す",fn:act("resume","使えるように戻しました")}:{label:"⛔ 止める（使えなくする）",cls:"sub",fn:act("stop","止めました")},
+     {label:"📱 端末のやり直し（機種変更）",cls:"sub",fn:()=>openSheet("端末のやり直し",`<div style="line-height:1.7">「${esc(x.name)}」のコードを、どの端末でも<b>もう一度1回だけ</b>入れられる状態に戻します。次にコードを入れた1台で使えるようになります（今の端末では使えなくなります）。</div>`,[{label:"やり直す",fn:act("reset","やり直せる状態にしました")},{label:"やめる",cls:"ghost",fn:()=>invItem(x)}])},
+     {label:"✏ 名前を変える",cls:"sub",fn:()=>openSheet("名前を変える",`<label class="f">名前<input type="text" id="invRn" maxlength="30" value="${esc(x.name)}"></label>`,[{label:"変える",fn:()=>{ const n=($("#invRn").value||"").trim(); return act("rename","名前を変えました",{name:n})(); }},{label:"やめる",cls:"ghost",fn:()=>invItem(x)}])},
+     {label:"🗑 消す",cls:"sub",fn:()=>openSheet("招待コードを消す",`<div style="line-height:1.7">「${esc(x.name)}」の招待コード <b>${esc(x.code)}</b> を消します。このコードではもう使えなくなり、元に戻せません。</div>`,[{label:"消す",cls:"danger",fn:act("del","消しました")},{label:"やめる",cls:"ghost",fn:()=>invItem(x)}])},
+     {label:"一覧に戻る",cls:"ghost",fn:()=>invSheet(false)}]);
 }
 function shiftHtml(){
   const e=shiftEnd(), ex=[...shiftEx()].sort((a,b)=>a.ym.localeCompare(b.ym)), now=ymNow();
