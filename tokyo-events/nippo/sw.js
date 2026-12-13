@@ -2,7 +2,7 @@
    - 本体（index.html）と天気・イベントのデータは「ネットワーク優先」：つながっていれば毎回新しいものを使い、圏外のときだけ保存しておいたものを使う
      （本体を更新しても、ここの日付を書き換えなくても新しい版が出る）
    - アイコンなど変わらないものは「キャッシュ優先」 */
-const CACHE = "out-nippo-v20261213o";
+const CACHE = "out-nippo-v20261213p";
 const STATIC = "kaitaku-static";   // 版をまたいで残す（地図・過去の天気）
 const SHELL = ["./", "index.html", "map.html", "cal-data.js", "ev-data.js"];
 self.addEventListener("install", e => {
@@ -51,4 +51,12 @@ self.addEventListener("fetch", e => {
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
+});
+// 速報の通知を押したら、開いているアプリを前に出す（なければ開く）
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
+    for (const c of cs) if (c.url.includes("/tokyo-events/nippo/") && "focus" in c) return c.focus();
+    return self.clients.openWindow("./");
+  }));
 });
