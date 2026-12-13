@@ -12,13 +12,14 @@ textarea{width:100%;height:55vh;margin-top:12px;font:12px/1.4 ui-monospace,Menlo
 <p id="st">読み込み中…</p>
 <button id="cp" type="button">📋 コードを全部コピー</button>
 <textarea id="code" readonly spellcheck="false"></textarea>
+<p style="margin-top:10px">コピーできないときは：<a href="relay-worker.txt" style="color:#8ab4ff">コードだけのページ</a>を開き、文字を長押し→「すべてを選択」→「コピー」。</p>
 <script>
 {
 const ta=document.getElementById("code"), st=document.getElementById("st"), bt=document.getElementById("cp");
 fetch("relay-worker.txt?v="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ ta.value=t; const v=(t.match(/VERSION = "([^"]+)"/)||[])[1]||""; st.textContent=`版：${v}・${t.split("\n").length}行。下のボタンでコピーして、Cloudflareの編集画面に全部貼り替えてください。`; })
  .catch(()=>{ st.textContent="読み込めませんでした。開き直してください。"; });
 bt.onclick=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(ta.value); ok=true; }catch(e){}
-  if(!ok){ ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length); try{ ok=document.execCommand("copy"); }catch(e){} }
+  if(!ok){ ta.readOnly=false; ta.contentEditable="true"; ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length); try{ ok=document.execCommand("copy"); }catch(e){} ta.readOnly=true; ta.blur(); }
   bt.textContent= ok ? "✅ コピーしました" : "コピーできませんでした。下の文字を長押し→すべて選択→コピー"; bt.className= ok?"done":""; };
 }
 </script>
