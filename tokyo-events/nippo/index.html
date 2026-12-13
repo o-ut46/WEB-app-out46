@@ -2440,7 +2440,7 @@ async function syncApply(text){
   let pf=false; let myAt=""; try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){}
   if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
   // 現在地の共有コードは、GitHub版のものに必ずそろえる（マッキー版が受け取ったとき）
-  try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==localStorage.getItem(LOC_CODE)){ localStorage.setItem(LOC_CODE,lc); locPulled=0; pf=true; } }catch(e){}
+  try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==locCode()){ locSetCode(lc); pf=true; } }catch(e){}
   return {add,upd,old,del,gn,pf,from:o.from||"もう一方",at:o.at};
 }
 function syncSheet(){
@@ -2653,9 +2653,9 @@ function openSettings(){
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
   { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
-    { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } try{ localStorage.setItem(LOC_CODE,v); }catch(e){} locPulled=0; toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
+    { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } locSetCode(v); toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
     { const b=$("#locNow"); if(b) b.onclick=async()=>{ if(!gps.pos){ toast("先に地図でGPSをオンにしてください"); return; } const ok=await locPush(true); toast(ok?"現在地を送りました":"送れませんでした："+(locSent.err||"")); openSettings(); }; }
-    $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
+    $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locMem=""; locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
     await switchStore(to); openSettings();
@@ -4480,9 +4480,11 @@ const MCP_SERVER="かいタク中継", MCP_TOOL={hnd:"haneda_arrivals", train:"t
 let mcpNs, mcpErr={};
 /* ---------- 📡 GitHub版の現在地をマッキー版へ（無料：Cloudflareの中継が共有コードごとに6時間だけ預かる） ---------- */
 const LOC_CODE="out-nippo-loccode", LOC_SHARE="out-nippo-locshare";
-function locCode(){ let c=""; try{ c=localStorage.getItem(LOC_CODE)||""; }catch(e){}
-  if(!/^[A-Za-z0-9_-]{16,64}$/.test(c)){ const a=new Uint8Array(15); crypto.getRandomValues(a); c=[...a].map(x=>"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[x%57]).join("")+"k"; try{ localStorage.setItem(LOC_CODE,c); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
-  return c; }
+let locMem="";
+function locSetCode(v){ locMem=v; try{ localStorage.setItem(LOC_CODE,v); }catch(e){} locPulled=0; try{ if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} try{ if(typeof prefsPush==="function") prefsPush(); }catch(e){} }
+function locCode(){ let c=""; try{ c=localStorage.getItem(LOC_CODE)||""; }catch(e){} if(!c&&locMem) c=locMem;
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(c)){ const a=new Uint8Array(15); crypto.getRandomValues(a); c=[...a].map(x=>"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[x%57]).join("")+"k"; locSetCode(c); }
+  locMem=c; return c; }
 const locShareOn=()=>{ try{ return localStorage.getItem(LOC_SHARE)!=="off"; }catch(e){ return true; } };
 let locSent={at:0,p:null};
 async function locPush(force){
