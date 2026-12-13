@@ -4351,7 +4351,7 @@ function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localS
 try{ gps.on = gpsPref(); mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
 function gpsKm(p){ if(!gps||!gps.pos||!p) return null; const q=prj(gps.pos[0],gps.pos[1]); return Math.hypot(p[0]-q[0],p[1]-q[1])/10; }
 // 現在地：車（タクシー）のマーク。進む向きに回し、動いたらなめらかに動かす
-const CAR_PATH=`<rect x="-5" y="-9" width="10" height="18" rx="3.2" fill="#f5b800" stroke="#3a2b00" stroke-width=".9"/>
+const CAR_PATH=`<defs><linearGradient id="carGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".35" stop-color="#e6b422"/><stop offset=".65" stop-color="#c9a227"/><stop offset="1" stop-color="#8a6d0b"/></linearGradient></defs><rect x="-5" y="-9" width="10" height="18" rx="3.2" fill="url(#carGold)" stroke="#5c4300" stroke-width=".9"/>
   <rect x="-3.8" y="-5.6" width="7.6" height="3.4" rx="1" fill="#2b3a55"/><rect x="-3.8" y="3.4" width="7.6" height="2.6" rx="1" fill="#2b3a55"/>
   <rect x="-2.6" y="-1.6" width="5.2" height="2.6" rx=".6" fill="#fff" stroke="#3a2b00" stroke-width=".4"/>
   <circle cx="-3.3" cy="-8.4" r=".9" fill="#fff8c4"/><circle cx="3.3" cy="-8.4" r=".9" fill="#fff8c4"/>
@@ -4711,7 +4711,7 @@ function hsCheck(){
     `<div style="line-height:1.8;font-size:calc(14px*var(--fs,1))">${hot.map(o=>`<div class="evhit" style="margin-bottom:6px"><b>${hsHM(o.a)}〜${hsHM(o.b)}</b><br>国内線 <b>${o.D}便</b>${o.kD?`　乗客 約${o.pD.toLocaleString()}人`:""}<br>国際線 <b>${o.I}便</b>${o.kI?`　乗客 約${o.pI.toLocaleString()}人`:""}</div>`).join("")}</div>`+hsNote(),
     [{label:"これからの時間帯を見る",cls:"sub",fn:hsSheet},{label:"閉じる",cls:"ghost"}]);
 }
-/* ---------- 🧭 次どこ？（営業ナビ）----------
+/* ---------- 🤖 お任せ（営業ナビ。旧 次どこ？）----------
    ① 過去の日報から、いまの時刻・曜日の種類（平日／土日祝）・天気・現在地に合わせて、行くと良いエリアを計算する（端末の中だけで計算）
    ② その数字に、イベント・羽田の到着便を合わせて、Claudeに今日の動き方を考えてもらう */
 const NAV_SPEED=18;   // 都内の平均の走行速度（km/時）の目安
