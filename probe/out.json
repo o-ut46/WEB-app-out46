@@ -1,0 +1,103 @@
+{
+ "https://transit.yahoo.co.jp/diainfo": {
+  "hits": [
+   [
+    "/diainfo/flight/1/?fac=1&amp;ad=1",
+    "成田国際空港"
+   ]
+  ],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/2",
+   "/diainfo/area/3",
+   "/diainfo/area/4",
+   "/diainfo/area/5",
+   "/diainfo/area/6",
+   "/diainfo/area/7",
+   "/diainfo/area/8",
+   "/diainfo/area/9"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/0": "HTTP Error 404: Not Found",
+ "https://transit.yahoo.co.jp/diainfo/area/1": "HTTP Error 404: Not Found",
+ "https://transit.yahoo.co.jp/diainfo/area/2": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/2"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/3": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/3"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/4": {
+  "hits": [
+   [
+    "/diainfo/67/0",
+    "成田線[我孫子～成田]"
+   ],
+   [
+    "/diainfo/68/0",
+    "成田線[千葉～成田空港・銚子]"
+   ],
+   [
+    "/diainfo/97/0",
+    "京成東成田線"
+   ],
+   [
+    "/diainfo/622/0",
+    "成田スカイアクセス線"
+   ],
+   [
+    "/diainfo/412/0",
+    "つくばエクスプレス線"
+   ]
+  ],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/4"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/5": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/5"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/6": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/6"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/7": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/7"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/8": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/8"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/9": {
+  "hits": [],
+  "ctx": "",
+  "areas": [
+   "/diainfo/area/9"
+  ]
+ },
+ "https://transit.yahoo.co.jp/diainfo/area/10": "HTTP Error 404: Not Found",
+ "https://transit.yahoo.co.jp/diainfo/area/11": "HTTP Error 404: Not Found",
+ "https://transit.yahoo.co.jp/diainfo/area/12": "HTTP Error 404: Not Found"
+}
