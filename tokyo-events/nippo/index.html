@@ -428,6 +428,24 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
 .fsrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fsrow .btn{padding:10px 4px}
 .month{flex-wrap:wrap;gap:2px 10px}.month b{white-space:nowrap}
 .analeg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:calc(12px*var(--fs,1));margin:6px 0 2px}.analeg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.setcat{border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--field);overflow:hidden}
+.setcat>summary{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;list-style:none;font-weight:800;font-size:calc(14px*var(--fs,1))}
+.setcat>summary::-webkit-details-marker{display:none}
+.setcat>summary::before{content:"▸";color:var(--sub);transition:transform .15s}
+.setcat[open]>summary::before{transform:rotate(90deg)}
+.setcat>summary .sct{flex:1;min-width:0}
+.setcat>summary .scs{flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:calc(12px*var(--fs,1));color:var(--sub);background:var(--chip);border-radius:8px;padding:2px 8px}
+.setcat[open]>summary{border-bottom:1px solid var(--line)}
+.setcat .scb{padding:8px 12px 12px}
+@media (max-width:700px){
+ .hndpop{left:6px;bottom:8px;padding:4px 8px;border-radius:9px;font-size:calc(10.5px*var(--fs,1));line-height:1.25}
+ .hndpop b{font-size:calc(12px*var(--fs,1))}
+ .navpop{bottom:calc(14px + 27px*var(--fs,1));font-size:calc(12.5px*var(--fs,1));padding:6px 10px}
+ .aimpop{bottom:calc(20px + 53px*var(--fs,1))!important}
+ .mapzoom{right:6px;top:6px;gap:4px}.mapzoom button{width:32px;height:32px;border-radius:8px;font-size:calc(16px*var(--fs,1))}
+ .mapzoom #mapMe{font-size:calc(16px*var(--fs,1))}
+ .vs{width:40px;top:170px}.vs-thumb{width:24px;height:24px;margin:-12px 0 0 -12px}.vs-thumb span{font-size:11px;padding:2px 6px;right:28px}
+}
 </style>
 </head>
 <body>
@@ -2658,6 +2676,7 @@ function openSettings(){
     <div class="setrow">${Object.entries(THEMES).map(([k,v])=>`<button class="btn block ${(settings.theme||"auto")===k?"":"sub"}" data-theme="${k}">${(settings.theme||"auto")===k?"✓ ":""}${v}</button>`).join("")}</div>
     <h3>Claudeの利用許可</h3>
     <div class="muted" style="line-height:1.6">読み取りには、開いている人のClaudeアカウントの利用枠が使われます。最初の読み取り時に許可を聞かれます。許可の取り消しはアプリ内ではできないため、Claude側の設定で行ってください。</div>`;
+  setFold(box);
   box.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); openSettings(); if(typeof renderList==="function"&&!$("#v-list").hidden) renderList(); });
   box.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); openSettings(); });
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
@@ -2724,6 +2743,42 @@ function invItem(x,fresh){ if(!x) return;
      {label:"✏ 名前を変える",cls:"sub",fn:()=>openSheet("名前を変える",`<label class="f">名前<input type="text" id="invRn" maxlength="30" value="${esc(x.name)}"></label>`,[{label:"変える",fn:()=>{ const n=($("#invRn").value||"").trim(); return act("rename","名前を変えました",{name:n})(); }},{label:"やめる",cls:"ghost",fn:()=>invItem(x)}])},
      {label:"🗑 消す",cls:"sub",fn:()=>openSheet("招待コードを消す",`<div style="line-height:1.7">「${esc(x.name)}」の招待コード <b>${esc(x.code)}</b> を消します。このコードではもう使えなくなり、元に戻せません。</div>`,[{label:"消す",cls:"danger",fn:act("del","消しました")},{label:"やめる",cls:"ghost",fn:()=>invItem(x)}])},
      {label:"一覧に戻る",cls:"ghost",fn:()=>invSheet(false)}]);
+}
+/* ---------- 設定は項目ごとにたたんで出す（見出しの右に今の状態）。開いた項目は開いたまま ---------- */
+const setOpen=new Set();
+function setStat(t){
+  const hm=ts=>ts?new Date(ts).toTimeString().slice(0,5):"";
+  try{
+    if(/読み取りの精度/.test(t)) return TIERS[settings.tier]||"";
+    if(/現在地をマッキー版/.test(t)) return !/\.github\.io$/.test(location.hostname)?"共有コードあり":!locShareOn()?"送らない":locSent.at?(locSent.ok?`✅ ${hm(locSent.at)}に送信`:"❌ 送れていません"):"送る（GPSオンで）";
+    if(/自動同期/.test(t)) return !asOn()?"しない":asState.at?(asState.ok?`✅ ${hm(asState.at)}`:"❌ エラー"):"オン";
+    if(/招待コード/.test(t)) return !/\.github\.io$/.test(location.hostname)?"GitHub版で":invList?`${invList.length}件`:adminKey()?"管理中":"まだ";
+    if(/出庫・帰庫/.test(t)){ const g=shiftGet(); return `${g.dep}〜${g.ret}`; }
+    if(/タクライフ/.test(t)) return "12項目";
+    if(/^保存先/.test(t)) return store==="db"?"アカウント":"この端末";
+    if(/読み取り方/.test(t)) return useOcr()?"アプリの中":"Claude";
+    if(/APIキー/.test(t)) return apiKey()?"✓ 保存済み":"なし";
+    if(/中継/.test(t)) return relayUrl()?"✓ 使用中":"なし";
+    if(/トークン/.test(t)) return ghToken()?"✓ 保存済み":"なし";
+    if(/月の区切り/.test(t)) return shiftEnd()?`${shiftEnd()}日締め`:"月末";
+    if(/連休/.test(t)) return `${rkYear}年`;
+    if(/詳しい地図/.test(t)) return mapUrl()===MAP_URL_DEFAULT?"標準":"変更あり";
+    if(/文字の大きさ/.test(t)) return (FONTS[settings.font||"m"]||FONTS.m)[0];
+    if(/画面の色/.test(t)) return ({auto:"端末に合わせる",light:"ライト",dark:"ダーク"})[settings.theme||"auto"];
+  }catch(e){}
+  return "";
+}
+function setFold(box){
+  const kids=[...box.childNodes]; let cur=null; box.innerHTML="";
+  for(const n of kids){
+    if(n.nodeType===1 && n.tagName==="H3"){
+      const t=n.textContent.trim(), d=document.createElement("details"); d.className="setcat"; d.open=setOpen.has(t);
+      const st=setStat(t);
+      d.innerHTML=`<summary><span class="sct">${esc(t)}</span>${st?`<span class="scs">${esc(st)}</span>`:""}</summary><div class="scb"></div>`;
+      d.addEventListener("toggle",()=>{ d.open?setOpen.add(t):setOpen.delete(t); });
+      box.appendChild(d); cur=d.querySelector(".scb"); continue; }
+    if(cur) cur.appendChild(n); else box.appendChild(n);
+  }
 }
 function shiftHtml(){
   const e=shiftEnd(), ex=[...shiftEx()].sort((a,b)=>a.ym.localeCompare(b.ym)), now=ymNow();

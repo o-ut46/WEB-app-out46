@@ -8,7 +8,7 @@
 //   /info  … 「かいタク役立ち情報」に、招待コード（1コード1台）を確かめてから、イベント・羽田・電車を返す（KVの「LOC」）
 //   /admin … 招待コードの発行・停止・端末のやり直し（かいタクマップGitHub版の設定から、管理キーを持つ人だけ）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-13c";
+const VERSION = "2026-12-13d";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -156,33 +156,41 @@ async function adminHttp(request, env, cors) {
   if (request.method !== "POST") return no("POSTで送ってください", 405);
   let b; try { b = await request.json(); } catch (e) { return no("形式が違います", 400); }
   if (!codeOk(b.key)) return no("管理キーが正しくありません");
-  const h = await sha("kaitaku-admin:" + b.key), cur = await env.LOC.get("admin");
+  // KVは「無い」という答えを最大60秒ほど覚えているので、登録したての管理キーを「無い」と言わないよう、
+  // 管理キーごとに別の名前（admin:<ハッシュ>）で置き、登録前には読まない
+  const h = await sha("kaitaku-admin:" + b.key);
+  const mine = async () => !!(await env.LOC.get("admin:" + h)) || (await env.LOC.get("admin")) === h;
   if (b.op === "claim") {
-    if (cur && cur !== h) return no("すでに別の管理キーが登録されています");
-    if (!cur) await env.LOC.put("admin", h);
+    if (await mine()) return json({ ok: true }, cors, 0);
+    const old = await env.LOC.get("admin"), L = await env.LOC.list({ prefix: "admin:" });
+    if (old || L.keys.length) return no("すでに別の管理キーが登録されています");
+    await env.LOC.put("admin:" + h, String(Date.now()));
     return json({ ok: true }, cors, 0);
   }
-  if (!cur) return no("まだ管理キーが登録されていません");
-  if (cur !== h) return no("管理キーが違います");
-  const all = async () => { const L = await env.LOC.list({ prefix: "inv:" }); const out = [];
-    for (const k of L.keys) { const v = JSON.parse(await env.LOC.get(k.name) || "null"); if (v) out.push({ code: invShow(k.name.slice(4)), name: v.name || "", made: v.made || 0, bound: v.bound || 0, last: v.last || 0, ua: v.ua || "", used: !!v.dev, stop: !!v.stop }); }
-    return out.sort((a, b) => b.made - a.made); };
+  if (!(await mine())) return no("管理キーが違うか、まだ登録されていません（「管理を始める」を押してください）");
+  // 一覧もKVの都合で数十秒遅れることがあるので、いま変えたものは変えた内容で上書きして返す
+  const all = async (fix) => { const L = await env.LOC.list({ prefix: "inv:" }); const m = new Map();
+    for (const k of L.keys) { const v = JSON.parse(await env.LOC.get(k.name) || "null"); if (v) m.set(k.name.slice(4), v); }
+    if (fix) { if (fix.gone) m.delete(fix.code); else m.set(fix.code, fix.rec); }
+    return [...m].map(([c, v]) => ({ code: invShow(c), name: v.name || "", made: v.made || 0, bound: v.bound || 0, last: v.last || 0, ua: v.ua || "", used: !!v.dev, stop: !!v.stop }))
+      .sort((a, b) => b.made - a.made); };
   const code = invNorm(b.code), key = "inv:" + code;
   const get = async () => { if (!invOk(code)) return null; return JSON.parse(await env.LOC.get(key) || "null"); };
   if (b.op === "list") return json({ ok: true, list: await all() }, cors, 0);
   if (b.op === "add") {
     let c = invMake(); for (let i = 0; i < 5 && await env.LOC.get("inv:" + c); i++) c = invMake();
-    await env.LOC.put("inv:" + c, JSON.stringify({ name: String(b.name || "").slice(0, 30), made: Date.now() }));
-    return json({ ok: true, code: invShow(c), list: await all() }, cors, 0);
+    const rec = { name: String(b.name || "").slice(0, 30), made: Date.now() };
+    await env.LOC.put("inv:" + c, JSON.stringify(rec));
+    return json({ ok: true, code: invShow(c), list: await all({ code: c, rec }) }, cors, 0);
   }
   const rec = await get(); if (!rec) return no("その招待コードはありません", 404);
   if (b.op === "stop" || b.op === "resume") rec.stop = b.op === "stop";
   else if (b.op === "reset") { delete rec.dev; delete rec.bound; delete rec.ua; }
   else if (b.op === "rename") rec.name = String(b.name || "").slice(0, 30);
-  else if (b.op === "del") { await env.LOC.delete(key); return json({ ok: true, list: await all() }, cors, 0); }
+  else if (b.op === "del") { await env.LOC.delete(key); return json({ ok: true, list: await all({ code, gone: true }) }, cors, 0); }
   else return no("やり方が違います", 400);
   await env.LOC.put(key, JSON.stringify(rec));
-  return json({ ok: true, list: await all() }, cors, 0);
+  return json({ ok: true, list: await all({ code, rec }) }, cors, 0);
 }
 // GitHub版の現在地を預かる。共有コードは16〜64文字の英数字。位置は6時間で自動的に消える
 const LOC_TTL = 6 * 3600;
