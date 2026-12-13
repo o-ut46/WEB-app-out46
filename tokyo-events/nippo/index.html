@@ -768,11 +768,13 @@ async function saveReport(r, keepTime){
   }
   reports[r.date]=body; if(store!=="db") lsSave();
   if(store==="db") prefsPush();   // 日報と一緒に設定・集計設定も保存
+  autoSyncSoon();
 }
 async function deleteReport(date){
   delMark(date);
   if(store==="db"){ await col().doc(date).delete(); }
   delete reports[date]; if(store!=="db") lsSave();
+  autoSyncSoon();
 }
 
 /* ---------- 写真の選択 ---------- */
@@ -2607,6 +2609,11 @@ function openSettings(){
     ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div><button class="btn sub" id="locNow" style="margin-top:4px;padding:6px 10px">📡 今の現在地を送る</button>`:""}
     <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
     ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
+    <h3>🔄 日報の自動同期（GitHub版 ⇄ マッキー版）</h3>
+    <div class="muted" style="line-height:1.6">日報と設定を、中継（Cloudflare）に上の共有コードで預け、もう一方の版が開いたときに自動で取り込みます。日報を保存・削除すると15秒後に預けます。両方の版で共有コードが同じである必要があります。</div>
+    <div class="setrow" style="margin-top:6px"><button class="btn block ${asOn()?"":"sub"}" id="asOnB">${asOn()?"✓ ":""}自動で同期する</button><button class="btn block ${asOn()?"sub":""}" id="asOffB">${asOn()?"":"✓ "}しない</button></div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">状態：${asState.at?`${new Date(asState.at).toTimeString().slice(0,5)} ${asState.ok?"✅ ":"❌ "}${esc(asState.msg)}`:"まだ動いていません"}</div>
+    <button class="btn sub" id="asNow" style="margin-top:4px;padding:6px 10px">🔄 今すぐ同期</button>
     <h3>🕒 出庫・帰庫の時刻</h3>
     <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
     <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
@@ -2655,6 +2662,8 @@ function openSettings(){
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
     { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } locSetCode(v); toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
     { const b=$("#locNow"); if(b) b.onclick=async()=>{ if(!gps.pos){ toast("先に地図でGPSをオンにしてください"); return; } const ok=await locPush(true); toast(ok?"現在地を送りました":"送れませんでした："+(locSent.err||"")); openSettings(); }; }
+    $("#asOnB").onclick=()=>{ asLS(AS_ON,"on"); openSettings(); autoSync(true); }; $("#asOffB").onclick=()=>{ asLS(AS_ON,"off"); openSettings(); };
+    $("#asNow").onclick=async()=>{ toast("同期しています…"); await autoSync(true); toast(asState.ok?"同期しました":"同期できませんでした："+asState.msg); openSettings(); };
     $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locMem=""; locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
@@ -4510,6 +4519,50 @@ async function locPull(force){
   catch(e){ gps.remote=false; return false; }
 }
 setInterval(()=>{ if(!IS_PAGES && !$("#v-map").hidden && mp.mode==="biz") locPull(); }, 60000);
+/* ---------- 🔄 自動同期：日報と設定を中継（Cloudflare）に共有コードごとに預け、GitHub版とマッキー版で自動で受け渡す ---------- */
+const AS_ON="out-nippo-autosync", AS_GOT="out-nippo-as-got", AS_PUT="out-nippo-as-put";
+const asOn=()=>{ try{ return localStorage.getItem(AS_ON)!=="off"; }catch(e){ return true; } };
+const asLS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k)||""; localStorage.setItem(k,v); }catch(e){} return ""; };
+let asT=null, asApplying=false, asBusy=false, asState={at:0,msg:"",ok:null};
+function autoSyncSoon(){ if(asApplying||!asOn()) return; clearTimeout(asT); asT=setTimeout(()=>autoSync(true),15000); }
+async function asMake(){
+  if(!geoLoaded) await loadGeo();
+  const g={}; for(const r of Object.values(reports)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo && geo[k]) g[k]=geo[k]; }
+  const at=new Date().toISOString();
+  return {at, payload:SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:true, reports, dels:delMap(), geo:g, prefs:prefsObj()}))};
+}
+async function asCall(op, args){
+  if(IS_PAGES){ const u=relayUrl(); if(!u) throw new Error("中継のアドレスがありません");
+    const r= op==="get" ? await fetch(`${u}/sync?code=${encodeURIComponent(args.code)}&since=${encodeURIComponent(args.since||"")}`,{cache:"no-store"})
+                        : await fetch(u+"/sync",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(args)});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); return j; }
+  if(mcpNs===undefined){ try{ mcpNs=(window.claude&&claude.use)?await claude.use("mcp"):null; }catch(e){ mcpNs=null; } }
+  if(!mcpNs) throw new Error("コネクタが使えません");
+  const r=await mcpNs.callTool(MCP_SERVER, op==="get"?"sync_get":"sync_put", args, {cache:false}); let p=r&&r.payload; if(typeof p==="string") p=JSON.parse(p);
+  if(!p||typeof p!=="object") throw new Error("中継から返事がありません"); return p;
+}
+// push=true：取り込んでから預ける（相手の変更を消さないため）／false：取り込むだけ
+async function autoSync(push){
+  if(!asOn()||asBusy||!Object.keys(reports).length&&push) return;
+  asBusy=true; const code=locCode();
+  try{
+    const g=await asCall("get",{code, since:asLS(AS_GOT)});
+    let got=0;
+    if(g&&g.found&&g.fresh&&g.payload&&g.at!==asLS(AS_PUT)){
+      asApplying=true; try{ const res=await syncApply(g.payload); got=res.add+res.upd+res.del; }finally{ asApplying=false; }
+      asLS(AS_GOT,g.at);
+      if(got){ try{ if(!$("#v-list").hidden) renderList(); }catch(e){} toast(`🔄 ${g.from||"もう一方"}の日報を自動で取り込みました（${got}日）`); }
+    } else if(g&&g.at) asLS(AS_GOT,g.at);
+    if(!push && g && !g.found && Object.keys(reports).length) push=true;   // まだ何も預けていなければ、最初の1回を預ける
+    if(push){ const M=await asMake(); const r=await asCall("put",{code, payload:M.payload, at:M.at, from:IS_PAGES?"GitHub版":"マッキー版"}); if(r&&r.ok){ asLS(AS_PUT,M.at); asLS(AS_GOT,r.at||M.at); } }
+    asState={at:Date.now(), ok:true, msg: push?"預けました":(got?`取り込み ${got}日`:"新しいものはありません")};
+  }catch(e){ asState={at:Date.now(), ok:false, msg:String(e&&e.message||e)}; }
+  finally{ asBusy=false; }
+}
+// 開いたとき・画面に戻ったとき・5分ごとに、新しいものがあれば取り込む
+setTimeout(()=>autoSync(false), 6000);
+setInterval(()=>{ if(document.visibilityState==="visible") autoSync(false); }, 300000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") autoSync(false); });
 async function mcpLive(kind){
   if(IS_PAGES) return null;
   try{ if(mcpNs===undefined) mcpNs = (window.claude&&claude.use) ? await claude.use("mcp") : null; }catch(e){ mcpNs=null; }
