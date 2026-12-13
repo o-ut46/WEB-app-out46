@@ -415,7 +415,7 @@ function gpsStart(){
     if(GPS.ac&&GPS.ac.setRadius) GPS.ac.setRadius(GPS.acc||30);
     if(!first) gpsMove(np);
     if(!first&&GPS.track){ const b=map.getBounds().pad(-0.2); if(!b.contains(np)) map.panTo(np); }
-    gpsBtn();
+    gpsBtn(); toParent({type:"gps",lat:np[0],lng:np[1],acc:GPS.acc,head:GPS.head});   // アプリ側（マッキー版への現在地送り）にも知らせる
     if(first||GPS.follow){ GPS.follow=false; map.setView(GPS.pos, Math.max(map.getZoom(),15)); }
   }, e=>{
     const m=e&&e.code===1?"位置情報が許可されていません。「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」を「使用中のみ」にしてください":"現在地を取得できませんでした";

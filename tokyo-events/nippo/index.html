@@ -2604,6 +2604,7 @@ function openSettings(){
     <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
     <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
     ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
+    ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div><button class="btn sub" id="locNow" style="margin-top:4px;padding:6px 10px">📡 今の現在地を送る</button>`:""}
     <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
     ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
     <h3>🕒 出庫・帰庫の時刻</h3>
@@ -2653,6 +2654,7 @@ function openSettings(){
   { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
     { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } try{ localStorage.setItem(LOC_CODE,v); }catch(e){} locPulled=0; toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
+    { const b=$("#locNow"); if(b) b.onclick=async()=>{ if(!gps.pos){ toast("先に地図でGPSをオンにしてください"); return; } const ok=await locPush(true); toast(ok?"現在地を送りました":"送れませんでした："+(locSent.err||"")); openSettings(); }; }
     $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
@@ -4347,6 +4349,7 @@ async function init(){
 }
 // 埋め込んだ詳しい地図からの合図（表示できた／町をタップした）
 window.addEventListener("message", e=>{
+  { const g=e.data; if(g && g.src==="nippo-map" && g.type==="gps" && isFinite(g.lat) && isFinite(g.lng)){ if(gps.watch==null || Date.now()-gps.at>20000){ gps.pos=[+g.lat,+g.lng]; gps.acc=g.acc; if(g.head!=null) gps.head=g.head; gps.at=Date.now(); } locPush(false); return; } }
   const m=e.data; if(!m || typeof m!=="object" || m.src!=="nippo-map") return;
   const fr=$("#anaFrame"); if(!fr || e.source!==fr.contentWindow) return;
   if(m.type==="ready"){ mp.anaFrameOk=true; clearTimeout(mp.anaFrameT); if(mp.destGeo) setTimeout(destSend,50); }
