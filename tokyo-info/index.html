@@ -421,6 +421,24 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
 .fsrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fsrow .btn{padding:10px 4px}
 .month{flex-wrap:wrap;gap:2px 10px}.month b{white-space:nowrap}
 .analeg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:calc(12px*var(--fs,1));margin:6px 0 2px}.analeg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.setcat{border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--field);overflow:hidden}
+.setcat>summary{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;list-style:none;font-weight:800;font-size:calc(14px*var(--fs,1))}
+.setcat>summary::-webkit-details-marker{display:none}
+.setcat>summary::before{content:"▸";color:var(--sub);transition:transform .15s}
+.setcat[open]>summary::before{transform:rotate(90deg)}
+.setcat>summary .sct{flex:1;min-width:0}
+.setcat>summary .scs{flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:calc(12px*var(--fs,1));color:var(--sub);background:var(--chip);border-radius:8px;padding:2px 8px}
+.setcat[open]>summary{border-bottom:1px solid var(--line)}
+.setcat .scb{padding:8px 12px 12px}
+@media (max-width:700px){
+ .hndpop{left:6px;bottom:8px;padding:4px 8px;border-radius:9px;font-size:calc(10.5px*var(--fs,1));line-height:1.25}
+ .hndpop b{font-size:calc(12px*var(--fs,1))}
+ .navpop{bottom:calc(14px + 27px*var(--fs,1));font-size:calc(12.5px*var(--fs,1));padding:6px 10px}
+ .aimpop{bottom:calc(20px + 53px*var(--fs,1))!important}
+ .mapzoom{right:6px;top:6px;gap:4px}.mapzoom button{width:32px;height:32px;border-radius:8px;font-size:calc(16px*var(--fs,1))}
+ .mapzoom #mapMe{font-size:calc(16px*var(--fs,1))}
+ .vs{width:40px;top:170px}.vs-thumb{width:24px;height:24px;margin:-12px 0 0 -12px}.vs-thumb span{font-size:11px;padding:2px 6px;right:28px}
+}
 </style>
 <style>
 /* 役立ち情報アプリだけの見た目 */
@@ -449,11 +467,12 @@ nav button{font-size:calc(15px*var(--fs,1))}
   <!-- 招待コードを入れる -->
   <section id="v-lock" hidden>
     <h2>🔑 招待コードを入れてください</h2>
-    <div class="muted" style="line-height:1.7">このアプリは、招待された人だけが使えます。もらった招待コード（10文字）を入れてください。<br>コードは、<b>最初に入れたこの1台だけ</b>で使えるようになります。</div>
+    <div class="muted" style="line-height:1.7">このアプリは、LINEグループのメンバーだけが使えます。もらった招待コード（10文字）を入れてください。<br>コードは、<b>最初に入れたこの1台だけ</b>で使えるようになります。</div>
     <div class="lkhint" id="lkIos" hidden>📱 iPhone・iPadの方へ：先に<b>共有ボタン →「ホーム画面に追加」</b>をして、<b>ホーム画面のアイコンから開いてから</b>コードを入れてください。Safariで入れると、ホーム画面のアイコンでは別の端末として扱われ、使えなくなります。</div>
     <input id="lkCode" maxlength="11" placeholder="XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" style="margin-top:12px">
     <button class="btn block" id="lkGo" style="margin-top:10px">このコードで使う</button>
     <div id="lkMsg"></div>
+    <div class="muted" style="margin-top:16px;line-height:1.7;font-size:calc(13px*var(--fs,1))">招待コードは、LINEグループの管理する人から1対1のトークで届きます。<br><a href="#" id="lkGuide" style="color:var(--acc);font-weight:700">📖 使い方とお約束を見る</a></div>
   </section>
   <section id="v-ev" hidden>
     <div class="evtop">
@@ -578,8 +597,8 @@ function holiday(date){ const y=date.slice(0,4); return (holCache[y] ||= calcHol
 const CODE_LS="kti-code", DEV_LS="kti-dev";
 function devId(){ let d=LS.get(DEV_LS); if(!d||!/^[A-Za-z0-9_-]{16,64}$/.test(d)){ const b=crypto.getRandomValues(new Uint8Array(18)); d="d"+[...b].map(x=>"abcdefghijkmnpqrstuvwxyz23456789ABCDEFGHJKLMNPQRSTUV"[x%52]).join(""); LS.set(DEV_LS,d); } return d; }
 const codeNorm=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-const LOCK_MSG={code:"招待コードが違います。もらったコードを確かめてください。",stop:"この招待コードは、いま使えないようになっています。コードをくれた人に聞いてください。",
-  device:"この招待コードは、ほかの端末で使われています。機種変更などのときは、コードをくれた人に「やり直し」を頼んでください。",setup:"中継の準備ができていません。コードをくれた人に伝えてください。"};
+const LOCK_MSG={code:"招待コードが違います。もらったコードを確かめてください。",stop:"この招待コードは、いま使えないようになっています。LINEグループの管理する人に聞いてください。",
+  device:"この招待コードは、ほかの端末で使われています。機種変更などのときは、LINEグループの管理する人に「やり直し」を頼んでください。",setup:"中継の準備ができていません。コードをくれた人に伝えてください。"};
 class Locked extends Error{ constructor(k,m){ super(m||LOCK_MSG[k]||k); this.kind=k; } }
 async function api(k, fresh, codeTry){
   const code=codeTry||LS.get(CODE_LS); if(!code) throw new Locked("none","");
@@ -998,19 +1017,42 @@ $("#trKind").onclick=()=>pickSheet("出す情報",Object.entries(TR_KIND),tr.kin
 setInterval(()=>{ if(!$("#v-trn").hidden && !document.hidden){ trnLoad(false); trnRender(); } },60000);
 document.addEventListener("visibilitychange",()=>{ if(document.hidden||!LS.get(CODE_LS)) return; if(!$("#v-hnd").hidden) hndLoad(false); if(!$("#v-trn").hidden) trnLoad(false); if(!$("#v-ev").hidden) evLoad(false); });
 
+/* ---------- 使い方とお約束（LINEグループでの使い方） ---------- */
+function guideSheet(){
+  openSheet("📖 使い方とお約束",`<div style="line-height:1.75;font-size:calc(14px*var(--fs,1))">
+    <b>このアプリについて</b><br>東京のイベント・羽田空港の到着便・関東の電車の運行情報を、1つにまとめて見られるアプリです。<b>LINEグループのメンバーだけ</b>で使っています。
+    <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">はじめ方</h3>
+    ① アプリのアドレスは、LINEグループの<b>ノート</b>（上に固定されたアナウンス）にあります。<br>
+    ② iPhone・iPadは、Safariで開いて<b>共有ボタン →「ホーム画面に追加」</b>。ホーム画面のアイコンから開きます。Androidは、Chromeのメニュー →「ホーム画面に追加」。<br>
+    ③ <b>招待コード</b>は、管理する人から<b>1対1のトーク</b>で一人ずつ届きます。届いたコードを入れれば使えます。
+    <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">お約束</h3>
+    ・招待コードは<b>1人に1つ</b>。最初に入れた<b>1台だけ</b>で使えます。<br>
+    ・コードやアプリの画面を、グループ外の人に教えたり送ったりしないでください。<br>
+    ・LINEグループを抜けると、コードは使えなくなります。<br>
+    ・<b>機種変更</b>・アプリを消して入れ直したときは、管理する人に「やり直し」を頼んでください。もう一度コードを入れられるようになります。<br>
+    ・情報は各サイトから集めたもので、変わったり、遅れたりすることがあります。大事なことは、各社・各会場の案内で確かめてください。
+    <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">うまくいかないとき</h3>
+    ・「ほかの端末で使われています」→ 機種変更やSafariとホーム画面の違いが原因です。管理する人に「やり直し」を頼んでください。<br>
+    ・「止められています」→ 管理する人に聞いてください。<br>
+    ・「つながりませんでした」→ 電波のよい所で、もう一度開いてください。
+  </div>`,[{label:"閉じる",cls:"ghost"}]);
+}
+$("#lkGuide").onclick=e=>{ e.preventDefault(); guideSheet(); };
 /* ---------- 設定 ---------- */
 $("#btnSet").onclick=()=>{
   const c=LS.get(CODE_LS)||"";
   openSheet("⚙ 設定",`
-    <h3 style="margin-top:0">文字の大きさ</h3>
+    <button class="btn block" id="setGuide" style="margin-bottom:6px">📖 使い方とお約束（LINEグループでの使い方）</button>
+    <h3>文字の大きさ</h3>
     <div class="fsrow">${Object.entries(FONTS).map(([k,v])=>`<button class="btn ${(settings.font||"m")===k?"":"sub"}" data-font="${k}" style="font-size:${Math.round(15*v[1])}px">${(settings.font||"m")===k?"✓":""}${v[0]}</button>`).join("")}</div>
     <h3>画面の色</h3>
     <div class="setrow">${Object.entries(THEMES).map(([k,v])=>`<button class="btn block ${(settings.theme||"auto")===k?"":"sub"}" data-theme="${k}">${(settings.theme||"auto")===k?"✓ ":""}${v}</button>`).join("")}</div>
     <h3>招待コード</h3>
-    <div class="muted" style="line-height:1.7">${c?`この端末で使っているコード：<b>${esc(c.slice(0,2))}•••-•••${esc(c.slice(-2))}</b>${LS.get("kti-name")?`（${esc(LS.get("kti-name"))}）`:""}<br>`:""}招待コードは、最初に入れた1台だけで使えます。人に教えても、ほかの端末では使えません。機種変更のときは、コードをくれた人に「やり直し」を頼んでください。</div>
+    <div class="muted" style="line-height:1.7">${c?`この端末で使っているコード：<b>${esc(c.slice(0,2))}•••-•••${esc(c.slice(-2))}</b>${LS.get("kti-name")?`（${esc(LS.get("kti-name"))}）`:""}<br>`:""}招待コードは、最初に入れた1台だけで使えます。人に教えても、ほかの端末では使えません。機種変更のときは、LINEグループの管理する人に「やり直し」を頼んでください。</div>
     <h3>情報について</h3>
     <div class="muted" style="line-height:1.7;font-size:calc(13px*var(--fs,1))">✈ 羽田：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）。乗客数は国土交通省の統計からの目安です。<br>🚃 電車：Yahoo!路線情報 運行情報（関東）／情報提供：レスキューナウ。<br>🎫 イベント：各会場の公式サイト・チケットサイトなど（各イベントに情報元のアドレスを表示）。<br>どれも変わることがあります。大事なことは各社・各会場の案内で確かめてください。情報はこの端末には保存しません。</div>`,
     [{label:"閉じる",cls:"ghost"}]);
+  $("#setGuide").onclick=()=>guideSheet();
   $("#sheet").querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); rerender(); $("#btnSet").click(); });
   $("#sheet").querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); $("#btnSet").click(); });
 };
