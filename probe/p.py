@@ -1,26 +1,29 @@
-import re, json, urllib.request, html, urllib.parse, time
+import re, json, urllib.request, html, time
 def get(u):
     r=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0 (kaitaku-map; personal use; daily)","Accept-Language":"ja"})
     return urllib.request.urlopen(r,timeout=30).read().decode("utf-8","replace")
 def T(s): return html.unescape(re.sub(r"<[^>]+>","",s or "")).strip()
 out={}
-for name in ["羽田空港第1・第2ターミナル(京急)","羽田空港第1ターミナル(東京モノレール)","品川"]:
-    u="https://transit.yahoo.co.jp/station/search?q="+urllib.parse.quote(name)
-    try: p=get(u)
-    except Exception as e: out[name]=str(e); continue
-    links=re.findall(r'href="([^"]*(?:/station/|/timetable/)[^"]*)"[^>]*>(.*?)</a>',p,re.S)
-    out[name]={"links":[(a,T(b)) for a,b in links][:80],"len":len(p)}
-    time.sleep(1)
-# follow first timetable link found
-tt=[l for v in out.values() if isinstance(v,dict) for l in v["links"] if "/timetable/" in l[0]]
-out["tt_sample_links"]=tt[:10]
-if tt:
-    u=tt[0][0]; u=u if u.startswith("http") else "https://transit.yahoo.co.jp"+u
-    p=get(u); out["tt_url"]=u
-    out["tt_links"]=[(a,T(b)) for a,b in re.findall(r'href="([^"]*timetable[^"]*)"[^>]*>(.*?)</a>',p,re.S)][:60]
-    i=p.find("tblDiaDetail"); 
-    if i<0: i=p.find("時刻表")
-    out["tt_html"]=p[i:i+6000]
-    out["tt_tail_hours"]=re.findall(r'<tr[^>]*id="hh_(\d+)"',p)
-    j=p.rfind('id="hh_'); out["tt_last_rows"]=p[j:j+3000] if j>=0 else ""
+p=get("https://transit.yahoo.co.jp/timetable/22709")
+out["list_links"]=[(a,T(b)) for a,b in re.findall(r'href="(/timetable/22709/[^"]*)"[^>]*>(.*?)</a>',p,re.S)]
+i=p.find('/timetable/22709/'); out["list_ctx"]=re.sub(r"\s+"," ",p[max(0,i-3000):i+1500])
+for kind in ["", "?kind=1","?kind=2","?kind=4"]:
+    q=get("https://transit.yahoo.co.jp/timetable/22911/3230"+kind); time.sleep(1)
+    m=re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',q,re.S)
+    if m:
+        nd=json.loads(m[1]); s=json.dumps(nd,ensure_ascii=False)
+        out["nd"+kind]=s[:200]
+        def walk(o,path,acc):
+            if isinstance(o,dict):
+                for k,v in o.items(): walk(v,path+"/"+k,acc)
+            elif isinstance(o,list):
+                acc.append((path,len(o))); 
+                for j,v in enumerate(o[:2]): walk(v,path+f"[{j}]",acc)
+        acc=[]; walk(nd,"",acc); out["nd_paths"+kind]=acc[:120]
+        j=s.find('"hour"'); out["nd_hour_ctx"+kind]=s[max(0,j-1500):j+2500]
+        out["nd_len"+kind]=len(s)
+    else:
+        out["nohd"+kind]=True
+        j=q.rfind("23"); out["tail"+kind]=re.sub(r"\s+"," ",T(q))[-3000:]
+    out["kindlinks"+kind]=[(a,T(b)) for a,b in re.findall(r'href="([^"]*kind=[^"]*)"[^>]*>(.*?)</a>',q,re.S)][:10]
 json.dump(out,open("probe/out.json","w"),ensure_ascii=False,indent=1)
