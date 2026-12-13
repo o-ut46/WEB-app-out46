@@ -2519,7 +2519,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_LS=["out-nippo-loccode","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
 const PREF_AT="out-nippo-prefs-at";
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
@@ -2599,6 +2599,10 @@ function openSettings(){
     ${/\.github\.io$/.test(location.hostname)?"":`<h3 style="margin-top:0">読み取りの精度（Claude）</h3>
     <div class="setrow">${tierBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
+    <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
+    <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
+    ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
+    <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">共有コード：<code style="user-select:all">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
     <h3>🕒 出庫・帰庫の時刻</h3>
     <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
     <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
@@ -2644,6 +2648,8 @@ function openSettings(){
   box.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); openSettings(); });
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
   { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
+  { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
+    $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
     await switchStore(to); openSettings();
@@ -3826,6 +3832,7 @@ $("#mapMode").onclick=()=>openSheet("地図の表示",
    {label:"やめる",cls:"ghost"}]);
 // 向いている版へ移動する案内。先に同期コードをコピーしておくと、移動先で「受け取る」だけで同じ日報・設定になる
 function verMove(to, what, hash){
+  if(to==="cl") locPush(true);
   const gh=to==="gh", name=gh?"GitHub版":"マッキー版", url=(gh?URL_GH:URL_CL)+(gh&&hash?"#"+hash:"");
   const why=gh?"GPS（現在地・車のマーク）と詳しい地図はGitHub版で使えます。":"写真の読み取りや町の位置の調べなど、Claudeの機能はマッキー版で使えます。";
   openSheet(`${what}は${name}で`,
@@ -4085,6 +4092,7 @@ function bizButtons(){
 }
 function bizRefresh(){ const bs=$("#bizSlider"); if(bs) bs.value=mp.bizS||0; bizClock(); drawMap(); bizInfo(); }
 async function bizBuild(){
+  if(!IS_PAGES) locPull();
   mp.bizList=bizCollect(); mp.bizMin=null;
   if(!geoLoaded) await loadGeo();
   bizButtons(); bizFit(); bizRefresh(); updateMapLink();
@@ -4419,7 +4427,7 @@ function gpsStart(){
         if(px<v.x+v.w*.2||px>v.x+v.w*.8||py<v.y+v.h*.2||py>v.y+v.h*.8){ gps.show=np; gpsCenter(); } else gpsMoveTo(np); }
       else if(onMap){ if(document.getElementById("gpsCar")) gpsMoveTo(np); else { gps.show=np; drawMap(); } }
       if(onMap && mp.mode==="biz" && (first || !gps.bizAt || Date.now()-gps.bizAt>10000)){ gps.bizAt=Date.now(); bizInfo(); }
-      gpsButton();
+      locPush(false); gpsButton();
     }, gpsErr, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
   }catch(e){ gpsErr(); }
 }
@@ -4463,6 +4471,36 @@ function fetchT(u,opt,ms){ const c=new AbortController(); const t=setTimeout(()=
 // マッキー版：Claudeに登録したコネクタ「かいタク中継」から、その場の最新を取る（AIは動かさないので利用枠を使わない）
 const MCP_SERVER="かいタク中継", MCP_TOOL={hnd:"haneda_arrivals", train:"train_status"};
 let mcpNs, mcpErr={};
+/* ---------- 📡 GitHub版の現在地をマッキー版へ（無料：Cloudflareの中継が共有コードごとに6時間だけ預かる） ---------- */
+const LOC_CODE="out-nippo-loccode", LOC_SHARE="out-nippo-locshare";
+function locCode(){ let c=""; try{ c=localStorage.getItem(LOC_CODE)||""; }catch(e){}
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(c)){ const a=new Uint8Array(15); crypto.getRandomValues(a); c=[...a].map(x=>"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[x%57]).join("")+"k"; try{ localStorage.setItem(LOC_CODE,c); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
+  return c; }
+const locShareOn=()=>{ try{ return localStorage.getItem(LOC_SHARE)!=="off"; }catch(e){ return true; } };
+let locSent={at:0,p:null};
+async function locPush(force){
+  if(!IS_PAGES||!locShareOn()||!gps.pos||!relayUrl()) return false;
+  const moved=locSent.p?kmLL(locSent.p,gps.pos):9, age=Date.now()-locSent.at;
+  if(!force && !(age>180000 || (moved>0.15 && age>30000))) return false;   // 3分ごと、または150m動いたとき（30秒以上あけて）
+  locSent={at:Date.now(),p:gps.pos.slice()};
+  try{ const r=await fetch(relayUrl()+"/loc",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:locCode(),lat:gps.pos[0],lng:gps.pos[1],acc:gps.acc,head:gps.head})});
+    locSent.ok=r.ok; if(!r.ok){ const j=await r.json().catch(()=>({})); locSent.err=j.error||("HTTP "+r.status); } else locSent.err=""; return r.ok; }
+  catch(e){ locSent.ok=false; locSent.err="中継につながりません"; return false; }
+}
+// マッキー版：コネクタからGitHub版の現在地を読む（15分以内のものだけ使う）
+let locPulled=0;
+async function locPull(force){
+  if(IS_PAGES) return false; if(!force && Date.now()-locPulled<45000) return !!gps.remote;
+  locPulled=Date.now();
+  try{ if(mcpNs===undefined) mcpNs=(window.claude&&claude.use)?await claude.use("mcp"):null; }catch(e){ mcpNs=null; }
+  if(!mcpNs) return false;
+  try{ const r=await mcpNs.callTool(MCP_SERVER,"my_location",{code:locCode()},{cache:false}); let p=r&&r.payload; if(typeof p==="string") p=JSON.parse(p);
+    if(p&&p.found&&p.ageSec<900){ const np=[p.lat,p.lng]; const first=!gps.pos; gps.pos=np; gps.acc=p.acc; gps.head=p.head; gps.at=Date.now()-p.ageSec*1000; gps.on=true; gps.remote=true; gps.show=gps.show||np;
+      if(!$("#v-map").hidden && typeof drawMap==="function"){ gps.show=np; drawMap(); if(mp.mode==="biz") bizInfo(); } return true; }
+    gps.remote=false; return false; }
+  catch(e){ gps.remote=false; return false; }
+}
+setInterval(()=>{ if(!IS_PAGES && !$("#v-map").hidden && mp.mode==="biz") locPull(); }, 60000);
 async function mcpLive(kind){
   if(IS_PAGES) return null;
   try{ if(mcpNs===undefined) mcpNs = (window.claude&&claude.use) ? await claude.use("mcp") : null; }catch(e){ mcpNs=null; }
@@ -4798,7 +4836,7 @@ function navReason(a){ const p=[];
   return p.join("・"); }
 function navSheet(){
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
-  const go=async()=>{ if(!geoLoaded) await loadGeo(); const C=navCalc(); mp.navLast=C; navShow(C); };
+  const go=async()=>{ if(!geoLoaded) await loadGeo(); if(!IS_PAGES) await locPull(); const C=navCalc(); mp.navLast=C; navShow(C); };
   go();
 }
 function navShow(C){
@@ -4921,15 +4959,16 @@ function omakaseSheet(){
       <label class="f">帰庫<input type="time" id="omRet" value="${esc(sh.ret)}"></label>
       <label class="f" style="grid-column:1/-1">これから取る休憩（分）<input type="number" inputmode="numeric" id="omBrk" value="${esc(M.brk??60)}"></label></div>
     `,
-    [{label:"🧮 解析する",keep:true,fn:()=>omkRun(false)},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
+    [{label:"🧮 解析する",keep:true,fn:()=>omkRun(false)},{label:IS_PAGES?"🤖 マッキーに聞く（現在地を送ってマッキー版へ）":"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
 }
 async function omkRun(ai){
+  if(!IS_PAGES) await locPull();
   const v=id=>$("#"+id)?$("#"+id).value:""; const cur=+v("omCur")||0, goal=+v("omGoal")||150000, brk=Math.max(0,+v("omBrk")||0);
   shiftSet({dep:v("omDep"),ret:v("omRet")}); try{ localStorage.setItem("out-nippo-omk",JSON.stringify({cur,goal,brk,at:Date.now()})); }catch(e){}
   const C=omkCalc(cur,goal,brk);
   if(!C||C.left<=0){ toast(!C?"帰庫の時刻を入れてください":"帰庫の時刻を過ぎています。出庫・帰庫を確かめてください"); return; }
   // 解析の結果は、別のポップアップで出す
-  openSheet("📊 お任せの解析",`<div id="omOut"></div>`,[{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkAi()},{label:"✏ 入力を直す",cls:"sub",fn:omakaseSheet},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"閉じる",cls:"ghost"}]);
+  openSheet("📊 お任せの解析",`<div id="omOut"></div>`,[{label:IS_PAGES?"🤖 マッキーに聞く（現在地を送ってマッキー版へ）":"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkAi()},{label:"✏ 入力を直す",cls:"sub",fn:omakaseSheet},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"閉じる",cls:"ghost"}]);
   const out=$("#omOut");
   const gap=C.exp-C.need, ok=gap>=0;
   const A=aimCalc(); const prevF=mp.aimF; if(!ok){ mp.aimF="high"; } const H=ok?A.areas:aimCalc().areas; mp.aimF=prevF;
@@ -4997,7 +5036,8 @@ function aimCalc(){
   areas.sort((a,b)=>b.score-a.score);
   return {here,R,pos,T,dtNow,wxNow,areas,towns,wOf,act};
 }
-function aimSheet(){
+async function aimSheet(){ if(!IS_PAGES) await locPull(); aimSheet0(); }
+function aimSheet0(){
   const C=aimCalc(); const tb=AIM_T.find(x=>x[0]===(mp.aimT||"all")), fb=AIM_F.find(x=>x[0]===(mp.aimF||"all"));
   const hereTxt=!C.here?"現在地が分かりません":C.here.by==="gps"?`📍 ${C.here.town?esc(C.here.town):"GPSの現在地"}`:`📍 ${esc(C.here.town)}（選んだ場所）`;
   let body="";
