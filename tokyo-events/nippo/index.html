@@ -2720,11 +2720,12 @@ async function invSheet(load){
       [{label:"管理を始める",fn:async()=>{ toast("登録しています…"); try{ await invStart(); invErr=""; toast("管理を始めました"); }catch(e){ invErr=String(e.message||e); } invSheet(false); }},{label:"やめる",cls:"ghost"}]);
     return; }
   const L=invList||[];
-  const html=(invErr?`<div class="card" style="padding:10px;background:var(--warnbg);line-height:1.6">❌ ${esc(invErr)}${/すでに別の管理キー/.test(invErr)?`<br><span style="font-size:calc(12px*var(--fs,1))">Cloudflareの「Storage &amp; Databases → Workers KV → kaitaku-loc」で、キー「admin」を消すと、やり直せます。</span>`:""}</div>`:"")
+  const html=(invErr?`<div class="card" style="padding:10px;background:var(--warnbg);line-height:1.6">❌ ${esc(invErr)}${/管理キー/.test(invErr)?`<br><span style="font-size:calc(12px*var(--fs,1))">ほかの端末（またはほかの画面）で「管理を始める」を押したときに出ます。管理は1台（ふだん使うGitHub版）に決めて、下の「この端末で登録し直す」を押してください。まだ招待コードが1つもなければ、この端末の管理キーに入れ替わります。</span><button class="btn block" id="invReclaim" style="margin-top:8px">🔑 この端末で登録し直す</button>`:""}</div>`:"")
     +`<div class="muted" style="line-height:1.6;margin-bottom:6px">アプリのアドレス：<a href="${INFO_URL}" target="_blank" rel="noopener" style="color:var(--acc)">${INFO_URL}</a><br>押すと、案内文のコピー・停止・端末のやり直しができます。</div>`
     +(L.length?L.map((x,i)=>`<button class="card" data-inv="${i}" style="display:block;width:100%;text-align:left;padding:10px;margin:0 0 6px;font:inherit;color:inherit;cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${esc(x.name||"（名前なし）")}</b><code style="font-size:calc(14px*var(--fs,1));letter-spacing:.06em">${esc(x.code)}</code></div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:2px">${invState(x)}</div></button>`).join(""):`<div class="muted" style="padding:6px 0">まだ招待コードはありません。</div>`);
   openSheet("👥 招待コードの管理",html,[{label:"＋ 新しい招待コード",keep:true,fn:invAdd},{label:"↻ 読み直す",cls:"sub",keep:true,fn:()=>invSheet()},{label:"閉じる",cls:"ghost"}]);
   $("#sheet").querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>invItem(L[+b.dataset.inv]));
+  { const rb=$("#invReclaim"); if(rb) rb.onclick=async()=>{ toast("登録しています…"); try{ await invApi("claim"); await invApi("list"); invErr=""; toast("この端末で管理できるようになりました"); }catch(e){ invErr=String(e.message||e); } invSheet(false); }; }
 }
 function invAdd(){
   openSheet("＋ 新しい招待コード",`<label class="f">使う人の名前（あとで見分けるため）<input type="text" id="invName" maxlength="30" placeholder="例：山田さん"></label>`,

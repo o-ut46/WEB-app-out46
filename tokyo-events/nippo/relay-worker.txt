@@ -8,7 +8,7 @@
 //   /info  … 「かいタク役立ち情報」に、招待コード（1コード1台）を確かめてから、イベント・羽田・電車を返す（KVの「LOC」）
 //   /admin … 招待コードの発行・停止・端末のやり直し（かいタクマップGitHub版の設定から、管理キーを持つ人だけ）
 // を取りに行き、アプリ用の形にして返す。同じ内容は60秒間使い回す（相手のサイトに負担をかけないため）。
-const VERSION = "2026-12-13d";
+const VERSION = "2026-12-13e";
 const UA = "Mozilla/5.0 (kaitaku-map relay; personal use)";
 const CACHE_SEC = 60;
 const ROUTES_URL = "https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/hnd-routes.json";
@@ -163,7 +163,13 @@ async function adminHttp(request, env, cors) {
   if (b.op === "claim") {
     if (await mine()) return json({ ok: true }, cors, 0);
     const old = await env.LOC.get("admin"), L = await env.LOC.list({ prefix: "admin:" });
-    if (old || L.keys.length) return no("すでに別の管理キーが登録されています");
+    if (old || L.keys.length) {
+      // まだ招待コードが1つもないときだけ、別の端末などで作った管理キーと入れ替えられる（守るものがまだ無いため）
+      const inv = await env.LOC.list({ prefix: "inv:", limit: 1 });
+      if (inv.keys.length) return no("すでに別の管理キーが登録されています");
+      if (old) await env.LOC.delete("admin");
+      for (const k of L.keys) await env.LOC.delete(k.name);
+    }
     await env.LOC.put("admin:" + h, String(Date.now()));
     return json({ ok: true }, cors, 0);
   }
