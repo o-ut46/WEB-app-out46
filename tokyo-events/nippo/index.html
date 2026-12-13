@@ -2439,6 +2439,8 @@ async function syncApply(text){
   if(gn) await saveGeo();
   let pf=false; let myAt=""; try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){}
   if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
+  // 現在地の共有コードは、GitHub版のものに必ずそろえる（マッキー版が受け取ったとき）
+  try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==localStorage.getItem(LOC_CODE)){ localStorage.setItem(LOC_CODE,lc); locPulled=0; pf=true; } }catch(e){}
   return {add,upd,old,del,gn,pf,from:o.from||"もう一方",at:o.at};
 }
 function syncSheet(){
@@ -2602,7 +2604,8 @@ function openSettings(){
     <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
     <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
     ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
-    <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">共有コード：<code style="user-select:all">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
+    <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
+    ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
     <h3>🕒 出庫・帰庫の時刻</h3>
     <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
     <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
@@ -2649,6 +2652,7 @@ function openSettings(){
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
   { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
+    { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } try{ localStorage.setItem(LOC_CODE,v); }catch(e){} locPulled=0; toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
     $("#locNew").onclick=()=>{ try{ localStorage.removeItem(LOC_CODE); }catch(e){} locCode(); toast("共有コードを作り直しました。もう片方の版には同期で送ってください"); openSettings(); }; }
   box.querySelectorAll("[data-store]").forEach(b=>b.onclick=async()=>{
     const to=b.dataset.store; if((to==="account")===(store==="db")) return;
