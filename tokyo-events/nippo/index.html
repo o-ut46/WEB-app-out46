@@ -4920,15 +4920,17 @@ function omakaseSheet(){
       <label class="f">出庫<input type="time" id="omDep" value="${esc(sh.dep)}"></label>
       <label class="f">帰庫<input type="time" id="omRet" value="${esc(sh.ret)}"></label>
       <label class="f" style="grid-column:1/-1">これから取る休憩（分）<input type="number" inputmode="numeric" id="omBrk" value="${esc(M.brk??60)}"></label></div>
-    <div id="omOut" style="margin-top:10px"></div>`,
-    [{label:"🧮 計算する",keep:true,fn:omkRun},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
+    `,
+    [{label:"🧮 解析する",keep:true,fn:()=>omkRun(false)},{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
 }
 async function omkRun(ai){
   const v=id=>$("#"+id)?$("#"+id).value:""; const cur=+v("omCur")||0, goal=+v("omGoal")||150000, brk=Math.max(0,+v("omBrk")||0);
   shiftSet({dep:v("omDep"),ret:v("omRet")}); try{ localStorage.setItem("out-nippo-omk",JSON.stringify({cur,goal,brk,at:Date.now()})); }catch(e){}
-  const C=omkCalc(cur,goal,brk), out=$("#omOut"); if(!out) return;
-  if(!C){ out.innerHTML=`<div class="muted">帰庫の時刻を入れてください。</div>`; return; }
-  if(C.left<=0){ out.innerHTML=`<div class="muted">帰庫の時刻を過ぎています。出庫・帰庫の時刻を確かめてください。</div>`; return; }
+  const C=omkCalc(cur,goal,brk);
+  if(!C||C.left<=0){ toast(!C?"帰庫の時刻を入れてください":"帰庫の時刻を過ぎています。出庫・帰庫を確かめてください"); return; }
+  // 解析の結果は、別のポップアップで出す
+  openSheet("📊 お任せの解析",`<div id="omOut"></div>`,[{label:"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkAi()},{label:"✏ 入力を直す",cls:"sub",fn:omakaseSheet},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"閉じる",cls:"ghost"}]);
+  const out=$("#omOut");
   const gap=C.exp-C.need, ok=gap>=0;
   const A=aimCalc(); const prevF=mp.aimF; if(!ok){ mp.aimF="high"; } const H=ok?A.areas:aimCalc().areas; mp.aimF=prevF;
   const top=(H||[]).filter(a=>a.min<=30).slice(0,3);
@@ -4946,7 +4948,11 @@ async function omkRun(ai){
       <div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin-top:4px">休憩を30分延ばすと、いまのペースでは約${yen(Math.round((C.histPerH||0)/2))}円減る計算です。「働いた1時間」が休憩の長さで大きく変わらなければ、休憩を取っても集中して稼げている、ということです。日数が少ない行は参考程度に。</div>`:`<div class="muted">休憩の記録がある日報がまだありません。</div>`}
     <div id="omAi"></div>`;
   out.querySelectorAll("[data-omaim]").forEach(b=>b.onclick=()=>{ const C2=aimCalc(); aimDetail(C2,b.dataset.omaim); });
-  if(!ai) return;
+  omkAi.ctx={C,cur,goal,brk,top,BS};
+  if(ai) omkAi();
+}
+async function omkAi(){
+  const X=omkAi.ctx; if(!X) return; const {C,cur,goal,brk,top,BS}=X;
   const box=$("#omAi"); if(!sample){ closeSheet(); verMove("cl","AIの作戦"); return; }
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   const data={今:hm(new Date().getHours()*60+new Date().getMinutes()),曜日の種類:C.dtNow==="hol"?"土日祝":"平日",今の売上:cur,目標:goal,あと:C.need,残り時間分:C.left,休憩予定分:brk,必要な1時間あたり:C.perH,いつもの残りの見込み:C.exp,
