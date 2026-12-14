@@ -4180,10 +4180,9 @@ function drawBiz(g,u){
 function bizEvPop(w, fi){
   const L=(mp.bizPk||[]).map((s,i)=>({...s,i})).filter(s=>s.w===w); const wrap=$("#mapWrap"); if(!L.length||!wrap) return;
   let el=$("#bizEvPop"); if(!el){ el=document.createElement("div"); el.id="bizEvPop"; wrap.appendChild(el); }
-  el.innerHTML=`<div class="bep-h">🎫 ${esc(w)}のイベント ${L.length}件<small>3時間以内に終わる順・ここをタップで閉じる</small></div>`+L.map(s=>`<div class="bep-r${s.i===fi?" on":""}" data-pi="${s.i}"><div class="bep-t"><b>${esc(s.x)}</b>終了・あと${s.dl}分</div><div class="bep-n">${esc(s.e.t)}</div>${s.e.v?`<div class="bep-v">📍 ${esc(s.e.v)}</div>`:""}${s.i===fi?`<div class="bep-c">${evCard(s.e,s.d)}</div>`:`<div class="bep-v" style="opacity:.8">タップで詳しく</div>`}</div>`).join("");
+  el.innerHTML=`<div class="bep-h">🎫 ${esc(w)}のイベント ${L.length}件<small>3時間以内に終わる順・タップで閉じる</small></div>`+L.map(s=>`<div class="bep-r${s.i===fi?" on":""}" data-pi="${s.i}"><div class="bep-t"><b>${esc(s.x)}</b>終了・あと${s.dl}分</div><div class="bep-n">${esc(s.e.t)}</div>${s.e.v?`<div class="bep-v">📍 ${esc(s.e.v)}</div>`:""}${s.i===fi?`<div class="bep-c">${evCard(s.e,s.d)}</div>`:""}</div>`).join("");
   el.hidden=false;
-  el.querySelector(".bep-h").onclick=()=>{ el.hidden=true; };
-  el.querySelectorAll(".bep-r").forEach(r=>r.onclick=ev=>{ if(ev.target.closest("a,button,.bep-c")) return; const i=+r.dataset.pi; bizEvPop(w, i===fi?null:i); });
+  el.onclick=ev=>{ if(ev.target.closest("a")) return; el.hidden=true; };
   if(fi!=null){ const r=el.querySelector(`.bep-r[data-pi="${fi}"]`); if(r) r.scrollIntoView({block:"nearest"}); } else el.scrollTop=0;
 }
 /* 🎯狙う・🤖お任せを、✈羽田の表示の高さに合わせて上に積む（羽田が2行になっても重ならない） */
@@ -4236,7 +4235,7 @@ function bizInfo(){
 function bizClock(){
   const {t}=bizNow(), T=bizT(), S=+mp.bizS||0;
   $("#bizCDate").textContent=`${t.getMonth()+1}/${t.getDate()}(${WD[t.getDay()]})${holiday(iso(t))?"・祝":""} 今`;
-  $("#bizClock").textContent=`${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+  $("#bizClock").textContent=`${pad(t.getHours())}:${pad(t.getMinutes())}`;
   const look = S ? `見ている時刻 ${hm(T).padStart(5,"0")}（+${Math.floor(S/60)?Math.floor(S/60)+"時間":""}${S%60?S%60+"分":""}）` : "見ている時刻：今";
   $("#bizLook").textContent=look;
   $("#bizSee").textContent = `${hm(T).padStart(5,"0")}${S?`（今から+${Math.floor(S/60)?Math.floor(S/60)+"時間":""}${S%60?S%60+"分":""}）`:"（今）"}`;
@@ -4253,7 +4252,7 @@ function bizFit(){
 function bizButtons(){
   if(window.__bizVs) __bizVs.set(mp.bizS||0);
   const bs=$("#bizSlider"); if(bs) bs.value=mp.bizS||0;
-  const be=$("#bizEv"); if(be) be.textContent=`🎫 ${mp.bizEvOn!==false?"表示":"非表示"} ▼`;
+  const be=$("#bizEv"); if(be) be.textContent=`🎫 ${mp.bizEvOn!==false?"表示中":"非表示"}`;
 }
 function bizRefresh(){ const bs=$("#bizSlider"); if(bs) bs.value=mp.bizS||0; bizClock(); drawMap(); bizInfo(); }
 async function bizBuild(){
@@ -4300,10 +4299,8 @@ function vSlider(el, max, step, onInput, onChange){
   return {set, get:()=>val};
 }
 window.__bizVs=vSlider($("#bizVs"),360,5,v=>{ mp.bizS=v; mp.bizSel=null; mp.bizEvSel=null; bizRefresh(); });
-$("#bizEv").onclick=()=>openSheet("イベントの吹き出し",`<div class="muted" style="line-height:1.6;margin-bottom:8px">見ている時刻から3時間以内に終わる今日のイベントを、会場のある区の位置に緑の吹き出しでイベント名を出します。名前をタップすると詳細が出ます（位置は区の中心の概算）。</div>`,
-  [{label:"表示する",cls:mp.bizEvOn!==false?"":"sub",fn:()=>{ mp.bizEvOn=true; try{localStorage.setItem("out-nippo-bizev","on");}catch(e){} bizButtons(); bizRefresh(); }},
-   {label:"表示しない",cls:mp.bizEvOn===false?"":"sub",fn:()=>{ mp.bizEvOn=false; mp.bizEvSel=null; try{localStorage.setItem("out-nippo-bizev","off");}catch(e){} bizButtons(); bizRefresh(); }},
-   {label:"やめる",cls:"ghost"}]);
+$("#bizEv").onclick=()=>{ mp.bizEvOn=mp.bizEvOn===false; if(!mp.bizEvOn){ mp.bizEvSel=null; const P=$("#bizEvPop"); if(P) P.hidden=true; }
+  try{ localStorage.setItem("out-nippo-bizev",mp.bizEvOn?"on":"off"); }catch(e){} bizButtons(); bizRefresh(); toast(mp.bizEvOn?"イベントの吹き出しを表示します":"イベントの吹き出しを隠しました"); };
 $("#bizNow").onclick=()=>{ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null; bizButtons(); bizRefresh(); };
 const _bizSl=$("#bizSlider"); if(_bizSl) _bizSl.addEventListener("input", e=>{ mp.bizS=+e.target.value; mp.bizSel=null; mp.bizEvSel=null; if(window.__bizVs) __bizVs.set(mp.bizS); bizRefresh(); });
 // 端末の時計に合わせて動かす（毎秒時計、分が変わったら地図を描き直す）
