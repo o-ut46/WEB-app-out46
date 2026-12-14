@@ -389,6 +389,8 @@ table.cmp th{white-space:normal;line-height:1.25;vertical-align:bottom;font-size
 .tc.st0{border-left-color:#dc2626}.tc.st1{border-left-color:#ea580c}.tc.st2{border-left-color:#16a34a}
 .tc .h{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.tc .tln{font-weight:800;font-size:calc(15px*var(--fs,1))}.tc .tco{color:var(--sub);font-size:calc(11px*var(--fs,1))}
 .tc .sb{border-radius:5px;padding:0 6px;font-weight:800;font-size:calc(11px*var(--fs,1));color:#fff;background:#6b7280}.tc.st0 .sb{background:#dc2626}.tc.st1 .sb{background:#ea580c}.tc.st2 .sb{background:#16a34a}
+.trtabs{display:flex;gap:6px;margin:2px 0 6px}.trtabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:10px;padding:7px 4px;font-weight:800;font-size:calc(13px*var(--fs,1))}.trtabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.trgh{font-weight:800;margin:10px 2px 5px;font-size:calc(14px*var(--fs,1))}
 .tc .tln{white-space:nowrap}.tc .pt{margin-left:auto;color:var(--sub);font-size:calc(11px*var(--fs,1));font-variant-numeric:tabular-nums}.tc .tx{margin-top:3px}
 .hdinfo{flex:none;font-size:calc(11px*var(--fs,1));color:var(--sub);padding:4px 8px;line-height:1.4}
 .hdinfo b{color:var(--ink)}.hdinfo .old{color:var(--red);font-weight:700}
@@ -502,6 +504,7 @@ nav button{font-size:calc(15px*var(--fs,1))}
     </div>
   </section>
   <section id="v-trn" hidden>
+    <div class="trtabs" id="trTabs"><button data-t="all">関東の運行情報</button><button data-t="focus">京急・NEX・新幹線</button></div>
     <div class="hdtop">
       <button class="btn ghost sm" id="trKind"></button>
       <button class="btn ghost sm" id="trReload">↻ 更新</button>
@@ -983,7 +986,7 @@ $("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries
 setInterval(()=>{ if(!$("#v-hnd").hidden && !document.hidden){ hndLoad(false); hndRender(); } },60000);
 
 /* ---------- 電車の運行情報 ---------- */
-const tr={data:null, err:"", loading:false, at:0, kind:(()=>{ try{ return localStorage.getItem("out-trn-kind")||"all"; }catch(e){ return "all"; } })()};
+const tr={data:null, err:"", loading:false, at:0, tab:(()=>{ try{ return localStorage.getItem("out-trn-tab")==="focus"?"focus":"all"; }catch(e){ return "all"; } })(), kind:(()=>{ try{ return localStorage.getItem("out-trn-kind")||"all"; }catch(e){ return "all"; } })()};
 const TR_KIND={all:"全部",stop:"運転見合わせ",delay:"遅延",other:"その他"};
 const trCls=st=>/見合わせ|運休|停止|不通/.test(st)?0:/遅延|遅れ|ダイヤ/.test(st)?1:/再開|平常/.test(st)?2:3;
 const trMatch=it=>{ const c=trCls(it.status||""); return tr.kind==="all"||(tr.kind==="stop"&&c===0)||(tr.kind==="delay"&&c===1)||(tr.kind==="other"&&c>=2); };
@@ -993,12 +996,29 @@ function trnRender(){
   if(!D){ info.innerHTML=tr.loading?"読み込み中…":`<span class="old">運行情報を読み込めませんでした。</span>${esc(tr.err)}`; box.innerHTML=""; return; }
   const age=Math.round(Date.now()/60000-hdMin(D.updated));
   if(!IS_PAGES && age>150){ info.innerHTML=staleLive("電車の運行情報",age,"#trn"); box.innerHTML=""; return; }
+  $("#trTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.t===tr.tab));
+  $("#trKind").style.visibility=tr.tab==="focus"?"hidden":"";
+  const when=`${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索`;
+  if(tr.tab==="focus"){
+    const F=D.focus;
+    if(!Array.isArray(F)||!F.length){ info.innerHTML=`京急線・成田エクスプレス・新幹線のまとめ（Yahoo!路線情報／情報提供：レスキューナウ）・${when}。`;
+      box.innerHTML=`<div class="muted" style="padding:16px 4px">このまとめはまだ届いていません。少しあとに「↻ 更新」を押してください。</div>`; trBind(box,[]); return; }
+    const bad=F.filter(x=>trCls(x.status||"")<2).length;
+    info.innerHTML=`京急線・成田エクスプレス・新幹線の全路線（平常のものも）・${when}。${bad?`<b>${bad}路線</b>に遅れ・見合わせなどの情報あり。`:"いまはすべて平常どおりです。"}`;
+    let h="", g="";
+    for(const it of F){ if(it.group!==g){ g=it.group; h+=`<div class="trgh">${g==="京急線"?"🚃":g==="新幹線"?"🚄":"✈"} ${esc(g)}${g==="成田エクスプレス"?`<span class="muted" style="font-weight:400;font-size:calc(11px*var(--fs,1))">（走る路線の情報）</span>`:""}</div>`; } h+=trCard(it,"f"+F.indexOf(it),!!it.posted&&trCls(it.status||"")<2); }
+    box.innerHTML=h; trBind(box,F); return;
+  }
   const L=(D.items||[]).filter(trMatch);
   info.innerHTML=`関東の運行情報（Yahoo!路線情報／情報提供：レスキューナウ）を${D.via==="mcp"?"その場で取得（コネクタ「かいタク中継」）":D.via==="cf"&&IS_PAGES?"その場で取得（中継）":IS_PAGES?"1時間ごとに検索":"マッキーが1時間ごとに自動で入れたもの"}・<span class="${age>(IS_PAGES?75:100)?"old":""}">${age<=1?"いま":age+"分前"}</span>に検索。掲載の新しい順。<b>${(D.items||[]).length}路線</b>に情報あり。`;
-  box.innerHTML = L.length ? L.map((it,i)=>{ const c=trCls(it.status||""); const t=it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
-    return `<div class="tc st${c}" data-i="${(D.items||[]).indexOf(it)}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }).join("")
+  box.innerHTML = L.length ? L.map(it=>trCard(it,(D.items||[]).indexOf(it),true)).join("")
     : `<div class="muted" style="padding:16px 4px">${(D.items||[]).length?"この種類の情報はありません。":"いま関東の鉄道に遅延・運転見合わせなどの情報はありません。"}</div>`;
-  box.querySelectorAll(".tc").forEach(el=>el.onclick=()=>{ const it=D.items[+el.dataset.i]; if(!it) return;
+  trBind(box,D.items||[]);
+}
+function trCard(it,key,showT){ const c=trCls(it.status||""); const t=showT&&it.posted?`${+it.posted.slice(5,7)}/${+it.posted.slice(8,10)} ${it.posted.slice(11,16)}掲載`:"";
+  return `<div class="tc st${c}" data-i="${key}"><div class="h"><span class="sb">${esc(it.status||"情報")}</span><span class="tln">${esc(it.line)}</span><span class="tco">${esc(it.company||"")}</span><span class="pt">${esc(t)}</span></div><div class="tx">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,""))}</div></div>`; }
+function trBind(box,arr){
+  box.querySelectorAll(".tc").forEach(el=>el.onclick=()=>{ const k=String(el.dataset.i), it=k[0]==="f"?arr[+k.slice(1)]:arr[+k]; if(!it) return;
     openSheet(`${it.line}（${it.status||""}）`,`<div style="line-height:1.7">${esc(it.text||it.short||"")}</div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">${esc(it.company||"")}。情報：Yahoo!路線情報（情報提供：レスキューナウ）。最新は各鉄道会社の案内で確かめてください。</div>`,
       [{label:"Yahoo!路線情報で見る",cls:"sub",fn:()=>window.open(it.url,"_blank")},{label:"閉じる",cls:"ghost"}]); });
 }
@@ -1024,7 +1044,8 @@ function guideSheet(){
     <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">はじめ方</h3>
     ① アプリのアドレスは、LINEグループの<b>ノート</b>（上に固定されたアナウンス）にあります。<br>
     ② iPhone・iPadは、Safariで開いて<b>共有ボタン →「ホーム画面に追加」</b>。ホーム画面のアイコンから開きます。Androidは、Chromeのメニュー →「ホーム画面に追加」。<br>
-    ③ <b>招待コード</b>は、管理する人から<b>1対1のトーク</b>で一人ずつ届きます。届いたコードを入れれば使えます。
+    ③ <b>招待コード</b>は、管理する人から<b>1対1のトーク</b>で一人ずつ届きます。届いたコードを入れれば使えます。<br>
+    ④ 開いている間に、羽田の遅れ便・欠航や電車の遅れ・見合わせが出ると、画面の上に<b>「速報」</b>が出ます（タップで閉じる）。「🔔 携帯の通知にも出す」を押すと、携帯の通知にも出ます。電車タブの<b>「京急・NEX・新幹線」</b>では、その路線を平常のものも含めてまとめて見られます。
     <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">お約束</h3>
     ・招待コードは<b>1人に1つ</b>。最初に入れた<b>1台だけ</b>で使えます。<br>
     ・コードやアプリの画面を、グループ外の人に教えたり送ったりしないでください。<br>
@@ -1056,6 +1077,109 @@ $("#btnSet").onclick=()=>{
   $("#sheet").querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); rerender(); $("#btnSet").click(); });
   $("#sheet").querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); $("#btnSet").click(); });
 };
+
+$("#trTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{ tr.tab=b.dataset.t; try{ localStorage.setItem("out-trn-tab",tr.tab); }catch(e){} trnRender(); });
+const ktCanPoll=()=>!!LS.get(CODE_LS), KT_ICON="info-192.png";
+/* ---------- ⚡ 速報：羽田の遅れ便・欠航、電車の遅延・見合わせ、終電30分前を、どの画面でもポップアップ（タップで消える）。許可があれば携帯の通知にも ---------- */
+const KT_SEEN="kt-alert-seen", KT_ON="kt-alert-on", KT_NOTI="kt-alert-noti";
+const ktGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } };
+const ktSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+let ktSeenMem=null;
+function ktSeen(){ if(ktSeenMem) return ktSeenMem; let o={}; try{ o=JSON.parse(ktGet(KT_SEEN,"{}"))||{}; }catch(e){} const lim=Date.now()-36*3600e3; for(const k in o) if(o[k]<lim) delete o[k]; return ktSeenMem=o; }
+function ktMark(keys){ const o=ktSeen(), t=Date.now(); keys.forEach(k=>o[k]=t); ktSet(KT_SEEN,JSON.stringify(o)); }
+const ktOn=()=>ktGet(KT_ON,"on")!=="off";
+const ktNotiOK=()=>{ try{ return "Notification" in window && window.isSecureContext && window.top===window; }catch(e){ return false; } };
+function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
+  const st=document.createElement("style");
+  st.textContent=`#ktAlerts{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto;pointer-events:none}
+.kta{pointer-events:auto;background:#fff;color:#111;border-radius:14px;border-left:7px solid #dc2626;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:9px 12px 7px;font-size:calc(13px*var(--fs,1));line-height:1.5;cursor:pointer;animation:ktIn .25s ease-out;max-height:46vh;overflow:auto}
+.kta.k-tr{border-left-color:#ea580c}.kta.k-lt{border-left-color:#7c3aed}
+.kta .t{font-weight:900;font-size:calc(15px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(11px*var(--fs,1))}
+.kta.k-tr .t .bd{background:#ea580c}.kta.k-lt .t .bd{background:#7c3aed}
+.kta .r{border-top:1px dashed #ddd;padding:3px 0}.kta .r:first-of-type{border-top:0}.kta .r b{font-weight:800}.kta .m{color:#666;font-size:calc(11px*var(--fs,1));display:flex;justify-content:space-between;gap:8px;margin-top:3px;align-items:center}
+.kta .nb{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}
+@keyframes ktIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}`;
+  document.head.appendChild(st); b=document.createElement("div"); b.id="ktAlerts"; document.body.appendChild(b); return b; }
+function ktShow(kind,title,rows,more){
+  const b=ktBox(); const old=b.querySelector(".k-"+kind); if(old) old.remove();
+  const el=document.createElement("div"); el.className="kta k-"+kind;
+  const nb=ktNotiOK()&&Notification.permission==="default"?`<button class="nb">🔔 携帯の通知にも出す</button>`:"";
+  el.innerHTML=`<div class="t"><span class="bd">速報</span>${esc(title)}</div>${rows.map(r=>`<div class="r">${r}</div>`).join("")}${more?`<div class="r" style="color:#666">ほか${more}件</div>`:""}<div class="m"><span>タップで閉じる</span>${nb}</div>`;
+  el.onclick=()=>el.remove();
+  const n=el.querySelector(".nb"); if(n) n.onclick=ev=>{ ev.stopPropagation(); ktAskNoti(n); };
+  b.prepend(el); while(b.children.length>3) b.lastChild.remove();
+  try{ if(navigator.vibrate) navigator.vibrate(120); }catch(e){}
+}
+async function ktAskNoti(btn){
+  if(!ktNotiOK()){ toast("このページでは携帯の通知を出せません"); return; }
+  try{ const p=await Notification.requestPermission(); ktSet(KT_NOTI,p==="granted"?"on":"off"); if(btn) btn.remove(); toast(p==="granted"?"携帯の通知もオンにしました":"通知は許可されませんでした（携帯の設定から変えられます）"); }catch(e){}
+}
+async function ktNotify(title,body,tag){
+  if(!ktNotiOK()||Notification.permission!=="granted"||ktGet(KT_NOTI,"on")==="off") return;
+  const opt={body,tag,renotify:true,icon:KT_ICON,badge:KT_ICON};
+  try{ const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(r){ await r.showNotification(title,opt); return; } }catch(e){}
+  try{ new Notification(title,opt); }catch(e){}
+}
+const ktHM=t=>t?String(t).slice(11,16):"";
+const ktFl=f=>{ const a=(f.al&&f.al[0])||[]; return `${a[0]||""}${a[1]||""}`; };
+function ktHnd(){
+  const D=hd.data; if(!D||!Array.isArray(D.flights)) return;
+  const now=Date.now()/60000; if(now-hdMin(D.updated)>150) return;
+  const seen=ktSeen(), L=[];
+  for(const f of D.flights){ if(f.a||f.ar) continue; const t=hdMin(f.e||f.s); if(t==null||t<now-30||t>now+180) continue;
+    let key, row;
+    if(f.c){ key=`h:${ktFl(f)}:${f.s}:c`; row=`<b>欠航</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}${f.k==="I"?"・国際線":""}`; }
+    else if(hdIsDelay(f)){ const dl=hdDelay(f); key=`h:${ktFl(f)}:${f.s}:d${Math.floor(Math.max(dl,0)/30)}`;
+      row=`<b>${dl>0?dl+"分遅れ":"遅れ"}</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}→見込み${esc(ktHM(f.e)||"未定")}${f.k==="I"?"・国際線":""}`; }
+    else continue;
+    if(!seen[key]) L.push({key,row,t});
+  }
+  if(!L.length) return;
+  L.sort((a,b)=>a.t-b.t); ktMark(L.map(x=>x.key));
+  const c=L.filter(x=>x.key.endsWith(":c")).length, d=L.length-c;
+  const title=`✈ 羽田 ${d?`遅れ便 ${d}便`:""}${d&&c?"・":""}${c?`欠航 ${c}便`:""}`;
+  ktShow("hnd",title,L.slice(0,8).map(x=>x.row),Math.max(0,L.length-8));
+  ktNotify("速報 "+title, L.slice(0,4).map(x=>x.row.replace(/<[^>]+>/g,"")).join("\n"), "kt-hnd");
+}
+function ktTrn(){
+  const D=tr.data; if(!D) return;
+  const now=Date.now()/60000; if(now-hdMin(D.updated)>150) return;
+  const seen=ktSeen(), L=[], ids=new Set();
+  for(const it of [...(D.focus||[]),...(D.items||[])]){ const c=trCls(it.status||""); if(c===2||ids.has(it.id)) continue; ids.add(it.id);
+    const key=`t:${it.id}:${it.posted||it.status}`; if(seen[key]) continue;
+    L.push({key,c,row:`<b>${esc(it.status||"情報")}</b> ${esc(it.line)}${it.company?`（${esc(it.company)}）`:""}<br><span style="color:#444">${esc((it.text||it.short||"").replace(/（\d+月\d+日\s*\d+時\d+分掲載）/,"").slice(0,70))}</span>`}); }
+  if(!L.length) return;
+  L.sort((a,b)=>a.c-b.c); ktMark(L.map(x=>x.key));
+  const s=L.filter(x=>x.c===0).length, d=L.length-s;
+  const title=`🚃 電車 ${s?`見合わせ ${s}路線`:""}${s&&d?"・":""}${d?`遅延など ${d}路線`:""}`;
+  ktShow("tr",title,L.slice(0,8).map(x=>x.row),Math.max(0,L.length-8));
+  ktNotify("速報 "+title, L.slice(0,4).map(x=>x.row.replace(/<br>/g," ").replace(/<[^>]+>/g,"")).join("\n"), "kt-tr");
+}
+// 終電：data/last-trains.json（{trains:[{st,line,dir,t:{"1":"HH:MM","2":..,"4":..}}]}）があれば、30分前になったらまとめて出す
+let ktLT=null, ktLTat=0;
+async function ktLastLoad(){ if(Date.now()-ktLTat<6*3600e3) return; ktLTat=Date.now();
+  try{ const r=await fetch(`https://raw.githubusercontent.com/o-ut46/WEB-app-out46/main/data/last-trains.json?t=${Math.floor(Date.now()/3600e3)}`,{cache:"no-store"}); if(r.ok){ const j=await r.json(); if(j&&Array.isArray(j.trains)) ktLT=j; } }catch(e){} }
+function ktDayKind(d){ const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const hol=((window.NIPPO_CAL||{}).holidays)||{}; if(d.getDay()===0||(Array.isArray(hol)?hol.includes(s):hol[s])) return "4"; return d.getDay()===6?"2":"1"; }
+function ktLast(){
+  if(!ktLT) return; const now=new Date(), base=new Date(now); if(now.getHours()<4) base.setDate(base.getDate()-1);
+  const kind=ktDayKind(base), nm=(now.getHours()<4?24:0)*60+now.getHours()*60+now.getMinutes(), seen=ktSeen(), L=[];
+  for(const x of ktLT.trains){ const v=x.t&&(x.t[kind]||x.t["1"]); const m=/^(\d+):(\d\d)$/.exec(v||""); if(!m) continue;
+    let tm=+m[1]*60+ +m[2]; if(+m[1]<4) tm+=1440; const left=tm-nm; if(left<0||left>30) continue;
+    const key=`l:${base.toDateString()}:${x.st}:${x.line}:${x.dir}`; if(seen[key]) continue;
+    L.push({key,left,row:`<b>${esc(v)}</b>（あと${left}分）${esc(x.st)}　${esc(x.line)} ${esc(x.dir||"")}`}); }
+  if(!L.length) return; L.sort((a,b)=>a.left-b.left); ktMark(L.map(x=>x.key));
+  const title=`🌙 終電まで30分以内 ${L.length}本`;
+  ktShow("lt",title,L.slice(0,10).map(x=>x.row),Math.max(0,L.length-10));
+  ktNotify("速報 "+title, L.slice(0,5).map(x=>x.row.replace(/<[^>]+>/g,"")).join("\n"), "kt-lt");
+}
+async function ktTick(){
+  if(!ktOn()||document.hidden||!ktCanPoll()) return;
+  try{ await Promise.all([hndLoad(false), trnLoad(false), ktLastLoad()]); }catch(e){}
+  try{ ktHnd(); }catch(e){} try{ ktTrn(); }catch(e){} try{ ktLast(); }catch(e){}
+}
+setTimeout(ktTick,4000); setInterval(ktTick,120000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(ktTick,1500); });
 
 /* ---------- はじめ ---------- */
 function startApp(){
