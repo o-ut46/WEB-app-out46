@@ -1214,7 +1214,7 @@ def _hev_parse(u, page):
     venue = " ".join(block("会場"))[:60]
     tokyo = "東京都" in venue or any(w in tags.split(",") or (" " + w) in (" " + tags) for w in TOKYO_WARDS) \
         or re.search(r"東京(?!ベイ)|新宿|渋谷|六本木|銀座|赤坂|品川|高輪|台場|池袋|丸の内|日比谷|紀尾井町|椿山荘|帝国ホテル|ニューオータニ（東京）|京王プラザ|グランド ハイアット 東京", venue)
-    if not tokyo or re.search(r"幕張|舞浜|千葉|横浜|浦安|大阪|名古屋|京都|神戸", venue): return []
+    if not tokyo or re.search(r"幕張|舞浜|千葉|横浜|浦安|大阪|名古屋|京都|神戸|宝塚|兵庫|尼崎|福岡|広島|呉|札幌|仙台|新潟|宇都宮|つくば|四日市", venue + " " + T): return []
     J = lambda t: re.sub(r"(\d{1,2})時(?!\d)", r"\1:00", re.sub(r"(\d{1,2})時(\d{1,2})分", r"\1:\2", unicodedata.normalize("NFKC", t)))
     times = [J(x) for x in block("時間")]
     rel = block("関連リンク"); off = next((x for x in rel if x.startswith("http")), "")
