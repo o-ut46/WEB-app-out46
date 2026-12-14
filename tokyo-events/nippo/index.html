@@ -2524,7 +2524,11 @@ async function runImport(mode){
     toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件${r.pf?"・設定と集計設定":""}`);
   }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
 }
-$("#btnSync").onclick=syncSheet;
+$("#btnSync").onclick=async()=>{ const b=$("#btnSync"); if(asBusy){ toast("同期しています…"); return; }
+  b.disabled=true; const lb=b.textContent; b.textContent="🔄 同期中…";
+  asState={at:0,ok:false,msg:"同期が始まりませんでした"};
+  try{ await autoSync(Object.keys(reports).length>0,true); }finally{ b.disabled=false; b.textContent=lb; }
+  toast(asState.ok?`🔄 ${IS_PAGES?"マッキー版":"GitHub版"}と同期しました（${asState.msg}）`:`同期できませんでした：${asState.msg}（設定の「日報の自動同期」で共有コード${IS_PAGES?"・中継":""}を確かめてください）`); };
 $("#btnImport").onclick=()=>openImport();
 $("#btnExport").onclick=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
@@ -4313,20 +4317,13 @@ list:["集計一覧",`
 <li>下の一覧で日付を開くと乗車明細が出て、「修正する」で直せます。検索欄で場所・日付を絞り込めます。</li>
 <li>名前で分かれているリストは「🔗 名前をまとめる・戻す」で選んで1つにまとめられます。</li>
 <li>「書き出し」でファイルに保存（バックアップ）、「読み込み」で戻せます。全データ（JSON）とまとめて保存（ZIP）には、<b>設定と集計設定</b>（締め日・連休・集計1〜6・表示の好みなど）も入り、読み込むと戻ります。アカウントに保存しているときは、日報と一緒に設定と集計設定も保存され、別の端末で開いても同じ設定になります（APIキーなどの秘密の値は入れません）。</li>
-<li><b>🔄 同期（GitHub版 ⇄ マッキー版）</b>：2つの版はお互いに直接つながらないので、<b>同期コード</b>をコピーして受け渡します。手順は下の「同期のしかた」を見てください。</li>
+<li><b>🔄 同期（GitHub版 ⇄ マッキー版）</b>：押すだけで、中継を通してもう一方の版と日報・設定を合わせます（コピーや貼り付けは不要）。ふだんも自動で同期しています。</li>
 <li><b>保存しますか？</b>：日報を取り込む（写真の読み取り・手で保存・読み込み・同期の受け取り）と、設定と日報の全部（GitHub版では読み込んだ地図データも）をZIPにまとめて「保存しますか？」と聞きます。<b>上書き保存</b>＝前回と同じ場所の「かいタクマップ_バックアップ.zip」を置き換える（iPhoneでは「“ファイル”に保存」→前回と同じフォルダ→「置き換える」）、<b>別の場所に保存</b>＝日時入りの名前で新しく保存。マッキー版では「🔄 GitHub版にも送る」も選べます。「次から聞かない」でやめられます（「書き出し」→「まとめて保存（ZIP）」で戻せます）。</li></ul>
-<h3>🔄 同期のしかた（例：マッキー版 → GitHub版）</h3>
-<div class="upd"><b>送る側（マッキー版）</b><br>
-① 「集計一覧」で、比較表の上の「集計・比較 ▾」から「📄 日報」を押す<br>
-② 一覧の上の「🔄 同期」を押す<br>
-③ 「📤 送る（変わった日だけ）」を押す → 同期コードがコピーされる（「コピーしました」と出なければ、欄に出たコードを長押しで全部選んでコピー）<br>
-④ 「GitHub版を開く」を押す<br>
-<b>受け取る側（GitHub版）</b><br>
-⑤ 同じく「集計一覧」→「集計・比較 ▾」→「📄 日報」→「🔄 同期」<br>
-⑥ 下の欄に長押しで貼り付け → 「📥 受け取る」<br>
-⑦ 「追加○日・更新○日」と出たら完了<br>
-<b>近道</b>：GitHub版の「設定・読み込み」の「📥 Claude版から送られた同期コードを受け取る」、マッキー版の読み込み後の「🔄 GitHub版にも送る」、地図のモードを選んだときに出る移動のポップアップの「① 同期コードをコピー」からもできます。<br>
-<b>ルール</b>：同じ日は<b>あとから保存した方</b>が残ります。片方で消した日は、もう片方でも消えます。設定と集計設定も新しい方になります。うまく合わないときは「📤 全部送る」。GitHub版 → マッキー版も向きが逆なだけで同じ手順です。</div>
+<h3>🔄 同期のしかた</h3>
+<div class="upd"><b>自動</b>：日報を保存・削除すると15秒後に中継へ預け、もう一方の版は開いたとき・画面に戻ったとき・開いている間は5分ごとに取り込みます。<br>
+<b>今すぐ</b>：「集計一覧」→「集計・比較 ▾」→「📄 日報」の上の「🔄 同期」を押すと、その場で取り込んでから預けます。<br>
+<b>条件</b>：GitHub版とマッキー版で<b>共有コードが同じ</b>こと（設定の「🔄 日報の自動同期」）。GitHub版は中継のアドレスも必要です。<br>
+<b>ルール</b>：同じ日は<b>あとから保存した方</b>が残ります。片方で消した日は、もう片方でも消えます。設定と集計設定も新しい方になります。</div>
 <h3>更新のタイミング</h3><div class="upd">日報を読み取る・直すと、その場で集計に反映されます。天気は毎朝6時ごろに自動で取り込みます（気象庁の過去の気象データ）。</div>`],
 map:["地図",`
 <h3>3つのモード（上の「▼」で切り替え）</h3><ul>
@@ -4673,8 +4670,8 @@ async function asCall(op, args){
   if(!p||typeof p!=="object") throw new Error("中継から返事がありません"); return p;
 }
 // push=true：取り込んでから預ける（相手の変更を消さないため）／false：取り込むだけ
-async function autoSync(push){
-  if(!asOn()||asBusy||!Object.keys(reports).length&&push) return;
+async function autoSync(push,force){
+  if(!force&&!asOn()||asBusy||!Object.keys(reports).length&&push) return;
   asBusy=true; const code=locCode();
   try{
     const g=await asCall("get",{code, since:asLS(AS_GOT)});
