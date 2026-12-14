@@ -470,9 +470,9 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="card" id="goClaude" hidden>
       <h2 style="margin:0 0 6px">📷 日報の読み込みはClaude版で</h2>
       <div class="muted" style="line-height:1.7">写真の読み取りはClaude版（マッキー版）だけで行います。いちばん正確で、APIキーも要りません。<br>
-       ① 下のボタンでClaude版を開いて写真を読み取る<br>② 読み取りが終わると「保存しますか？」が出るので保存<br>③「🔄 GitHub版にも送る」で同期コードをコピー<br>④ こちらの「集計一覧」→「📄 日報」→「🔄 同期」→「📥 受け取る」に貼り付け</div>
+       ① 下のボタンでClaude版を開いて写真を読み取る<br>② 読み取りが終わると「保存しますか？」が出るので保存<br>③ 保存した日報は自動でこちらに届きます（すぐ揃えたいときは下の「🔄 マッキー版と同期する」）</div>
       <a class="btn" href="https://claude.ai/artifact/5QACwcgyX9R9F8xwDXB6QT" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px;font-size:1.1em;padding:14px">📷 Claude版へ移動して読み込む ↗</a>
-      <button class="btn sub" id="goClaudeSync" style="width:100%;margin-top:8px">📥 Claude版から送られた同期コードを受け取る</button>
+      <button class="btn sub" id="goClaudeSync" style="width:100%;margin-top:8px">🔄 マッキー版と同期する</button>
     </div>
     <div class="card" id="modeClaude">
       <div class="pick" id="pickLabel" role="button" tabindex="0">
@@ -2364,7 +2364,7 @@ function abSheet(Z){
      <b>別の場所に保存</b>：日時入りの名前（${esc(Z.name)}）で、選んだ場所に新しく保存します。前の保存はそのまま残ります。<br>${last}</div>`,
     [{label:"上書き保存（前回と同じ場所に上書き）",keep:true,fn:async()=>{ if(await abOver(Z)) closeSheet(); }},
      {label:"別の場所に保存",cls:"sub",keep:true,fn:async()=>{ if(await abOther(Z)) closeSheet(); }},
-     ...(IS_PAGES?[]:[{label:"🔄 GitHub版にも送る（同期）",cls:"sub",fn:()=>verMove("gh","読み込んだ日報")}]),
+     ...(IS_PAGES?[]:[{label:"🔄 GitHub版と同期する",cls:"sub",keep:true,fn:()=>syncNow()}]),
      {label:"保存しない",cls:"ghost"},
      {label:"次から聞かない",cls:"ghost",fn:()=>{ try{ localStorage.setItem(AB_LS,"off"); }catch(e){} toast("聞かないようにしました（書き出しの画面で戻せます）"); }}]);
 }
@@ -2524,11 +2524,15 @@ async function runImport(mode){
     toast(`読み込みました：追加${r.add}日・上書き${r.upd}日${r.skip?`・そのまま${r.skip}日`:""}・位置${r.gn}件${r.pf?"・設定と集計設定":""}`);
   }catch(e){ toast(typeof e==="string"?e:"読み込めませんでした"); }
 }
-$("#btnSync").onclick=async()=>{ const b=$("#btnSync"); if(asBusy){ toast("同期しています…"); return; }
-  b.disabled=true; const lb=b.textContent; b.textContent="🔄 同期中…";
+async function syncNow(b){
+  if(asBusy){ toast("同期しています…"); return false; }
+  const lb=b&&b.textContent; if(b){ b.disabled=true; b.textContent="🔄 同期中…"; }
+  try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){}
   asState={at:0,ok:false,msg:"同期が始まりませんでした"};
-  try{ await autoSync(Object.keys(reports).length>0,true); }finally{ b.disabled=false; b.textContent=lb; }
-  toast(asState.ok?`🔄 ${IS_PAGES?"マッキー版":"GitHub版"}と同期しました（${asState.msg}）`:`同期できませんでした：${asState.msg}（設定の「日報の自動同期」で共有コード${IS_PAGES?"・中継":""}を確かめてください）`); };
+  try{ await autoSync(Object.keys(reports).length>0,true); }finally{ if(b){ b.disabled=false; b.textContent=lb; } }
+  toast(asState.ok?`🔄 ${IS_PAGES?"マッキー版":"GitHub版"}と同期しました（${asState.msg}）`:`同期できませんでした：${asState.msg}（設定の「日報の自動同期」で共有コード${IS_PAGES?"・中継":""}を確かめてください）`);
+  return asState.ok; }
+$("#btnSync").onclick=()=>syncNow($("#btnSync"));
 $("#btnImport").onclick=()=>openImport();
 $("#btnExport").onclick=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
@@ -3968,22 +3972,18 @@ $("#mapMode").onclick=()=>openSheet("地図の表示",
    {label:"📊 解析モード（Claude）",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); if(IS_PAGES) verMove("cl","解析モード"); }},
    {label:"🚕 営業モード GPS（GitHub）",cls:mp.mode==="biz"?"":"sub",fn:()=>{ stopPlay(); mp.mode="biz"; saveAna(); applyMapMode(); bizBuild(); if(!IS_PAGES) verMove("gh","営業モード","map-biz"); }},
    {label:"やめる",cls:"ghost"}]);
-// 向いている版へ移動する案内。先に同期コードをコピーしておくと、移動先で「受け取る」だけで同じ日報・設定になる
+// 向いている版へ移動する案内。日報・設定は中継で自動同期。「今すぐ同期」でその場で揃えてから移れる
 function verMove(to, what, hash){
   if(to==="cl") locPush(true);
   const gh=to==="gh", name=gh?"GitHub版":"マッキー版", url=(gh?URL_GH:URL_CL)+(gh&&hash?"#"+hash:"");
   const why=gh?"GPS（現在地・車のマーク）と詳しい地図はGitHub版で使えます。":"写真の読み取りや町の位置の調べなど、Claudeの機能はマッキー版で使えます。";
   openSheet(`${what}は${name}で`,
-    `<div class="muted" style="line-height:1.7">${why}<br>日報や設定を合わせるときは、<b>① 同期コードをコピー</b> → <b>② ${name}を開く</b> → 移動先で「🔄 同期 → 📥 受け取る」に貼り付け、の順です。</div>
+    `<div class="muted" style="line-height:1.7">${why}<br>日報や設定は自動で同期されます。すぐ揃えたいときは、<b>① 今すぐ同期</b> → <b>② ${name}を開く</b> の順に押してください。</div>
      <a class="btn" id="vmGo" href="${url}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">② ${name}を開く ↗</a>
-     <textarea class="csv" id="syText" style="margin-top:8px;min-height:60px" placeholder="コピーできなかったときは、ここにコードが出ます"></textarea>
-     <div id="syMsg" class="muted" style="margin-top:6px;line-height:1.6"></div>`,
-    [{label:"① 📤 同期コードをコピー（変わった日だけ）",keep:true,fn:()=>{ try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} return syncSend(false); }},
-     {label:"📤 全部コピー",cls:"sub",keep:true,fn:()=>{ try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} return syncSend(true); }},
+`,
+    [{label:"① 🔄 今すぐ同期",keep:true,fn:()=>syncNow()},
      {label:"移動しないで、ここで使う",cls:"ghost"}]);
-  const ta=$("#syText"); if(ta) ta.hidden=true;
   const go=$("#vmGo"), ac=$("#sheet .acts"); if(go&&ac&&ac.firstChild) ac.insertBefore(go, ac.firstChild.nextSibling);
-  const m=$("#syMsg"); if(m) new MutationObserver(()=>{ if(ta && ta.value) ta.hidden=false; }).observe(m,{childList:true,subtree:true});
 }
 /* ---------- 地図の種類：簡易地図（アプリ内の図）／詳しい地図（地理院の地図。アプリの中に出す） ---------- */
 let mapKind="simple"; try{ mapKind=localStorage.getItem("out-nippo-mapkind")||"simple"; }catch(e){}
@@ -4298,7 +4298,7 @@ read:["設定・読み込み",`
 <h3>できること</h3><ul>
 <li>乗務日報の写真を読み取って、日付ごとの乗車記録（時刻・乗車地・降車地・料金など）にします。</li>
 <li>「日報の写真を選ぶ」で写真・ファイル・カメラから選び、「読み取る」を押します。何枚でもまとめて選べます。コピーした写真を貼り付け欄に長押し→ペーストでも入れられます。</li>
-<li>読み取りは<b>Claude版（マッキー版）だけ</b>で行います（1枚30〜90秒）。GitHub版のこのタブでは「📷 Claude版へ移動して読み込む」を押して移ります。読み取ったあとは「保存しますか？」で保存し、「🔄 GitHub版にも送る」で同期コードを送ると、GitHub版にも同じ日報が入ります（同期のしかたは「集計一覧」の使い方）。</li>
+<li>読み取りは<b>Claude版（マッキー版）だけ</b>で行います（1枚30〜90秒）。GitHub版のこのタブでは「📷 Claude版へ移動して読み込む」を押して移ります。読み取って保存した日報は、自動でGitHub版にも入ります（すぐ揃えたいときは「🔄 GitHub版と同期する」。同期のしかたは「集計一覧」の使い方）。</li>
 <li>同じ日付の2ページ目は1日分にまとめ、同じ乗車が重なって読めたときは1つにまとめます。</li>
 <li>読み違いは「集計一覧」で日付を開いて「修正する」で直せます。</li></ul>
 <h3>設定</h3><ul><li>文字の大きさ、写真の読み取り方、更新ボタン用のGitHubトークンなどを変えられます。</li></ul>
@@ -5373,7 +5373,7 @@ function setupSwitch(){
     ${onGh?`<a class="btn sub" href="${URL_CL}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">📷 Claude版を開いて読み取る ↗</a>`:`<a class="btn sub" href="${URL_GH}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">🗺 GitHub版に戻る ↗</a>`}`;
 }
 setupSwitch();
-if(IS_PAGES){ $("#goClaude").hidden=false; $("#modeClaude").hidden=true; $("#noteClaude").hidden=true; $("#goClaudeSync").onclick=syncSheet; }
+if(IS_PAGES){ $("#goClaude").hidden=false; $("#modeClaude").hidden=true; $("#noteClaude").hidden=true; $("#goClaudeSync").onclick=()=>syncNow($("#goClaudeSync")); }
 async function loadLiveData(){
   if(!ON_PAGES) return;
   const base=new URL("../../data/", location.href);
