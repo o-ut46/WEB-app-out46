@@ -1107,6 +1107,7 @@ def main():
     for e in prev.get("events", []): old.setdefault(e.get("k"), []).append(e)
     events = []
     # ぴあの公演が、ほかの情報源（イープラス・会場の公式サイトなど）と同じ日・同じ会場なら、ほかの方を残す
+    vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
     if src.get("pia") or src.get("ltike"):
         vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
         have = {(e["d"], vk(e["v"])) for n, r in src.items() if n not in ("pia", "ltike") and r for e in r}
@@ -1150,6 +1151,8 @@ def main():
         if o.get("e", o["d"]) < today or nk(o) in have: continue
         k = o.get("k")
         if k == "ltike": continue                   # 手入力の一覧は「掲載なし」にしない
+        # ぴあの公演が、ほかの情報源と重なるので外しただけのときは「掲載なし」にしない
+        if k == "pia" and any(x["d"] == o["d"] and vk(x.get("v", "")) == vk(o.get("v", "")) for x in events if x.get("k") != "pia"): continue
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
         olds = {x["d"] for x in prev_tv.get(tv(o), [])}
