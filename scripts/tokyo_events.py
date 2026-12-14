@@ -1194,6 +1194,70 @@ def hotels():
     # 2週間より長い催し（飾り付け・フェアなど）は外す
     return [e for e in out if e["d"] >= KEEP_FROM.isoformat()]
 
+
+# ======================================================================
+#  芸能人ディナーショー情報（hotelevent.info）：全国のホテルのディナーショーのまとめ。東京都内の分だけ使う
+#  サイトマップの更新日で、変わったページだけ読み直す（1回に読む新しいページは25まで）
+# ======================================================================
+TOKYO_WARDS = "千代田区 中央区 港区 新宿区 文京区 台東区 墨田区 江東区 品川区 目黒区 大田区 世田谷区 渋谷区 中野区 杉並区 豊島区 北区 荒川区 板橋区 練馬区 足立区 葛飾区 江戸川区".split()
+def _hev_parse(u, page):
+    L = lines(page); T = h_title(page)
+    T = re.split(r"｜|\|", T)[0].strip()
+    tags = " ".join(L[L.index("タグ") + 1:L.index("タグ") + 40]) if "タグ" in L else ""
+    def block(lab):
+        if lab not in L: return []
+        i = L.index(lab); out = []
+        for x in L[i + 1:i + 12]:
+            if x in ("日程", "時間", "会場", "入場料", "料金", "主催者", "関連リンク", "出演者", "チケット") or x.startswith("※"): break
+            out.append(x)
+        return out
+    venue = " ".join(block("会場"))[:60]
+    tokyo = "東京都" in venue or any(w in tags.split(",") or (" " + w) in (" " + tags) for w in TOKYO_WARDS) \
+        or re.search(r"東京(?!ベイ)|新宿|渋谷|六本木|銀座|赤坂|品川|高輪|台場|池袋|丸の内|日比谷|紀尾井町|椿山荘|帝国ホテル|ニューオータニ（東京）|京王プラザ|グランド ハイアット 東京", venue)
+    if not tokyo or re.search(r"幕張|舞浜|千葉|横浜|浦安|大阪|名古屋|京都|神戸", venue): return []
+    J = lambda t: re.sub(r"(\d{1,2})時(?!\d)", r"\1:00", re.sub(r"(\d{1,2})時(\d{1,2})分", r"\1:\2", unicodedata.normalize("NFKC", t)))
+    times = [J(x) for x in block("時間")]
+    rel = block("関連リンク"); off = next((x for x in rel if x.startswith("http")), "")
+    out = []
+    for line in block("日程"):
+        ds = h_dates(line)
+        if not ds: continue
+        who = re.sub(r"^.*[)）]\s*", "", unicodedata.normalize("NFKC", line)).strip()
+        who = "" if re.search(r"\d", who) or len(who) > 20 else who
+        t = f"{who} {T}" if who and who not in T else T
+        tl = next((x for x in times if who and who in x), " ".join(times))
+        sm, fm, om = h_times([tl])
+        if not sm: sm = re.search(r"(開演|開始)\s*(\d{1,2}):(\d{2})", tl)
+        for d in ds:
+            e = ev(d, t, venue, "", hhmm(sm[2], sm[3]) if sm else (hhmm(fm[2], fm[3]) if fm else ""), "", "ディナーショー",
+                   "芸能人ディナーショー情報（hotelevent.info）", u)
+            if sm: e["sl"] = sm[1]
+            elif fm: e["sl"] = fm[1]
+            if om: e["o"] = hhmm(om[2], om[3]); e["ol"] = om[1]
+            e["w"] = off or u
+            out.append(e)
+    return out
+def hotelevent(cache):
+    sm = get("https://www.hotelevent.info/post-sitemap.xml")
+    if not sm: log("  hotelevent: サイトマップを読めませんでした（前回分を使います）"); return []
+    urls = re.findall(r"<loc>([^<]+)</loc>\s*<lastmod>([^<]+)</lastmod>", sm)
+    new, out = 0, []
+    for u, lm in urls:
+        if not re.search(r"20(2[6-9])", u) and not re.search(r"christmas|xmas|newyear", u): continue
+        c = cache.get(u)
+        if not c or c.get("lm") != lm:
+            if new >= 25: continue
+            page = get(u, tries=1); new += 1
+            if not LOCAL: time.sleep(1.5)
+            if not page: continue
+            try: c = {"lm": lm, "ev": _hev_parse(u, page)}
+            except Exception as e: log("  hotelevent parse failed", u, e); c = {"lm": lm, "ev": []}
+            cache[u] = c
+        out += c.get("ev", [])
+    for u in [u for u in cache if u not in dict(urls)]: del cache[u]
+    log("  hotelevent pages", len(urls), "new", new)
+    return [e for e in out if e["d"] >= KEEP_FROM.isoformat()]
+
 # ---- 同じ公演かどうか（題名の名前の部分が3文字以上重なるか）
 H_COMMON = re.compile(r"クリスマス|christmas|xmas|ディナー|dinner|ショー|show|コンサート|concert|ライブ|live|イヤーエンド|ニューイヤー|year|end|new|presents|special|スペシャル|ランチ|ホテル|hotel|東京|tokyo|20\d\d|公演|追加|開催|記念|周年", re.I)
 def tkey(t): return re.sub(r"[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]", "", H_COMMON.sub("", unicodedata.normalize("NFKC", t or "").lower()))
@@ -1228,11 +1292,12 @@ def main():
         except Exception: prev = {}
     cache = prev.get("cache", {})
     wcache, ccache, pcache = cache.get("walker", {}), cache.get("cruise", {}), cache.get("pia", {})
+    hcache = cache.get("hev", {})
     src = {}
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -1246,12 +1311,19 @@ def main():
     events = []
     # ぴあの公演が、ほかの情報源（イープラス・会場の公式サイトなど）と同じ日・同じ会場なら、ほかの方を残す
     vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
+    old_k = lambda pv, n: [e for e in pv.get("events", []) if e.get("k") == n]
     # ホテルの公式サイトにある公演は、イープラス・ぴあ・ローチケの同じ公演（同じ日・名前が重なる）を外して、公式の方を残す
     if src.get("hotel"):
         hd = {}
         for e in src["hotel"]: hd.setdefault(e["d"], []).append(e["t"])
         for n in ("dinner", "pia", "ltike"):
             if src.get(n): src[n] = [e for e in src[n] if not any(same_show(e["t"], t) for t in hd.get(e["d"], []))]
+    # まとめサイト（hotelevent）の公演は、ほかの情報源（ホテル公式・イープラス・ぴあ・手入力）に同じ日・同じ名前の公演があれば外す
+    if src.get("hev"):
+        oth = {}
+        for n in ("hotel", "dinner", "pia", "ltike"):
+            for e in (src.get(n) or old_k(prev, n)): oth.setdefault(e["d"], []).append(e["t"])
+        src["hev"] = [e for e in src["hev"] if not any(same_show(e["t"], t) for t in oth.get(e["d"], []))]
     if src.get("pia") or src.get("ltike"):
         vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
         have = {(e["d"], vk(e["v"])) for n, r in src.items() if n not in ("pia", "ltike", "hotel") and r for e in r}
@@ -1266,11 +1338,11 @@ def main():
         src["ltike"] = [e for e in (src.get("ltike") or []) if (e["d"], vk2(e["v"])) not in dn]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "hotel", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "hotel", "hev", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if name == "ltike": r = r or []          # 手入力の一覧：前回分は使わない（重なりを外した結果が正）
         elif not r: r = old.get(name, [])
-        elif name in ("walker", "cruise", "dinner", "pia", "hotel", "stage", "sports", "bleague", "svleague"):
+        elif name in ("walker", "cruise", "dinner", "pia", "hotel", "hev", "stage", "sports", "bleague", "svleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
             have = {key(e) for e in r}
@@ -1299,6 +1371,7 @@ def main():
         if k == "pia" and any(x["d"] == o["d"] and vk(x.get("v", "")) == vk(o.get("v", "")) for x in events if x.get("k") != "pia"): continue
         # ホテルの公式サイトと重なるので外しただけのときも「掲載なし」にしない
         if k in ("dinner", "pia", "ltike") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") == "hotel"): continue
+        if k == "hev" and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != "hev"): continue
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
         olds = {x["d"] for x in prev_tv.get(tv(o), [])}
@@ -1320,7 +1393,7 @@ def main():
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
     data = {"updated": dt.datetime.now(JST).isoformat(timespec="minutes"), "keepFrom": KEEP_FROM.isoformat(),
-            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache}}
+            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache, "hev": hcache}}
     os.makedirs("data", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     # 日報との照合用に、過去のイベントも残す（約400日分）
