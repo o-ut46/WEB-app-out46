@@ -2633,9 +2633,9 @@ function openSettings(){
     <div class="setrow">${tierBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
     <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
-    <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
+    <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。<b>どちらも自動</b>です：GitHub版は開いている間（どのタブでも）GPSがオンなら3分ごと・150m動いたときに送り、マッキー版は開いている間1分ごと・画面に戻ったときに読み取ります（GitHub版を閉じたり画面を消したりすると、携帯の仕組みでGPSは止まります）。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
     ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
-    ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div><button class="btn sub" id="locNow" style="margin-top:4px;padding:6px 10px">📡 今の現在地を送る</button>`:""}
+    ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div>`:""}
     <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
     ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
     <h3>🔄 日報の自動同期（GitHub版 ⇄ マッキー版）</h3>
@@ -4590,7 +4590,8 @@ gpsButton();
 function gpsSync(){ const v=gpsPref(); if(v===gps.on) return; gps.on=v; if(!v){ gpsStop(); gps.pos=null; } gpsButton(); if(!$("#v-map").hidden){ drawMap(); if(mp.mode==="biz") bizInfo(); } }
 window.addEventListener("storage",e=>{ if(e.key==="out-nippo-gps"||e.key==="out-nippo-map-gps") gpsSync(); });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") gpsSync(); });
-setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && !$("#v-map").hidden && document.visibilityState==="visible"; if(on) gpsStart(); else gpsStop(); },2000);
+// 地図タブを見ている間（GitHub版で現在地をマッキー版へ送るときは、どのタブでも開いている間）だけ位置を追う
+setInterval(()=>{ if(!GPS_OK) return; const on=gps.on && document.visibilityState==="visible" && (!$("#v-map").hidden || (IS_PAGES && locShareOn() && !!relayUrl())); if(on) gpsStart(); else gpsStop(); },2000);
 /* ---------- アドレスの #ev（旧「東京イベント＆クルーズ」から来たとき）でイベントタブを開く ---------- */
 function openFromHash(){ const h=(location.hash||"").replace("#",""); if(h==="ev"||/[?&]tab=ev\b/.test(location.search)){ try{ $("#tab-ev").click(); }catch(e){} } else if(h==="hnd"){ try{ $("#tab-hnd").click(); }catch(e){} } else if(h==="trn"){ try{ $("#tab-trn").click(); }catch(e){} } else if(h==="map"){ try{ $("#tab-map").click(); }catch(e){} }
   else if(h==="map-biz"||h==="map-det"){ try{ if(h==="map-det" && IS_PAGES){ mapKind="det"; try{ localStorage.setItem("out-nippo-mapkind","det"); }catch(e){} } stopPlay(); mp.mode="biz"; saveAna(); $("#tab-map").click(); applyMapMode(); bizBuild(); updateMapLink(); }catch(e){} } }
@@ -4646,7 +4647,9 @@ async function locPull(force){
     gps.remote=false; return false; }
   catch(e){ gps.remote=false; return false; }
 }
-setInterval(()=>{ if(!IS_PAGES && !$("#v-map").hidden && mp.mode==="biz") locPull(); }, 60000);
+// マッキー版：開いている間は1分ごと・画面に戻ったときに、GitHub版の現在地を自動で読む
+setInterval(()=>{ if(!IS_PAGES && document.visibilityState==="visible") locPull(); }, 60000);
+if(!IS_PAGES){ setTimeout(()=>locPull(true), 5000); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") locPull(true); }); }
 /* ---------- 🔄 自動同期：日報と設定を中継（Cloudflare）に共有コードごとに預け、GitHub版とマッキー版で自動で受け渡す ---------- */
 const AS_ON="out-nippo-autosync", AS_GOT="out-nippo-as-got", AS_PUT="out-nippo-as-put";
 const asOn=()=>{ try{ return localStorage.getItem(AS_ON)!=="off"; }catch(e){ return true; } };
