@@ -1317,7 +1317,7 @@ def venues():
         try:
             r = eplus_venue(vid, venue, area); log("  venue", venue, len(r)); out += r
         except Exception as e: log("  venue failed", venue, e)
-        if not LOCAL: time.sleep(1.5)
+        if not LOCAL: time.sleep(5)      # イープラスに負担をかけない（混むと503を返す）
     seen, res = set(), []
     for e in out:
         k = (e["d"], e["t"], e["s"], e["v"])
