@@ -136,6 +136,10 @@ main{padding:14px 0}
 .sg-b[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .sg-how{margin-top:8px;font-size:.86rem}.sg-how summary{cursor:pointer;font-weight:800;color:var(--accent)}.sg-how p{margin:8px 0}.sg-how ol{margin:4px 0;padding-left:1.3em}.sg-how li{margin:3px 0}
 .sg-tb{width:100%;border-collapse:collapse;font-size:.82rem}.sg-tb th,.sg-tb td{border:1px solid var(--line);padding:5px 7px;text-align:left}.sg-tb th{background:var(--chip)}
+.oc-row{display:flex;gap:8px}.oc-pick{flex:1;text-align:center;cursor:pointer}.oc-pick:has(input:disabled){opacity:.5}
+.oc-text{display:block;width:100%!important;min-height:46vh;line-height:1.7;font-size:max(16px,1rem)}
+.oc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.oc-acts .add{flex:1 1 100%}
+.ptitle #mOcr{margin-right:6px}
 .sg-help summary{cursor:pointer}.sg-help ul{margin:8px 0 0;padding-left:1.2em;font-size:.84rem}.sg-help li{margin:3px 0}
 footer{color:var(--muted);font-size:.78rem;margin:24px 0 8px}
 footer details{margin-top:8px}
@@ -148,7 +152,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.2<span>2026.12.12</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.3<span>2026.12.15</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -157,6 +161,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.3（2026.12.15）メモに「🔍 読み取り」を追加。写真・PDFから文字を読み取り、その場で直して、新しいメモに書き出す／今あるメモに足すことができるように</li>
     <li>Ver.4.2（2026.12.12）Macなどのマウス操作に対応（押せる所のカーソル表示、横に流れる列のホイール・ドラッグ操作）</li>
     <li>Ver.4.1（2026.12.01）パート分けに「📥 使える曲と取り込み方」を追加</li>
     <li>Ver.4（2026.12.01）「🎚️ パート分け」を追加。取り込んだ曲をAI（HTDemucs）でボーカル・ドラム・ベース・その他に分けて、消す／これだけ聴く／音量調整／WAV保存ができるように</li>
@@ -228,22 +233,22 @@ function confirmBox(msg,okLabel,cb){sheet("確認",'<p style="margin:0 0 14px">'
 
 /* ---- tabs ---- */
 var tab=D.ui.tab||"memo";
-function setTab(t){tab=t;D.ui.tab=t;save();$$("nav.tabs button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.t===t)});render();scrollTo(0,0)}
+function setTab(t){tab=t;D.ui.tab=t;save();$$("nav.tabs button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.t===(t==="ocr"?"memo":t))});render();scrollTo(0,0)}
 $$("nav.tabs button").forEach(function(b){b.addEventListener("click",function(){setTab(b.dataset.t)})});
 var q={memo:"",link:""};
-function render(){var v=$("#view");({memo:rMemo,link:rLink,str:rStr,hx:rHx,stem:rStem}[tab]||rMemo)(v)}
+function render(){var v=$("#view");({memo:rMemo,link:rLink,str:rStr,hx:rHx,stem:rStem,ocr:rOcr}[tab]||rMemo)(v)}
 
 /* ================= メモ ================= */
 function rMemo(v){
  var list=D.memos.slice().sort(function(a,b){return (b.pin|0)-(a.pin|0)||b.up-a.up});
  var s=q.memo.trim().toLowerCase();if(s)list=list.filter(function(m){return (m.t+"\n"+m.b).toLowerCase().indexOf(s)>=0});
- var h='<div class="ptitle"><h2>📝 メモ</h2><span class="sp"></span><button class="add" type="button" id="mAdd">＋ 新しいメモ</button></div>';
+ var h='<div class="ptitle"><h2>📝 メモ</h2><span class="sp"></span><button class="btn" type="button" id="mOcr" title="写真やPDFから文字を読み取る">🔍 読み取り</button><button class="add" type="button" id="mAdd">＋ 新しいメモ</button></div>';
  h+='<input class="search" type="search" id="mQ" placeholder="メモを検索" value="'+esc(q.memo)+'" aria-label="メモを検索">';
  if(!D.memos.length)h+='<div class="empty">まだメモはありません。<br>「＋ 新しいメモ」から書けます。</div>';
  else if(!list.length)h+='<div class="empty">見つかりませんでした</div>';
  list.forEach(function(m){h+='<div class="card tap" data-id="'+m.id+'"><h3>'+(m.pin?'<span class="pin">📌</span>':'')+esc(m.t||"（無題）")+'</h3><div class="meta">'+stamp(m.up)+'</div>'+(m.b?'<div class="memo-body">'+esc(m.b)+'</div>':'')+'</div>'});
  v.innerHTML=h;
- $("#mAdd").onclick=function(){editMemo(null)};
+ $("#mAdd").onclick=function(){editMemo(null)};$("#mOcr").onclick=function(){setTab("ocr")};
  $("#mQ").addEventListener("input",function(e){q.memo=e.target.value;var p=e.target.selectionStart;rMemo(v);var i=$("#mQ");i.focus();try{i.setSelectionRange(p,p)}catch(_){}});
  $$(".card[data-id]",v).forEach(function(c){c.onclick=function(){editMemo(D.memos.find(function(m){return m.id===c.dataset.id}))}})}
 function editMemo(m){
@@ -444,7 +449,106 @@ function takeAdd(){var h=location.hash;if(h.indexOf("#add?")!==0)return;var p=ne
  var app=p.get("app")||"other";if(!APPS.some(function(a){return a.id===app}))app="other";
  var u=safeUrl(p.get("u")||"");var t=(p.get("t")||"").slice(0,80);
  setTab("link");editLink(null,{app:app,u:u,t:t})}
-addEventListener("hashchange",takeAdd);
+addEventListener("hashchange",takeAdd);/* ================= 文字の読み取り ================= */
+/* 写真・画像は Tesseract.js（Apache-2.0）、PDF は PDF.js（Apache-2.0）で、この端末の中だけで読み取る */
+var TESS_URL="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+var PDFJS_BASE="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
+var OCR_LANGS=[{v:"jpn+eng",ic:"📄",l:"横書き（日本語＋英語）",s:"ふつうの書類・看板・画面など"},{v:"jpn_vert",ic:"📜",l:"縦書き（日本語）",s:"本・新聞などの縦書き"},{v:"eng",ic:"🔤",l:"英語だけ",s:"英文・型番など"}];
+var O={busy:false,cancel:false,pct:0,msg:"",files:[],err:""};
+var tessWorker=null,tessLang="",pdfjsLib=null;
+function ocrState(){if(!D.ocr)D.ocr={text:"",lang:"jpn+eng"};return D.ocr}
+function loadScript(u){return new Promise(function(res,rej){var s=document.createElement("script");s.src=u;s.onload=res;s.onerror=function(){rej(new Error("部品を読み込めませんでした。インターネットにつながっているか確認してください。"))};document.head.appendChild(s)})}
+function oSet(p,m){O.pct=p;if(m!=null)O.msg=m;var b=$("#ocBar"),t=$("#ocMsg");if(b)b.style.width=Math.round(p*100)+"%";if(t)t.textContent=O.msg}
+async function getWorker(lang){
+ if(!window.Tesseract)await loadScript(TESS_URL);
+ if(tessWorker&&tessLang===lang)return tessWorker;
+ if(tessWorker){try{await tessWorker.terminate()}catch(e){}tessWorker=null}
+ oSet(0,"読み取りの準備中…（初回は文字のデータをダウンロードします）");
+ tessWorker=await Tesseract.createWorker(lang,1,{logger:function(m){
+  if(m.status==="recognizing text")oSet(O.base+(m.progress||0)*O.span,O.label);
+  else if(/loading|initializ/.test(m.status||""))oSet(m.progress||0,"読み取りの準備中…（"+Math.round((m.progress||0)*100)+"%）")}});
+ tessLang=lang;
+ try{await tessWorker.setParameters({tessedit_pageseg_mode:lang==="jpn_vert"?"5":"3",preserve_interword_spaces:"1"})}catch(e){}
+ return tessWorker}
+async function getPdfjs(){if(pdfjsLib)return pdfjsLib;pdfjsLib=await import(PDFJS_BASE+"legacy/build/pdf.min.mjs");pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"legacy/build/pdf.worker.min.mjs";return pdfjsLib}
+function fileToCanvas(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var mx=2400,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,mx/Math.max(w,h));var c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error("この画像は開けませんでした（"+f.name+"）"))};im.src=u})}
+/* 日本語の文字と文字の間に入ってしまう空白を取り、空行を整える */
+function tidyText(t){var J="　-ヿ㐀-鿿豈-﫿＀-￯";var re=new RegExp("(["+J+"])[ \\t]+(?=["+J+"])","g");
+ for(var i=0;i<3;i++)t=t.replace(re,"$1");return t.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()}
+async function ocrRun(){
+ if(O.busy||!O.files.length)return;var st=ocrState();O.busy=true;O.cancel=false;O.err="";render();
+ var out=[],n=O.files.length;
+ try{
+  for(var i=0;i<n;i++){if(O.cancel)throw new Error("cancel");var f=O.files[i],head=n>1?"（"+(i+1)+"/"+n+"）":"";
+   if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
+    oSet(0,"PDFを開いています…"+head);var lib=await getPdfjs();
+    var doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PDFJS_BASE+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS_BASE+"standard_fonts/"}).promise;
+    var pages=Math.min(doc.numPages,30),pt=[];
+    for(var p=1;p<=pages;p++){if(O.cancel)throw new Error("cancel");
+     var pg=await doc.getPage(p),tc=await pg.getTextContent(),txt="";
+     tc.items.forEach(function(it){txt+=(it.str||"")+(it.hasEOL?"\n":"")});
+     if(txt.replace(/\s/g,"").length>=10){pt.push(txt);oSet(p/pages,"PDFの文字を取り出し中… "+p+"/"+pages+"ページ"+head);continue}
+     /* 文字が埋め込まれていないPDF（スキャンなど）は画像にして読み取る */
+     var vp=pg.getViewport({scale:1}),k=Math.min(2.5,2000/Math.max(vp.width,vp.height)),v2=pg.getViewport({scale:k});
+     var c=document.createElement("canvas");c.width=Math.round(v2.width);c.height=Math.round(v2.height);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+     await pg.render({canvasContext:g,viewport:v2}).promise;
+     O.base=(p-1)/pages;O.span=1/pages;O.label="読み取り中… "+p+"/"+pages+"ページ"+head;
+     var w=await getWorker(st.lang),r=await w.recognize(c);pt.push(r.data.text||"")}
+    if(doc.numPages>30)pt.push("（31ページ目以降は読み取っていません）");
+    out.push(pt.join("\n\n"))}
+   else{oSet(0,"画像を準備中…"+head);var cv=await fileToCanvas(f);O.base=0;O.span=1;O.label="読み取り中…"+head;
+    var w2=await getWorker(st.lang),r2=await w2.recognize(cv,{rotateAuto:true});out.push(r2.data.text||"")}}
+  var txt2=tidyText(out.join("\n\n――――\n\n"));
+  if(!txt2)toast("文字が見つかりませんでした");
+  else{st.text=(st.text.trim()?st.text.replace(/\s+$/,"")+"\n\n":"")+txt2;save();toast("読み取りました")}
+  O.files=[]}
+ catch(e){if(String(e&&e.message)!=="cancel")O.err=(e&&e.message)||String(e);else toast("中止しました")}
+ O.busy=false;render()}
+function ocrToMemo(){var st=ocrState(),b=($("#ocText")||{}).value;if(b!=null)st.text=b;if(!st.text.trim()){toast("書き出す文字がありません");return}
+ var first=st.text.trim().split("\n")[0].slice(0,30);
+ sheet("メモに書き出す",'<label class="f"><span>タイトル</span><input id="ocT" maxlength="80" value="'+esc(first)+'"></label><p class="meta" style="margin:0 0 12px">読み取った文字が本文になります。あとからメモの画面でも直せます。</p><div class="acts"><button type="button" class="btn" data-no>やめる</button><span class="sp"></span><button type="button" class="add" data-ok>新しいメモにする</button></div>',function(el,close){
+  $("[data-no]",el).onclick=close;
+  $("[data-ok]",el).onclick=function(){var m={id:uid(),t:$("#ocT",el).value.trim(),b:st.text,pin:false,up:Date.now()};D.memos.push(m);save();close();toast("メモに書き出しました");ocrAfter()}})}
+function ocrAppend(){var st=ocrState(),b=($("#ocText")||{}).value;if(b!=null)st.text=b;if(!st.text.trim()){toast("書き出す文字がありません");return}
+ if(!D.memos.length){toast("追記できるメモがありません");return}
+ var list=D.memos.slice().sort(function(a,b){return b.up-a.up});
+ choose("どのメモの最後に足しますか？",list.map(function(m){return{v:m.id,ic:m.pin?"📌":"📝",l:m.t||"（無題）",s:stamp(m.up)}}),null,function(id){var m=D.memos.find(function(x){return x.id===id});if(!m)return;m.b=(m.b&&m.b.trim()?m.b.replace(/\s+$/,"")+"\n\n":"")+st.text;m.up=Date.now();save();toast("「"+(m.t||"無題")+"」に足しました");ocrAfter()})}
+function ocrAfter(){confirmBox("読み取った文字を消して、次の読み取りに備えますか？（メモには残っています）","消す",function(){ocrState().text="";save();render()})}
+function rOcr(v){
+ var st=ocrState(),L=OCR_LANGS.find(function(x){return x.v===st.lang})||OCR_LANGS[0];
+ var h='<div class="ptitle"><button type="button" class="btn" id="ocBack">← メモ</button><h2>🔍 文字の読み取り</h2></div>'+
+ '<p class="lead">写真やPDFから文字を読み取って書き出します。読み取った文字はその場で直せて、メモに書き出せます。読み取りはこの端末の中だけで行い、写真はどこにも送りません。</p>';
+ h+='<div class="card"><div class="sg-h"><b>① 読み取るもの</b></div><div class="oc-row">'+
+  '<label class="add oc-pick">📷 撮影する<input type="file" id="ocCam" accept="image/*" capture="environment" hidden'+(O.busy?' disabled':'')+'></label>'+
+  '<label class="add oc-pick">🖼️ 写真・ファイル<input type="file" id="ocFile" accept="image/*,application/pdf,.pdf" multiple hidden'+(O.busy?' disabled':'')+'></label></div>'+
+  (O.files.length?'<div class="meta" style="margin-top:8px">選んだもの：'+O.files.map(function(f){return esc(f.name)}).join("、")+'</div>':'<div class="meta" style="margin-top:8px">写真（JPEG・PNGなど）とPDFが使えます。いくつかまとめて選べます。</div>')+
+  '<button type="button" class="pick" id="ocLang" style="margin-top:10px"'+(O.busy?' disabled':'')+'><span>'+L.ic+' 文字の種類：'+esc(L.l)+'</span></button>'+
+  '<button type="button" class="add sg-go" id="ocGo" style="margin-top:10px"'+(O.busy||!O.files.length?' disabled':'')+'>🔍 読み取る</button></div>';
+ if(O.busy)h+='<div class="card"><div class="sg-prog"><div id="ocBar" style="width:'+Math.round(O.pct*100)+'%"></div></div><div class="meta" id="ocMsg" style="margin:6px 0">'+esc(O.msg)+'</div><button type="button" class="btn danger" id="ocStop">中止</button></div>';
+ if(O.err)h+='<div class="card sg-err"><b>読み取れませんでした</b><div class="meta">'+esc(O.err)+'</div></div>';
+ h+='<div class="card"><div class="sg-h"><b>② 読み取った文字</b><span class="meta">直接タップして直せます</span></div>'+
+  '<textarea id="ocText" class="oc-text" placeholder="ここに読み取った文字が出ます。自分で書き足したり直したりもできます。">'+esc(st.text)+'</textarea>'+
+  '<div class="oc-acts"><button type="button" class="add" id="ocMemo">📝 新しいメモに書き出す</button><button type="button" class="btn" id="ocAdd">➕ 今あるメモに足す</button>'+
+  '<button type="button" class="btn" id="ocCopy">📋 コピー</button><button type="button" class="btn" id="ocTidy">🧹 空白を整える</button><button type="button" class="btn danger" id="ocClr">消す</button></div></div>';
+ h+='<details class="card sg-help"><summary><b>上手に読み取るコツと注意</b></summary><ul>'+
+  '<li>文字が画面いっぱいに、まっすぐ・明るく写るように撮ると読み取りやすくなります。</li>'+
+  '<li>印刷された文字は得意ですが、手書きの文字や崩れた字は苦手です。読み取り後に必ず見直してください。</li>'+
+  '<li>文字が埋め込まれたPDFはそのまま文字を取り出すので正確です。スキャンしたPDFは画像として読み取ります（30ページまで）。</li>'+
+  '<li>初回だけ、読み取りに使う部品と文字のデータ（数MB〜十数MB）をダウンロードします。</li>'+
+  '<li>出典：<a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract.js</a>（Apache-2.0）・<a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>（Apache-2.0）</li></ul></details>';
+ v.innerHTML=h;
+ $("#ocBack").onclick=function(){setTab("memo")};
+ function pick(inp){inp.onchange=function(){var fs=[].slice.call(inp.files||[]);if(!fs.length)return;O.files=fs;O.err="";render();toast(fs.length+"件を選びました。「読み取る」を押してください")}}
+ pick($("#ocCam"));pick($("#ocFile"));
+ $("#ocLang").onclick=function(){choose("文字の種類",OCR_LANGS,st.lang,function(x){st.lang=x;save();render()})};
+ $("#ocGo").onclick=ocrRun;
+ var sp=$("#ocStop");if(sp)sp.onclick=function(){O.cancel=true;oSet(O.pct,"中止しています…（いま読み取っている1枚が終わるまで待ちます）")};
+ var ta=$("#ocText");ta.addEventListener("input",function(){st.text=ta.value;clearTimeout(ta._t);ta._t=setTimeout(save,500)});
+ $("#ocMemo").onclick=ocrToMemo;$("#ocAdd").onclick=ocrAppend;
+ $("#ocCopy").onclick=function(){var t=ta.value;if(!t.trim()){toast("コピーする文字がありません");return}(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("コピーしました")},function(){ta.select();try{document.execCommand("copy");toast("コピーしました")}catch(e){toast("コピーできませんでした")}})};
+ $("#ocTidy").onclick=function(){ta.value=tidyText(ta.value);st.text=ta.value;save();toast("整えました")};
+ $("#ocClr").onclick=function(){if(!ta.value.trim())return;confirmBox("読み取った文字を消しますか？","消す",function(){st.text="";save();render()})}}
+
 /* ================= パート分け再生 ================= */
 /* AI: Meta HTDemucs（MIT）を demucs-web（MIT, timcsy）の ONNX 版で、ONNX Runtime Web を使ってこの端末の中だけで動かす */
 var ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.all.mjs";
@@ -671,7 +775,7 @@ function rStem(v){
 ["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});
 document.addEventListener("touchmove",function(e){if(e.touches&&e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
 
-setTab(["memo","link","str","hx","stem"].indexOf(tab)>=0?tab:"memo");
+setTab(["memo","link","str","hx","stem","ocr"].indexOf(tab)>=0?tab:"memo");
 takeAdd();
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
 })();
