@@ -2657,9 +2657,11 @@ function openSettings(){
     <h3>👥 かいタク役立ち情報（招待コード）</h3>
     <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
     ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
-    <h3>🕒 出庫・帰庫の時刻</h3>
-    <div class="setrow" style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
-    <div class="muted" style="margin-top:4px;line-height:1.6">「🎯 狙う」の「🤖 お任せ」で、残りの営業時間の計算に使います。一度入れると残ります。お任せの画面からも変えられます。</div>
+    <h3>📅 シフト（出番）</h3>
+    <div class="setrow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>勤務の形</span><button class="btn sub" id="shType" style="padding:6px 12px">${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button></div>
+    <div class="setrow" style="display:flex;gap:8px;align-items:end;margin-top:6px"><label class="f" style="flex:1">基本の出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">基本の帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
+    <button class="btn sub block" id="shCal" style="margin-top:6px">📅 月のシフトを入れる（${esc(shiftMonthStat(ymCal()))}）</button>
+    <div class="muted" style="margin-top:4px;line-height:1.6">カレンダーで出番の日をタップして入れます。時間はふだん「基本」を使い、出番ごとに直せます。隔日勤務は2日で1出番（出番の翌日は「明け」）。「🎯 狙う」の「🤖 お任せ」は、今日の出番の時間で残りの営業時間を計算します。GitHub版とマッキー版で同期します。</div>
     <h3>📚 タクライフまとめ</h3>
     <div class="muted" style="margin-bottom:6px;line-height:1.6">売上を上げることにつながる話だけを、ウェブの記事・公的資料からまとめました。押すと開きます。</div>
     ${takuLifeHtml()}
@@ -2704,7 +2706,7 @@ function openSettings(){
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
   { const b=$("#invOpen"); if(b) b.onclick=()=>invSheet(); }
   { const b=$("#ktOpen"); if(b) b.onclick=()=>ktSheet(); }
-  { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; }
+  { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; $("#shType").onclick=()=>shiftTypeSheet(); $("#shCal").onclick=()=>shiftCal(ymCal()); }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
     { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } locSetCode(v); toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
     { const b=$("#locNow"); if(b) b.onclick=async()=>{ if(!gps.pos){ toast("先に地図でGPSをオンにしてください"); return; } const ok=await locPush(true); toast(ok?"現在地を送りました":"送れませんでした："+(locSent.err||"")); openSettings(); }; }
@@ -2778,7 +2780,7 @@ function setStat(t){
     if(/現在地をマッキー版/.test(t)) return !/\.github\.io$/.test(location.hostname)?"共有コードあり":!locShareOn()?"送らない":locSent.at?(locSent.ok?`✅ ${hm(locSent.at)}に送信`:"❌ 送れていません"):"送る（GPSオンで）";
     if(/自動同期/.test(t)) return !asOn()?"しない":asState.at?(asState.ok?`✅ ${hm(asState.at)}`:"❌ エラー"):"オン";
     if(/招待コード/.test(t)) return !/\.github\.io$/.test(location.hostname)?"GitHub版で":invList?`${invList.length}件`:adminKey()?"管理中":"まだ";
-    if(/出庫・帰庫/.test(t)){ const g=shiftGet(); return `${g.dep}〜${g.ret}`; }
+    if(/シフト（出番）/.test(t)){ const g=shiftGet(); return `${SH_TYPE[g.type]||"勤務の形 未設定"}・${shiftMonthStat(ymCal())}`; }
     if(/タクライフ/.test(t)) return "12項目";
     if(/^保存先/.test(t)) return store==="db"?"アカウント":"この端末";
     if(/読み取り方/.test(t)) return useOcr()?"アプリの中":"Claude";
@@ -5183,7 +5185,7 @@ if(!IS_PAGES){ setTimeout(()=>navPlanMake(false), 15000); document.addEventListe
 
 /* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
 function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
-function shiftSet(o){ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
+function shiftSet(o){ /* days は丸ごと置きかえる */ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
 /* ---------- 📚 タクライフまとめ（売上を上げることにつながる話だけ。出典つき） ---------- */
 const TAKU_LIFE=[
  ["駅待ちより「流し」を重視する","ターミナル駅の乗り場は確実に乗せられる一方、待ち時間が長く、最寄り駅から自宅までの短距離になりやすい。用事のあった場所から自宅へ帰る流しのお客は長距離になりやすい。時間帯とエリアを意識して流すと、長距離のお客に当たる確率を上げられる。","くるまのニュース","https://kuruma-news.jp/post/553103/2"],
@@ -5208,8 +5210,58 @@ function omkBreakStats(){
     const sales=r.salesInc||S.fare; if(!sales) continue; const g=B.find(x=>S.breakMin>=x.b[0]&&S.breakMin<x.b[1]); g.n++; g.s+=sales; g.w+=Math.max(1,S.work||S.bind); }
   return B.filter(x=>x.n).map(x=>({label:x.b[2],n:x.n,avg:Math.round(x.s/x.n),perH:Math.round(x.s/x.w*60)}));
 }
+/* ---------- 📅 月のシフト：勤務の形（日勤・夜勤・隔日勤務）、基本の時間、出番の日（日ごとに時間を直せる） ---------- */
+const ymCal=()=>iso(new Date()).slice(0,7);
+const SH_TYPE={day:"日勤",night:"夜勤",kaku:"隔日勤務"};
+const SH_DEF={day:["08:00","17:00"],night:["18:00","04:00"],kaku:["07:00","02:00"]};
+function shiftDays(){ const g=shiftGet(); return (g.days&&typeof g.days==="object")?g.days:{}; }
+function shiftDay(d){ d=d||bizToday(); const g=shiftGet(), x=shiftDays()[d]; return x?{...g,...x,on:true,date:d}:{...g,on:false,date:d}; }
+function shiftMonthStat(ym){ const n=Object.keys(shiftDays()).filter(d=>d.slice(0,7)===ym).length; return n?`${+ym.slice(5)}月 ${n}出番`:`${+ym.slice(5)}月 まだ`; }
+function shiftTypeSheet(){
+  const g=shiftGet();
+  openSheet("勤務の形",`<div class="muted" style="line-height:1.6;margin-bottom:8px">選ぶと、基本の時間もその形のよくある時間に変わります（あとで直せます）。隔日勤務は2日で1出番です。</div>`,
+    [...Object.keys(SH_TYPE).map(k=>({label:SH_TYPE[k],cls:g.type===k?"":"sub",fn:()=>{ shiftSet({type:k,dep:SH_DEF[k][0],ret:SH_DEF[k][1]}); toast(`${SH_TYPE[k]}にしました（基本 ${SH_DEF[k][0]}〜${SH_DEF[k][1]}）`); try{ openSettings(); }catch(e){} }})),{label:"やめる",cls:"ghost"}]);
+}
+function shiftCal(ym){
+  ym=ym||ymCal(); const g=shiftGet(), D=shiftDays(), kaku=g.type==="kaku";
+  const [y,m]=ym.split("-").map(Number), first=new Date(y,m-1,1), last=new Date(y,m,0).getDate();
+  const prev=iso(new Date(y,m-1,0)), ake=d=>{ if(!kaku) return false; const t=new Date(d+"T00:00:00"); t.setDate(t.getDate()-1); return !!D[iso(t)]; };
+  let cells=""; for(let i=0;i<first.getDay();i++) cells+=`<div></div>`;
+  for(let k=1;k<=last;k++){ const d=`${ym}-${pad(k)}`, x=D[d], w=new Date(y,m-1,k).getDay(), hol=holiday(d), a=!x&&ake(d), today=d===iso(new Date());
+    const sh=t=>String(t||"").replace(/^0(\d)/,"$1"), tm=x?`${sh(x.dep||g.dep)}<br>〜${sh(x.ret||g.ret)}`:"";
+    cells+=`<button class="shd${x?" on":""}${a?" ake":""}${today?" td":""}" data-d="${d}" style="${w===0||hol?"color:#c92a2a":w===6?"color:#1c64c8":""}"><b>${k}</b>${x?`<small>${x.dep||x.ret?"✎":""}${tm}</small>`:a?`<small>明け</small>`:""}</button>`; }
+  const n=Object.keys(D).filter(d=>d.slice(0,7)===ym).length;
+  openSheet(`📅 ${y}年${m}月のシフト`,`<style>.shcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.shcal .wh{text-align:center;font-size:calc(11px*var(--fs,1));color:var(--muted)}.shd{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-height:calc(46px*var(--fs,1));padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font-size:calc(14px*var(--fs,1))}.shd small{font-size:calc(9px*var(--fs,1));line-height:1.1;color:inherit;opacity:.9;word-break:break-all}.shd.on{background:#0f6e5c;color:#fff!important;border-color:#0f6e5c}.shd.ake{background:var(--chip);opacity:.75}.shd.td{outline:2px solid #e8590c}</style>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="btn sub" id="shPrev" style="padding:5px 10px">◀</button><div style="flex:1;text-align:center;font-weight:800">${esc(SH_TYPE[g.type]||"勤務の形：未設定")}・${n}出番${kaku?`<small class="muted">（2日で1出番）</small>`:""}</div><button class="btn sub" id="shNext" style="padding:5px 10px">▶</button></div>
+    <div class="shcal">${WD.map(w=>`<div class="wh">${w}</div>`).join("")}${cells}</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6;font-size:calc(12px*var(--fs,1))">空いている日をタップ → 出番（基本 ${esc(g.dep)}〜${esc(g.ret)}）。出番の日をタップ → 時間を直す・休みにする。✎は時間を直した出番。</div>`,
+    [...(kaku?[{label:"🔁 最初の出番から1日おきに入れる（月末まで）",cls:"sub wide",keep:true,fn:()=>shiftFill(ym)}]:[]),
+     {label:"この月を全部消す",cls:"sub wide",keep:true,fn:()=>{ if(!n) return; const o={...D}; Object.keys(o).forEach(d=>{ if(d.slice(0,7)===ym) delete o[d]; }); shiftSet({days:o}); shiftCal(ym); }},
+     {label:"閉じる",cls:"ghost",fn:()=>{ try{ openSettings(); }catch(e){} }}]);
+  $("#shPrev").onclick=()=>shiftCal(ymAdd(ym,-1)); $("#shNext").onclick=()=>shiftCal(ymAdd(ym,1));
+  $("#sheet").querySelectorAll(".shd").forEach(b=>b.onclick=()=>{ const d=b.dataset.d;
+    if(D[d]) return shiftDaySheet(d,ym);
+    if(ake(d)){ toast("前の日の出番の「明け」です"); return; }
+    shiftSet({days:{...D,[d]:{}}}); shiftCal(ym); });
+}
+function shiftFill(ym){
+  const D=shiftDays(); const s=Object.keys(D).filter(d=>d.slice(0,7)===ym).sort()[0];
+  if(!s){ toast("はじめに、最初の出番の日をタップして入れてください"); return; }
+  const o={...D}, [y,m]=ym.split("-").map(Number), endD=new Date(y,m,0); const t=new Date(s+"T00:00:00");
+  for(t.setDate(t.getDate()+2); t<=endD; t.setDate(t.getDate()+2)){ const d=iso(t); if(!o[d]) o[d]={}; }
+  shiftSet({days:o}); toast(`${mdJ(s)}から1日おきに入れました（休みの日はタップして外せます）`); shiftCal(ym);
+}
+function shiftDaySheet(d,ym){
+  const g=shiftGet(), x=shiftDays()[d]||{}, t=new Date(d+"T00:00:00");
+  openSheet(`${t.getMonth()+1}/${t.getDate()}(${WD[t.getDay()]}) の出番`,`<div style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="sdDep" value="${esc(x.dep||g.dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="sdRet" value="${esc(x.ret||g.ret)}"></label></div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">基本（${esc(g.dep)}〜${esc(g.ret)}）と同じなら、そのままで大丈夫です。帰庫が出庫より早い時刻なら翌日の帰庫です。</div>`,
+    [{label:"この時間にする",fn:()=>{ const dp=$("#sdDep").value, rt=$("#sdRet").value, o={...shiftDays()}; o[d]={...(dp&&dp!==g.dep?{dep:dp}:{}),...(rt&&rt!==g.ret?{ret:rt}:{})}; shiftSet({days:o}); shiftCal(ym); },keep:true},
+     {label:"基本の時間に戻す",cls:"sub",keep:true,fn:()=>{ shiftSet({days:{...shiftDays(),[d]:{}}}); shiftCal(ym); }},
+     {label:"休みにする（出番を消す）",cls:"sub",keep:true,fn:()=>{ const o={...shiftDays()}; delete o[d]; shiftSet({days:o}); shiftCal(ym); }},
+     {label:"戻る",cls:"ghost",keep:true,fn:()=>shiftCal(ym)}]);
+}
 function omkCalc(cur,goal,brk){
-  const sh=shiftGet(), now=new Date(), T=now.getHours()*60+now.getMinutes();
+  const sh=shiftDay(), now=new Date(), T=now.getHours()*60+now.getMinutes();
   const ret=tmin(sh.ret), dep=tmin(sh.dep); if(ret==null) return null;
   let left=((ret-T)%1440+1440)%1440; if(dep!=null){ const fromDep=((T-dep)%1440+1440)%1440, dur=((ret-dep)%1440+1440)%1440||1440; if(fromDep>dur) left=0; }
   const dtNow=navDayType(bizToday());
@@ -5228,7 +5280,7 @@ function omkCalc(cur,goal,brk){
   return {sh,left,hrs,need,exp,workMin,perH,histPerH,brkAt:brkAt.sort((a,b)=>a-b),dtNow};
 }
 function omakaseSheet(){
-  const sh=shiftGet(), M=JSON.parse(localStorage.getItem("out-nippo-omk")||"{}");
+  const sh=shiftDay(), M=JSON.parse(localStorage.getItem("out-nippo-omk")||"{}");
   openSheet("🤖 お任せ（目標に近づける）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin-bottom:6px">今の売上と残りの時間から、目標に届くための作戦を立てます。数字は自分の日報（同じ曜日の種類）から出します。</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <label class="f">今の売上（税込・円）<input type="number" inputmode="numeric" id="omCur" value="${esc(M.cur??"")}" placeholder="例 52000"></label>
@@ -5242,7 +5294,7 @@ function omakaseSheet(){
 async function omkRun(ai){
   if(!IS_PAGES) await locPull();
   const v=id=>$("#"+id)?$("#"+id).value:""; const cur=+v("omCur")||0, goal=+v("omGoal")||150000, brk=Math.max(0,+v("omBrk")||0);
-  shiftSet({dep:v("omDep"),ret:v("omRet")}); try{ localStorage.setItem("out-nippo-omk",JSON.stringify({cur,goal,brk,at:Date.now()})); }catch(e){}
+  { const td=bizToday(), D=shiftDays(); if(D[td]){ const g=shiftGet(), dp=v("omDep"), rt=v("omRet"); shiftSet({days:{...D,[td]:{...(dp&&dp!==g.dep?{dep:dp}:{}),...(rt&&rt!==g.ret?{ret:rt}:{})}}}); } else shiftSet({dep:v("omDep"),ret:v("omRet")}); } try{ localStorage.setItem("out-nippo-omk",JSON.stringify({cur,goal,brk,at:Date.now()})); }catch(e){}
   const C=omkCalc(cur,goal,brk);
   if(!C||C.left<=0){ toast(!C?"帰庫の時刻を入れてください":"帰庫の時刻を過ぎています。出庫・帰庫を確かめてください"); return; }
   // 解析の結果は、別のポップアップで出す
