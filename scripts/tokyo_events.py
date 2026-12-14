@@ -1204,16 +1204,21 @@ def same_show(a, b):
 
 # ---- ローチケのディナーショー：ローチケは自動取得を受け付けない（GitHubからは接続を切られる）ので、
 #      人がページを見て書き写した data/ltike-dinner.json を使う。公演が2日なら1日ずつに分ける
+#      プリンスホテル・ぴあなど自動で読めないところの公演は data/manual-dinner.json（公演ごとに情報元つき）
 def ltike():
-    p = os.path.join(os.path.dirname(OUT), "ltike-dinner.json")
-    if not os.path.exists(p): return []
-    j = json.load(open(p, encoding="utf-8")); out = []
-    for x in j.get("events", []):
-        d0 = dt.date.fromisoformat(x["d"]); d1 = dt.date.fromisoformat(x.get("e") or x["d"])
-        while d0 <= d1:
-            out.append({"d": d0.isoformat(), "e": d0.isoformat(), "t": x["t"], "v": x.get("v", ""), "a": "", "s": x.get("s", ""), "x": "",
-                        "c": "ディナーショー", "src": "ローチケ", "u": j.get("source", "https://l-tike.com/"), "w": x.get("w", "")})
-            d0 += dt.timedelta(days=1)
+    out = []
+    for fn, src0 in (("ltike-dinner.json", "ローチケ"), ("manual-dinner.json", "")):
+        p = os.path.join(os.path.dirname(OUT), fn)
+        if not os.path.exists(p): continue
+        j = json.load(open(p, encoding="utf-8"))
+        for x in j.get("events", []):
+            d0 = dt.date.fromisoformat(x["d"]); d1 = dt.date.fromisoformat(x.get("e") or x["d"])
+            while d0 <= d1:
+                e = {"d": d0.isoformat(), "e": d0.isoformat(), "t": x["t"], "v": x.get("v", ""), "a": x.get("a", ""), "s": x.get("s", ""), "x": "",
+                     "c": "ディナーショー", "src": x.get("src") or src0, "u": x.get("u") or j.get("source", "https://l-tike.com/"), "w": x.get("w", x.get("u", ""))}
+                for k in ("sl", "o", "ol"):
+                    if x.get(k): e[k] = x[k]
+                out.append(e); d0 += dt.timedelta(days=1)
     return out
 
 def main():
