@@ -709,7 +709,7 @@ function evCard(e,d,extra){
 function evWsLabel(e){ try{ const h=new URL(e.w).host; if(/eplus\.jp/.test(h)) return "イベントのページ（イープラス）"; if(/zepp\.co\.jp|t-i-forum|shopping-sumitomo-rd|tokyo-dome\.co\.jp\/(dome|hall)\/event|svleague\.jp/.test(h+new URL(e.w).pathname)) return "イベントの詳細ページ"; }catch(_){} return "公式サイト"; }
 document.addEventListener("click",ev=>{ const c=ev.target.closest&&ev.target.closest(".evc[data-href]"); if(!c||ev.target.closest("a")) return; const u=c.dataset.href; if(u) window.open(u,"_blank","noopener"); });
 
-function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は、各会場の公式サイト・イープラス・チケットぴあ・ローチケ（ディナーショー）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズから集めたもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。毎日自動で新しくなります。変更・中止は、各イベントの公式サイトで確かめてください。</div>`; }
+function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は、各会場の公式サイト・イープラス・チケットぴあ・ローチケ（ディナーショー）・主要ホテルの公式サイト（ニューオータニ・帝国ホテル・京王プラザ・椿山荘・東京ドームホテル）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズから集めたもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。毎日自動で新しくなります。変更・中止は、各イベントの公式サイトで確かめてください。</div>`; }
 function evPage(d){ if(!EVDATA) return `<div class="empty">${evLoading?"読み込み中…":esc(evErr||"読み込めませんでした")}</div>`; const h=evPage0(d); if(!h) return h; const st=evStopHtml(d); if(!st) return h; const i=h.lastIndexOf('<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は'); return i>=0? h.slice(0,i)+st+h.slice(i) : h+st; }
 function evPage0(d){
   const [mn,mx]=evRange(); if(d<mn||d>mx) return "";
