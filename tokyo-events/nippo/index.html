@@ -5426,8 +5426,7 @@ function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
   const st=document.createElement("style");
   st.textContent=`#ktAlerts{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto;pointer-events:none}
 .kta{pointer-events:auto;background:#fff;color:#111;border-radius:14px;border-left:7px solid #dc2626;box-shadow:0 6px 24px rgba(0,0,0,.35);position:relative;font-size:calc(13px*var(--fs,1));line-height:1.5;cursor:pointer;animation:ktIn .25s ease-out}
-.kta .kin{max-height:46vh;overflow:auto;padding:9px 48px 7px 12px;-webkit-overflow-scrolling:touch}
-.kta .kx{position:absolute;top:6px;right:6px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:#f3f4f6;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:16px;line-height:36px;padding:0;cursor:pointer}
+.kta .kin{max-height:46vh;overflow:auto;padding:9px 12px 7px;-webkit-overflow-scrolling:touch}
 .kta.k-tr{border-left-color:#ea580c}.kta.k-lt{border-left-color:#7c3aed}
 .kta .t{font-weight:900;font-size:calc(15px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(11px*var(--fs,1))}
 .kta.k-tr .t .bd{background:#ea580c}.kta.k-lt .t .bd{background:#7c3aed}
@@ -5439,9 +5438,8 @@ function ktShow(kind,title,rows,more){
   const b=ktBox(); const old=b.querySelector(".k-"+kind); if(old) old.remove();
   const el=document.createElement("div"); el.className="kta k-"+kind;
   const nb=ktNotiOK()&&Notification.permission==="default"?`<button class="nb">🔔 携帯の通知にも出す</button>`:"";
-  el.innerHTML=`<button class="kx" aria-label="閉じる">❌</button><div class="kin"><div class="t"><span class="bd">速報</span>${esc(title)}</div>${rows.map(r=>`<div class="r">${r}</div>`).join("")}${more?`<div class="r" style="color:#666">ほか${more}件</div>`:""}<div class="m"><span>❌かタップで閉じる</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${nb}<button class="xb">🔕 この速報を出さない</button></span></div></div>`;
+  el.innerHTML=`<div class="kin"><div class="t"><span class="bd">速報</span>${esc(title)}</div>${rows.map(r=>`<div class="r">${r}</div>`).join("")}${more?`<div class="r" style="color:#666">ほか${more}件</div>`:""}<div class="m"><span>タップで閉じる</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${nb}<button class="xb">🔕 この速報を出さない</button></span></div></div>`;
   el.onclick=()=>el.remove();
-  el.querySelector(".kx").onclick=ev=>{ ev.stopPropagation(); el.remove(); };
   el.querySelector(".xb").onclick=ev=>{ ev.stopPropagation(); el.remove(); ktSet("kt-alert-"+kind,"off"); toast(`${KT_KINDS[kind]}の速報を止めました（⚙ 設定の「⚡ 速報」でまた出せます）`); ktAfter(); };
   const n=el.querySelector(".nb"); if(n) n.onclick=ev=>{ ev.stopPropagation(); ktAskNoti(n); };
   b.prepend(el); while(b.children.length>3) b.lastChild.remove();
