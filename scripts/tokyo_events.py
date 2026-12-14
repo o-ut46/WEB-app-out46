@@ -1467,6 +1467,14 @@ THEATERS = [  # (url, 会場名, 区と町名, 出典名, 読み方の指定)
     ("https://www.sunshine-theatre.co.jp/", "サンシャイン劇場", "豊島区東池袋", "サンシャイン劇場", {}),
     ("https://www.setagaya-pt.jp/stage/", "世田谷パブリックシアター／シアタートラム", "世田谷区太子堂", "世田谷パブリックシアター", {}),
 ]
+def th_vm(a, b):
+    """会場名が同じか（「東京芸術劇場 シアターウエスト」と「東京芸術劇場シアターウエスト」、「Kanadevia Hall（旧…）」と「Kanadevia Hall」など）"""
+    nz = lambda v: re.sub(r"[\s　・･()（）\[\]]", "", unicodedata.normalize("NFKC", v or "").lower())
+    B = nz(b)
+    return bool(B) and any(len(p) >= 3 and (p[:5] in B or B[:5] in p) for p in nz(a).split("／"))
+def th_dup(e, x):
+    """イープラスの e が、劇場公式の x と同じ公演か（同じ会場・期間内・名前が近い）"""
+    return x["d"] <= e["d"] <= x["e"] and th_vm(x.get("v", ""), e.get("v", "")) and same_show(e["t"], x["t"])
 def theaters():
     out = []
     for u, v, a, src, opt in THEATERS:
@@ -1558,10 +1566,10 @@ def main():
     # イープラスの舞台一覧は、劇場の公式サイトで取れた公演（同じ名前・その期間内）と重なれば外す
     if src.get("theater") and src.get("stage"):
         th = src["theater"]
-        src["stage"] = [e for e in src["stage"] if not any(x["d"] <= e["d"] <= x["e"] and same_show(e["t"], x["t"]) for x in th)]
+        src["stage"] = [e for e in src["stage"] if not any(th_dup(e, x) for x in th)]
     if src.get("tdchall"):
         for n in ("stage", "sports", "venue", "enjoy"):
-            if src.get(n): src[n] = [e for e in src[n] if not any(x["d"] == e["d"] and same_show(e["t"], x["t"]) for x in src["tdchall"])]
+            if src.get(n): src[n] = [e for e in src[n] if not any(th_dup(e, x) for x in src["tdchall"])]
     # まとめサイト（hotelevent）の公演は、ほかの情報源（ホテル公式・イープラス・ぴあ・手入力）に同じ日・同じ名前の公演があれば外す
     if src.get("hev"):
         oth = {}
@@ -1616,7 +1624,7 @@ def main():
         # ホテルの公式サイトと重なるので外しただけのときも「掲載なし」にしない
         if k in ("dinner", "pia", "ltike") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") == "hotel"): continue
         if k in ("venue", "enjoy") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != k): continue
-        if k == "stage" and any(x.get("k") in ("theater", "tdchall") and x["d"] <= o["d"] <= x["e"] and same_show(x["t"], o["t"]) for x in events): continue
+        if k == "stage" and any(x.get("k") in ("theater", "tdchall") and th_dup(o, x) for x in events): continue
         if k == "hev" and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != "hev"): continue
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
