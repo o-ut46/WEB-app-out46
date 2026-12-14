@@ -1197,7 +1197,7 @@ def hotels():
 
 # ======================================================================
 #  芸能人ディナーショー情報（hotelevent.info）：全国のホテルのディナーショーのまとめ。東京都内の分だけ使う
-#  サイトマップの更新日で、変わったページだけ読み直す（1回に読む新しいページは25まで）
+#  サイトマップの更新日で、変わったページだけ読み直す（1回に読む新しいページは120まで。1.5秒ずつ空ける）
 # ======================================================================
 TOKYO_WARDS = "千代田区 中央区 港区 新宿区 文京区 台東区 墨田区 江東区 品川区 目黒区 大田区 世田谷区 渋谷区 中野区 杉並区 豊島区 北区 荒川区 板橋区 練馬区 足立区 葛飾区 江戸川区".split()
 def _hev_parse(u, page):
@@ -1246,7 +1246,7 @@ def hotelevent(cache):
         if not re.search(r"20(2[6-9])", u) and not re.search(r"christmas|xmas|newyear", u): continue
         c = cache.get(u)
         if not c or c.get("lm") != lm:
-            if new >= 25: continue
+            if new >= 120: continue
             page = get(u, tries=1); new += 1
             if not LOCAL: time.sleep(1.5)
             if not page: continue
