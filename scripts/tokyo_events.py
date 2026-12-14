@@ -574,7 +574,7 @@ def eplus_venue_boats():
             u = f"https://eplus.jp/sf/venue/{vid}/events" + (f"/p{p}" if p > 1 else "")
             s = ""
             for k in range(3):   # 「混雑のお知らせ」のページが返ったときは待って読み直す
-                s = get(u, tries=3)
+                s = get(u, tries=4)
                 if LOCAL or "混雑のお知らせ" not in s: break
                 time.sleep(15 + k * 15)
             if "混雑のお知らせ" in s: s = ""
@@ -593,7 +593,7 @@ def eplus_venue_boats():
                 if d < KEEP_FROM.isoformat(): continue
                 v = days.setdefault((d, title), {"t": set()}); v["t"].add(hhmm(a[1], a[2]))
             if sum(len(v["t"]) for v in days.values()) == n0: break
-            if not LOCAL: time.sleep(2)
+            if not LOCAL: time.sleep(6)   # 続けて読むと 503 が返りやすい
         for (d, title), v in sorted(days.items()):
             ts = sorted(v["t"])
             nb = f"・1日{len(ts)}便 " + "・".join(ts) + "発" if len(ts) > 1 else ""
@@ -640,10 +640,10 @@ def waterbus():
         for l in L:
             m = re.search(r"(\d{1,2}):(\d{2})\s*[～〜~-]\s*(\d{1,2}):(\d{2})", l)
             if m and "便" in l: times.append((hhmm(m[1], m[2]), hhmm(m[3], m[4])))
-        if not times:   # 「当日スケジュール」形式（例：14:30 ○○乗船 … 21:00 終了予定）
-            b = next((l for l in L if re.match(r"^\d{1,2}:\d{2}\s*.*乗船", l)), "")
-            f = next((l for l in reversed(L) if re.match(r"^\d{1,2}:\d{2}\s*.*(終了|解散)", l)), "")
-            if b: times.append((hhmm(*re.match(r"^(\d{1,2}):(\d{2})", b).groups()), hhmm(*re.match(r"^(\d{1,2}):(\d{2})", f).groups()) if f else ""))
+        if not times:   # 「当日スケジュール」形式（14:30 の次の行が「○○乗船」）。ツアーの終わりは別の場所のことがあるので、出発時刻だけ使う
+            for i in range(len(L) - 1):
+                m = re.match(r"^(\d{1,2}):(\d{2})$", L[i])
+                if m and "乗船" in L[i + 1] and "受付" not in L[i + 1]: times.append((hhmm(m[1], m[2]), "")); break
         place = after("のりば") or after("乗船場") or after("集合場所")
         nb = f"・1日{len(times)}便" if len(times) > 1 else ""
         for d in ds:
