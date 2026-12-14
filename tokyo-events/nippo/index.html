@@ -240,6 +240,13 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .mapzoom #mapMe.on{background:#1f6fe0;color:#fff}
 .gpsnow{background:var(--chip);border-radius:8px;padding:5px 8px;margin:0 0 6px;font-size:calc(13px*var(--fs,1));line-height:1.5}
 .aimpop{bottom:calc(20px + 6.6em*var(--fs,1))!important;background:#b45309!important}
+#bizEvPop{position:absolute;left:8px;right:8px;top:8px;max-height:72%;overflow:auto;z-index:620;background:#0f6e5c;color:#fff;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:calc(14px*var(--fs,1));line-height:1.45;-webkit-overflow-scrolling:touch}
+#bizEvPop .bep-h{position:sticky;top:0;z-index:1;background:#0b5a4b;padding:9px 12px;font-weight:900;font-size:calc(16px*var(--fs,1));cursor:pointer}
+#bizEvPop .bep-h small{font-weight:600;font-size:calc(11px*var(--fs,1));color:#bff0e2;margin-left:6px}
+#bizEvPop .bep-r{padding:8px 12px;border-top:1px solid rgba(255,255,255,.18);cursor:pointer}#bizEvPop .bep-r.on{background:rgba(255,255,255,.12)}
+#bizEvPop .bep-t{font-size:calc(12px*var(--fs,1));color:#bff0e2}#bizEvPop .bep-t b{font-size:calc(15px*var(--fs,1));color:#fff;margin-right:4px}
+#bizEvPop .bep-n{font-weight:800;font-size:calc(16px*var(--fs,1));word-break:break-all}#bizEvPop .bep-v{font-size:calc(12px*var(--fs,1));color:#d6f5ec}
+#bizEvPop .bep-c{background:var(--card);color:var(--ink);border-radius:10px;margin-top:6px;cursor:auto}
 .navpop{bottom:calc(20px + 3.4em*var(--fs,1));background:#0f6e5c;font-size:calc(15px*var(--fs,1));font-weight:800;padding:9px 14px}
 .navc{border-left:5px solid var(--c);background:var(--chip);border-radius:10px;padding:8px 10px;margin-top:6px}
 .navh{display:flex;align-items:baseline;gap:6px;font-size:calc(16px*var(--fs,1))}.navh .navk{margin-left:auto;font-weight:800;color:var(--c);font-size:calc(14px*var(--fs,1))}
@@ -3219,7 +3226,9 @@ $("#mapIn").onclick=()=>zoom(0.7); $("#mapOut").onclick=()=>zoom(1/0.7);
       const f=startDist/d; const m=startMid; const v=startVb; const cx=v.x+(m[0]-r.left)/r.width*v.w, cy=v.y+(m[1]-r.top)/r.height*v.h;
       mp.vb={x:cx-(cx-v.x)*f, y:cy-(cy-v.y)*f, w:v.w*f, h:v.h*f}; drawMap(); } });
   const up=e=>{ pts.delete(e.pointerId); if(pts.size<2){ startDist=0; } startVb={...mp.vb};
-    if(!moved && mp.mode==="biz" && downEv){ mp.bizEvSel=downEv; drawMap(); bizInfo(); downEv=null; return; }
+    if(!moved && mp.mode==="biz" && downEv){ const k=downEv, pe=k.startsWith("pe:")?+k.slice(3):null, w=k.startsWith("bw:")||k.startsWith("pk:")?k.slice(3):((mp.bizPk||[])[pe]||{}).w;
+      if(pe!=null){ mp.bizEvSel=k; drawMap(); bizInfo(); } bizEvPop(w, pe); downEv=null; return; }
+    if(!moved){ const P=$("#bizEvPop"); if(P&&!P.hidden){ P.hidden=true; downSpot=downTown=null; downNo=null; return; } }
     if(!moved && mp.mode==="biz" && downSpot){ mp.bizSel=downSpot; drawMap(); bizInfo(); downSpot=null; return; }
     if(!moved && mp.mode==="ana" && downTown){ mp.anaSel=downTown; mp.destQ=""; anaInfo(); destShow(); downTown=null; return; }
     if(!moved && downNo!=null && downNo!==""){ mp.sel=+downNo; stopPlay(); drawMap(); } downNo=null; };
@@ -4156,7 +4165,7 @@ function drawBiz(g,u){
       const head=`🎫 ${w}`, wch=Math.max([...head].length, ...rows.map(r=>[...r.txt].length));
       const bw=wch*fs*0.98+pad*2, bh=lh*(rows.length+1)+pad*1.2, bx=p[0]-bw/2, by=p[1]-u*1.6-bh, ty=by+bh;
       const anySel=rows.some(r=>r.sel)||mp.bizEvSel==="pk:"+w;
-      g+=`<g style="cursor:pointer"><path d="M${bx+u},${by} h${bw-2*u} q${u},0 ${u},${u} v${bh-2*u} q0,${u} ${-u},${u} H${p[0]+u*0.9} L${p[0]},${p[1]-u*0.4} L${p[0]-u*0.9},${ty} H${bx+u} q${-u},0 ${-u},${-u} v${-(bh-2*u)} q0,${-u} ${u},${-u} z" fill="#0f6e5c" fill-opacity=".93" stroke="${anySel?"var(--ink)":"#fff"}" stroke-width="${u*(anySel?0.45:0.25)}" data-ev="pk:${esc(w)}"/>
+      g+=`<g style="cursor:pointer" data-ev="bw:${esc(w)}"><path d="M${bx+u},${by} h${bw-2*u} q${u},0 ${u},${u} v${bh-2*u} q0,${u} ${-u},${u} H${p[0]+u*0.9} L${p[0]},${p[1]-u*0.4} L${p[0]-u*0.9},${ty} H${bx+u} q${-u},0 ${-u},${-u} v${-(bh-2*u)} q0,${-u} ${u},${-u} z" fill="#0f6e5c" fill-opacity=".93" stroke="${anySel?"var(--ink)":"#fff"}" stroke-width="${u*(anySel?0.45:0.25)}" data-ev="pk:${esc(w)}"/>
         <text x="${bx+pad}" y="${by+pad*0.6+lh*0.78}" font-size="${fs*0.92}" font-weight="800" fill="#bff0e2" pointer-events="none">${esc(head)}</text>`;
       rows.forEach((r,j)=>{ const ry=by+pad*0.6+lh*(j+1);
         g+=`<rect x="${bx+pad*0.4}" y="${ry+lh*0.05}" width="${bw-pad*0.8}" height="${lh*0.95}" rx="${u*0.5}" fill="${r.sel?"#fff":"transparent"}" fill-opacity="${r.sel?.22:0}" data-ev="${esc(r.key)}"/>
@@ -4166,6 +4175,23 @@ function drawBiz(g,u){
   }
   return g;
 }
+/* ---------- 営業モードの吹き出し：タップで大きく出す（全部のイベントを略さずに） ---------- */
+function bizEvPop(w, fi){
+  const L=(mp.bizPk||[]).map((s,i)=>({...s,i})).filter(s=>s.w===w); const wrap=$("#mapWrap"); if(!L.length||!wrap) return;
+  let el=$("#bizEvPop"); if(!el){ el=document.createElement("div"); el.id="bizEvPop"; wrap.appendChild(el); }
+  el.innerHTML=`<div class="bep-h">🎫 ${esc(w)}のイベント ${L.length}件<small>3時間以内に終わる順・ここをタップで閉じる</small></div>`+L.map(s=>`<div class="bep-r${s.i===fi?" on":""}" data-pi="${s.i}"><div class="bep-t"><b>${esc(s.x)}</b>終了・あと${s.dl}分</div><div class="bep-n">${esc(s.e.t)}</div>${s.e.v?`<div class="bep-v">📍 ${esc(s.e.v)}</div>`:""}${s.i===fi?`<div class="bep-c">${evCard(s.e,s.d)}</div>`:`<div class="bep-v" style="opacity:.8">タップで詳しく</div>`}</div>`).join("");
+  el.hidden=false;
+  el.querySelector(".bep-h").onclick=()=>{ el.hidden=true; };
+  el.querySelectorAll(".bep-r").forEach(r=>r.onclick=ev=>{ if(ev.target.closest("a,button,.bep-c")) return; const i=+r.dataset.pi; bizEvPop(w, i===fi?null:i); });
+  if(fi!=null){ const r=el.querySelector(`.bep-r[data-pi="${fi}"]`); if(r) r.scrollIntoView({block:"nearest"}); } else el.scrollTop=0;
+}
+/* 🎯狙う・🤖お任せを、✈羽田の表示の高さに合わせて上に積む（羽田が2行になっても重ならない） */
+function bizPopLayout(){
+  const h=$("#bizHnd"), n=$("#bizNav"), a=$("#bizAim"); if(!h||!n||!a||$("#v-map").hidden||!h.offsetParent) return;
+  const base=parseFloat(getComputedStyle(h).bottom)||8, gap=6, nb=base+h.offsetHeight+gap, ab=nb+n.offsetHeight+gap;
+  n.style.setProperty("bottom",nb+"px","important"); a.style.setProperty("bottom",ab+"px","important");
+}
+setInterval(bizPopLayout,800); window.addEventListener("resize",bizPopLayout);
 function bizInfo(){
   const box=$("#mapInfo"); if(!box) return;
   const T=bizT(), ds=bizDates();
@@ -4192,7 +4218,7 @@ function bizInfo(){
     h+=`<div class="sec" style="margin-top:10px">🎫 ${esc(pkW)}のピックアップイベント（${pkL.length}件・終了予定が近い順）</div>`+pkL.map(s=>`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">終了 ${esc(s.x)}・あと${s.dl}分</div>`+evCard(s.e,s.d)).join("");
   } else if((mp.bizPk||[]).length && mp.bizEvOn!==false){
     const ws=[...new Set(mp.bizPk.map(s=>s.w))];
-    h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 3時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の吹き出しのイベント名をタップすると詳細が出ます。</div>`;
+    h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 3時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の吹き出しをタップすると、大きく出ます。</div>`;
   }
   if(hits.length && G.pos) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${near?"近い順（現在地から）":"回数順"} ▼</button></div>`;
   if(hits.length){
