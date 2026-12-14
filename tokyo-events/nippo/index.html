@@ -3418,7 +3418,7 @@ function evNextHtml(d){
   return `<div class="card" style="padding:10px"><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:6px">次に${esc(EV_KINDS[ev.kind])}がある日</div><div style="display:flex;flex-wrap:wrap;gap:6px">${ds.map(x=>`<button class="pchip" data-evgo="${x}" style="flex:0 1 auto">${md(x)}${wdHtml(x)} ${by[x]}件</button>`).join("")}</div></div>`;
 }
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-evgo]"); if(b) evGo(b.dataset.evgo); });
-function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・チケットぴあ・ローチケ（ディナーショー）・主要ホテルの公式サイト（ニューオータニ・帝国ホテル・京王プラザ・椿山荘・東京ドームホテル）・芸能人ディナーショー情報（hotelevent.info）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。${(typeof ON_PAGES!=="undefined"&&ON_PAGES)?"毎日2回、自動で新しくなります。":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#ev" target="_blank" rel="noopener" style="color:var(--acc)">いつも最新の一覧（GitHub版）を開く</a>`}</div>`; }
+function evNote(){ return `<div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin:12px 4px">イベント情報は「東京イベント＆クルーズ」（各会場の公式サイト・イープラス・チケットぴあ・ローチケ（ディナーショー）・主要ホテルの公式サイト（ニューオータニ・帝国ホテル・京王プラザ・椿山荘・東京ドームホテル）・芸能人ディナーショー情報（hotelevent.info）・レッツエンジョイ東京・イープラスの会場ページ（日本武道館・代々木第一／第二体育館・東京体育館・両国国技館・有明コロシアム・国立競技場・味の素スタジアム・東京武道館・東京辰巳アイスアリーナ）・ウォーカープラス・東京都港湾局（客船入港予定・港湾情報システム）・東京港客船ターミナル・船宿釣新・船清・東京水辺ライン・東京クルーズ）から取り込んだもので、${esc((EVD().updated||"").replace("T"," ").slice(0,16))}時点の内容です。${(typeof ON_PAGES!=="undefined"&&ON_PAGES)?"毎日2回、自動で新しくなります。":`<a href="https://o-ut46.github.io/WEB-app-out46/tokyo-events/nippo/#ev" target="_blank" rel="noopener" style="color:var(--acc)">いつも最新の一覧（GitHub版）を開く</a>`}</div>`; }
 function evRender(dir){
   const d=ev.cur, t=new Date(d+"T00:00"), w=t.getDay(), h=holiday(d);
   const [mn,mx]=evRange();
@@ -4390,15 +4390,27 @@ async function aiSearchRun(q){
   const now=new Date(), today=iso(now), tmr=addDays(today,1), nm=now.getHours()*60+now.getMinutes();
   const H=hd.data, T=tr.data;
   const fl=H&&Array.isArray(H.flights)?H.flights.filter(f=>!f.ar).map(f=>({便:(f.al&&f.al[0]?f.al[0][0]+f.al[0][1]:""),出発地:f.o,国内国際:f.k==="I"?"国際線":"国内線",定刻:hdHM(f.s),見込み:hdHM(f.e),遅れ分:f.s&&f.e?Math.max(0,Math.round(hdMin(f.e)-hdMin(f.s))):null,欠航:f.c?true:undefined,ターミナル:"T"+f.t,乗客目安:f.p||undefined,理由:f.r||undefined})).slice(0,80):[];
-  const evs=d=>evForAll(d,"all").map(e=>({日:md(d),名前:e.t.slice(0,60),会場:e.v,区:e.a||evWard(e)||undefined,開始:evStart(e,d)||undefined,終了予定:evEnd(e,d)||undefined,種類:EV_KINDS[evKind(e)],状態:e.st||undefined})).slice(0,150);
+  const evs=(d,n)=>evForAll(d,"all").map(e=>({日:md(d),名前:e.t.slice(0,60),会場:e.v,区:e.a||evWard(e)||undefined,開始:evStart(e,d)||undefined,終了予定:evEnd(e,d)||undefined,種類:EV_KINDS[evKind(e)],状態:e.st||undefined,出典:e.src||undefined})).slice(0,n||150);
+  // 質問に出てくる日（12/24・12月24日・明後日・今週末・来週など）は、その日のイベントも全部わたす
+  const qn=String(q).normalize("NFKC"), want=new Set();
+  for(const m of qn.matchAll(/(\d{1,2})\s*[\/月]\s*(\d{1,2})/g)){ let y=now.getFullYear(); if(+m[1]<now.getMonth()-1) y++; want.add(`${y}-${pad(+m[1])}-${pad(+m[2])}`); }
+  if(/明後日|あさって/.test(qn)) want.add(addDays(today,2));
+  if(/週末|土日|今週/.test(qn)){ for(let i=0;i<7;i++){ const d=addDays(today,i), w=new Date(d+"T00:00").getDay(); if(w===0||w===6||/今週/.test(qn)) want.add(d); } }
+  if(/来週/.test(qn)){ for(let i=7;i<14;i++) want.add(addDays(today,i)); }
+  want.delete(today); want.delete(tmr);
+  const more={}; [...want].sort().slice(0,7).forEach(d=>{ more[d]=evs(d,want.size>3?60:150); });
+  // それ以外の1週間は、人の集まりが大きいもの（ディナーショー・ライブ・スポーツ）だけ、少しだけ
+  const week={}; for(let i=2;i<7;i++){ const d=addDays(today,i); if(want.has(d)) continue; week[d]=evForAll(d,"all").filter(e=>["dinner","live","sports"].includes(evKind(e))).slice(0,25).map(e=>({名前:e.t.slice(0,50),会場:e.v,開始:evStart(e,d)||undefined,種類:EV_KINDS[evKind(e)]})); }
   const data={今:`${today} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     羽田の到着便:H?{更新:H.updated,まだ着いていない便:fl}:"読めませんでした",
     電車の運行情報:T?{更新:T.updated,情報:(T.items||[]).map(x=>({路線:x.line,状況:x.status,内容:x.text}))}:"読めませんでした",
-    今日のイベント:evs(today), 明日のイベント:evs(tmr)};
+    今日のイベント:evs(today), 明日のイベント:evs(tmr), 質問の日のイベント:Object.keys(more).length?more:undefined, この先1週間の大きなイベント:week,
+    イベントの情報元:"各会場の公式サイト・ホテルの公式サイト・イープラス（会場ページ含む）・チケットぴあ・ローチケ・芸能人ディナーショー情報・レッツエンジョイ東京・ウォーカープラス・東京都港湾局・各リーグ公式など"};
   const prompt=`あなたは東京のタクシー乗務員を手伝う検索アシスタントです。下のデータ（羽田空港の到着便・関東の電車の運行情報・東京のイベント情報）だけを使って、質問に日本語で答えてください。
 ・最初に答えを1〜2行で。続けて「・」の箇条書きで具体的に（時刻・場所・便名・路線名を入れる）。全体で400字以内。
 ・データにないことは「データにはありません」と書き、推測するときは推測だと分かるように書く。
 ・「状態」が中止・延期・掲載なしのイベントは、その旨を書く（行っても人が出ない可能性）。
+・イベントを挙げるときは、分かれば「出典」（情報元）も短く添える。まとめサイトや手入力の一覧が出典のものは「公式で確認を」と添える。
 ・安全運転と法令順守に反することは勧めない。
 
 質問：${q}

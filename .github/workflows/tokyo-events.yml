@@ -1,7 +1,7 @@
 name: Tokyo events (events & cruises)
 on:
   schedule:
-    - cron: '0 3 * * 2'     # 毎週火曜 12:00（日本時間）
+    - cron: '20 3 * * *'    # 毎日 12:20（日本時間）
   workflow_dispatch:
 permissions:
   contents: write
