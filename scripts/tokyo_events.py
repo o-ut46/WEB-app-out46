@@ -1069,6 +1069,20 @@ def svleague():
     log("svleague venues", sorted(SV_VENUES))
     return out
 
+# ---- ローチケのディナーショー：ローチケは自動取得を受け付けない（GitHubからは接続を切られる）ので、
+#      人がページを見て書き写した data/ltike-dinner.json を使う。公演が2日なら1日ずつに分ける
+def ltike():
+    p = os.path.join(os.path.dirname(OUT), "ltike-dinner.json")
+    if not os.path.exists(p): return []
+    j = json.load(open(p, encoding="utf-8")); out = []
+    for x in j.get("events", []):
+        d0 = dt.date.fromisoformat(x["d"]); d1 = dt.date.fromisoformat(x.get("e") or x["d"])
+        while d0 <= d1:
+            out.append({"d": d0.isoformat(), "e": d0.isoformat(), "t": x["t"], "v": x.get("v", ""), "a": "", "s": x.get("s", ""), "x": "",
+                        "c": "ディナーショー", "src": "ローチケ", "u": j.get("source", "https://l-tike.com/"), "w": x.get("w", "")})
+            d0 += dt.timedelta(days=1)
+    return out
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -1080,7 +1094,7 @@ def main():
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -1093,13 +1107,18 @@ def main():
     for e in prev.get("events", []): old.setdefault(e.get("k"), []).append(e)
     events = []
     # ぴあの公演が、ほかの情報源（イープラス・会場の公式サイトなど）と同じ日・同じ会場なら、ほかの方を残す
-    if src.get("pia"):
+    if src.get("pia") or src.get("ltike"):
         vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
-        have = {(e["d"], vk(e["v"])) for n, r in src.items() if n != "pia" and r for e in r}
-        src["pia"] = [e for e in src["pia"] if (e["d"], vk(e["v"])) not in have]
+        have = {(e["d"], vk(e["v"])) for n, r in src.items() if n not in ("pia", "ltike") and r for e in r}
+        src["pia"] = [e for e in (src.get("pia") or []) if (e["d"], vk(e["v"])) not in have]
+        # ローチケ（手入力）は、イープラス・ぴあなどに同じ日・同じ会場の公演がないものだけ足す
+        # 東京ドーム（野球・コンサート）と東京ドームホテルを取り違えないよう、ディナーショー同士で、会場名を長めに比べる
+        vk2 = lambda v: re.sub(r"^(the|ザ・?)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:7]
+        dn = {(e["d"], vk2(e["v"])) for n, r in src.items() if n != "ltike" and r for e in r if n in ("dinner", "pia") or "ディナー" in (e.get("c", "") + e.get("t", ""))}
+        src["ltike"] = [e for e in (src.get("ltike") or []) if (e["d"], vk2(e["v"])) not in dn]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if not r: r = old.get(name, [])
         elif name in ("walker", "cruise", "dinner", "pia", "stage", "sports", "bleague", "svleague"):
