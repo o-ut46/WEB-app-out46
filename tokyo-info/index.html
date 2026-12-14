@@ -1045,7 +1045,7 @@ function guideSheet(){
     ① アプリのアドレスは、LINEグループの<b>ノート</b>（上に固定されたアナウンス）にあります。<br>
     ② iPhone・iPadは、Safariで開いて<b>共有ボタン →「ホーム画面に追加」</b>。ホーム画面のアイコンから開きます。Androidは、Chromeのメニュー →「ホーム画面に追加」。<br>
     ③ <b>招待コード</b>は、管理する人から<b>1対1のトーク</b>で一人ずつ届きます。届いたコードを入れれば使えます。<br>
-    ④ 開いている間に、羽田の遅れ便・欠航や電車の遅れ・見合わせが出ると、画面の上に<b>「速報」</b>が出ます（タップで閉じる）。「🔔 携帯の通知にも出す」を押すと、携帯の通知にも出ます。電車タブの<b>「京急・NEX・新幹線」</b>では、その路線を平常のものも含めてまとめて見られます。
+    ④ 開いている間に、羽田の遅れ便・欠航や電車の遅れ・見合わせが出ると、画面の上に<b>「速報」</b>が出ます（タップで閉じる）。「🔔 携帯の通知にも出す」を押すと、携帯の通知にも出ます。いらない速報は「🔕 この速報を出さない」か、⚙ 設定の「⚡ 速報」で種類ごとに止められます。電車タブの<b>「京急・NEX・新幹線」</b>では、その路線を平常のものも含めてまとめて見られます。
     <h3 style="margin:12px 0 4px;font-size:calc(14px*var(--fs,1))">お約束</h3>
     ・招待コードは<b>1人に1つ</b>。最初に入れた<b>1台だけ</b>で使えます。<br>
     ・コードやアプリの画面を、グループ外の人に教えたり送ったりしないでください。<br>
@@ -1068,12 +1068,15 @@ $("#btnSet").onclick=()=>{
     <div class="fsrow">${Object.entries(FONTS).map(([k,v])=>`<button class="btn ${(settings.font||"m")===k?"":"sub"}" data-font="${k}" style="font-size:${Math.round(15*v[1])}px">${(settings.font||"m")===k?"✓":""}${v[0]}</button>`).join("")}</div>
     <h3>画面の色</h3>
     <div class="setrow">${Object.entries(THEMES).map(([k,v])=>`<button class="btn block ${(settings.theme||"auto")===k?"":"sub"}" data-theme="${k}">${(settings.theme||"auto")===k?"✓ ":""}${v}</button>`).join("")}</div>
+    <h3>⚡ 速報（羽田・電車のお知らせ）</h3>
+    <button class="btn block sub" id="setKt">⚡ 速報の設定（いま：${ktStat()}）</button>
     <h3>招待コード</h3>
     <div class="muted" style="line-height:1.7">${c?`この端末で使っているコード：<b>${esc(c.slice(0,2))}•••-•••${esc(c.slice(-2))}</b>${LS.get("kti-name")?`（${esc(LS.get("kti-name"))}）`:""}<br>`:""}招待コードは、最初に入れた1台だけで使えます。人に教えても、ほかの端末では使えません。機種変更のときは、LINEグループの管理する人に「やり直し」を頼んでください。</div>
     <h3>情報について</h3>
     <div class="muted" style="line-height:1.7;font-size:calc(13px*var(--fs,1))">✈ 羽田：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）。乗客数は国土交通省の統計からの目安です。<br>🚃 電車：Yahoo!路線情報 運行情報（関東）／情報提供：レスキューナウ。<br>🎫 イベント：各会場の公式サイト・チケットサイトなど（各イベントに情報元のアドレスを表示）。<br>どれも変わることがあります。大事なことは各社・各会場の案内で確かめてください。情報はこの端末には保存しません。</div>`,
     [{label:"閉じる",cls:"ghost"}]);
   $("#setGuide").onclick=()=>guideSheet();
+  $("#setKt").onclick=()=>ktSheet();
   $("#sheet").querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{ settings.font=b.dataset.font; saveSettings(); applyFont(); rerender(); $("#btnSet").click(); });
   $("#sheet").querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ settings.theme=b.dataset.theme; saveSettings(); applyTheme(); $("#btnSet").click(); });
 };
@@ -1088,6 +1091,18 @@ let ktSeenMem=null;
 function ktSeen(){ if(ktSeenMem) return ktSeenMem; let o={}; try{ o=JSON.parse(ktGet(KT_SEEN,"{}"))||{}; }catch(e){} const lim=Date.now()-36*3600e3; for(const k in o) if(o[k]<lim) delete o[k]; return ktSeenMem=o; }
 function ktMark(keys){ const o=ktSeen(), t=Date.now(); keys.forEach(k=>o[k]=t); ktSet(KT_SEEN,JSON.stringify(o)); }
 const ktOn=()=>ktGet(KT_ON,"on")!=="off";
+const KT_KINDS={hnd:"✈ 羽田の遅れ便・欠航",tr:"🚃 電車の遅れ・見合わせ",lt:"🌙 終電30分前"};
+const ktKindOn=k=>ktOn()&&ktGet("kt-alert-"+k,"on")!=="off";
+function ktStat(){ const on=Object.keys(KT_KINDS).filter(ktKindOn); return !on.length?"出さない":on.length===3?"すべて出す":on.map(k=>({hnd:"羽田",tr:"電車",lt:"終電"})[k]).join("・")+"だけ"; }
+function ktAfter(){ try{ if(typeof openSettings==="function"&&$("#setBody")) openSettings(); }catch(e){} }
+function ktSheet(){
+  const acts=Object.keys(KT_KINDS).map(k=>{ const on=ktKindOn(k); return {label:`${on?"✓ 出す":"✕ 出さない"}　${KT_KINDS[k]}`,cls:on?"wide":"sub wide",fn:()=>{
+    if(on){ ktSet("kt-alert-"+k,"off"); const o=document.querySelector("#ktAlerts .k-"+k); if(o) o.remove(); } else { ktSet("kt-alert-"+k,"on"); ktSet(KT_ON,"on"); }
+    ktAfter(); ktSheet(); }}; });
+  if(ktNotiOK()&&Notification.permission==="default") acts.push({label:"🔔 携帯の通知にも出す",cls:"sub wide",fn:()=>ktAskNoti()});
+  acts.push({label:"閉じる",cls:"ghost"});
+  openSheet("⚡ 速報の設定",`<div class="muted" style="line-height:1.7;margin-bottom:8px">アプリを開いている間に、画面の上に出るお知らせです。押すと「出す／出さない」が切り替わります。</div>`,acts);
+}
 const ktNotiOK=()=>{ try{ return "Notification" in window && window.isSecureContext && window.top===window; }catch(e){ return false; } };
 function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
   const st=document.createElement("style");
@@ -1097,15 +1112,16 @@ function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
 .kta .t{font-weight:900;font-size:calc(15px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(11px*var(--fs,1))}
 .kta.k-tr .t .bd{background:#ea580c}.kta.k-lt .t .bd{background:#7c3aed}
 .kta .r{border-top:1px dashed #ddd;padding:3px 0}.kta .r:first-of-type{border-top:0}.kta .r b{font-weight:800}.kta .m{color:#666;font-size:calc(11px*var(--fs,1));display:flex;justify-content:space-between;gap:8px;margin-top:3px;align-items:center}
-.kta .nb{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}
+.kta .xb{border:1px solid #9ca3af;color:#4b5563;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}.kta .nb{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}
 @keyframes ktIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}`;
   document.head.appendChild(st); b=document.createElement("div"); b.id="ktAlerts"; document.body.appendChild(b); return b; }
 function ktShow(kind,title,rows,more){
   const b=ktBox(); const old=b.querySelector(".k-"+kind); if(old) old.remove();
   const el=document.createElement("div"); el.className="kta k-"+kind;
   const nb=ktNotiOK()&&Notification.permission==="default"?`<button class="nb">🔔 携帯の通知にも出す</button>`:"";
-  el.innerHTML=`<div class="t"><span class="bd">速報</span>${esc(title)}</div>${rows.map(r=>`<div class="r">${r}</div>`).join("")}${more?`<div class="r" style="color:#666">ほか${more}件</div>`:""}<div class="m"><span>タップで閉じる</span>${nb}</div>`;
+  el.innerHTML=`<div class="t"><span class="bd">速報</span>${esc(title)}</div>${rows.map(r=>`<div class="r">${r}</div>`).join("")}${more?`<div class="r" style="color:#666">ほか${more}件</div>`:""}<div class="m"><span>タップで閉じる</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${nb}<button class="xb">🔕 この速報を出さない</button></span></div>`;
   el.onclick=()=>el.remove();
+  el.querySelector(".xb").onclick=ev=>{ ev.stopPropagation(); el.remove(); ktSet("kt-alert-"+kind,"off"); toast(`${KT_KINDS[kind]}の速報を止めました（⚙ 設定の「⚡ 速報」でまた出せます）`); ktAfter(); };
   const n=el.querySelector(".nb"); if(n) n.onclick=ev=>{ ev.stopPropagation(); ktAskNoti(n); };
   b.prepend(el); while(b.children.length>3) b.lastChild.remove();
   try{ if(navigator.vibrate) navigator.vibrate(120); }catch(e){}
@@ -1123,6 +1139,7 @@ async function ktNotify(title,body,tag){
 const ktHM=t=>t?String(t).slice(11,16):"";
 const ktFl=f=>{ const a=(f.al&&f.al[0])||[]; return `${a[0]||""}${a[1]||""}`; };
 function ktHnd(){
+  if(!ktKindOn("hnd")) return;
   const D=hd.data; if(!D||!Array.isArray(D.flights)) return;
   const now=Date.now()/60000; if(now-hdMin(D.updated)>150) return;
   const seen=ktSeen(), L=[];
@@ -1142,6 +1159,7 @@ function ktHnd(){
   ktNotify("速報 "+title, L.slice(0,4).map(x=>x.row.replace(/<[^>]+>/g,"")).join("\n"), "kt-hnd");
 }
 function ktTrn(){
+  if(!ktKindOn("tr")) return;
   const D=tr.data; if(!D) return;
   const now=Date.now()/60000; if(now-hdMin(D.updated)>150) return;
   const seen=ktSeen(), L=[], ids=new Set();
@@ -1162,6 +1180,7 @@ async function ktLastLoad(){ if(Date.now()-ktLTat<6*3600e3) return; ktLTat=Date.
 function ktDayKind(d){ const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   const hol=((window.NIPPO_CAL||{}).holidays)||{}; if(d.getDay()===0||(Array.isArray(hol)?hol.includes(s):hol[s])) return "4"; return d.getDay()===6?"2":"1"; }
 function ktLast(){
+  if(!ktKindOn("lt")) return;
   if(!ktLT) return; const now=new Date(), base=new Date(now); if(now.getHours()<4) base.setDate(base.getDate()-1);
   const kind=ktDayKind(base), nm=(now.getHours()<4?24:0)*60+now.getHours()*60+now.getMinutes(), seen=ktSeen(), L=[];
   for(const x of ktLT.trains){ const v=x.t&&(x.t[kind]||x.t["1"]); const m=/^(\d+):(\d\d)$/.exec(v||""); if(!m) continue;
@@ -1174,7 +1193,7 @@ function ktLast(){
   ktNotify("速報 "+title, L.slice(0,5).map(x=>x.row.replace(/<[^>]+>/g,"")).join("\n"), "kt-lt");
 }
 async function ktTick(){
-  if(!ktOn()||document.hidden||!ktCanPoll()) return;
+  if(!Object.keys(KT_KINDS).some(ktKindOn)||document.hidden||!ktCanPoll()) return;
   try{ await Promise.all([hndLoad(false), trnLoad(false), ktLastLoad()]); }catch(e){}
   try{ ktHnd(); }catch(e){} try{ ktTrn(); }catch(e){} try{ ktLast(); }catch(e){}
 }
