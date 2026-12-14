@@ -1113,14 +1113,18 @@ def main():
         src["pia"] = [e for e in (src.get("pia") or []) if (e["d"], vk(e["v"])) not in have]
         # ローチケ（手入力）は、イープラス・ぴあなどに同じ日・同じ会場の公演がないものだけ足す
         # 東京ドーム（野球・コンサート）と東京ドームホテルを取り違えないよう、ディナーショー同士で、会場名を長めに比べる
-        vk2 = lambda v: re.sub(r"^(the|ザ・?)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:7]
-        dn = {(e["d"], vk2(e["v"])) for n, r in src.items() if n != "ltike" and r for e in r if n in ("dinner", "pia") or "ディナー" in (e.get("c", "") + e.get("t", ""))}
+        vk2 = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:6]
+        isdn = lambda n, e: n in ("dinner", "pia") or "ディナー" in (e.get("c", "") + e.get("t", ""))
+        dn = {(e["d"], vk2(e["v"])) for n, r in src.items() if n != "ltike" and r for e in r if isdn(n, e)}
+        # 今回ぴあ・イープラスが読めなかったときのため、前回の分とも比べる
+        dn |= {(e["d"], vk2(e.get("v", ""))) for e in prev.get("events", []) if e.get("k") != "ltike" and isdn(e.get("k"), e)}
         src["ltike"] = [e for e in (src.get("ltike") or []) if (e["d"], vk2(e["v"])) not in dn]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
     for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
-        if not r: r = old.get(name, [])
+        if name == "ltike": r = r or []          # 手入力の一覧：前回分は使わない（重なりを外した結果が正）
+        elif not r: r = old.get(name, [])
         elif name in ("walker", "cruise", "dinner", "pia", "stage", "sports", "bleague", "svleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
@@ -1145,6 +1149,7 @@ def main():
     for o in prev.get("events", []):
         if o.get("e", o["d"]) < today or nk(o) in have: continue
         k = o.get("k")
+        if k == "ltike": continue                   # 手入力の一覧は「掲載なし」にしない
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
         olds = {x["d"] for x in prev_tv.get(tv(o), [])}
