@@ -564,9 +564,46 @@ def nakakin():
                       "クルーズ", "船宿中金（公式サイトの乗合船運航カレンダー）", "https://nakakin.com/passenger/"))
     return out
 
+# イープラスの会場ページ（屋形船の船宿が会場の、チケット制のコラボ・イベントクルーズ）
+EPLUS_BOATS = [("1400290", "船清（北品川乗船）", "品川区北品川", 70)]   # 刀剣乱舞ONLINE×屋形船など（1便約70分）
+def eplus_venue_boats():
+    out = []
+    for vid, venue, area, dur in EPLUS_BOATS:
+        days = {}
+        for p in range(1, 9):
+            u = f"https://eplus.jp/sf/venue/{vid}/events" + (f"/p{p}" if p > 1 else "")
+            s = ""
+            for k in range(3):   # 「混雑のお知らせ」のページが返ったときは待って読み直す
+                s = get(u, tries=3)
+                if LOCAL or "混雑のお知らせ" not in s: break
+                time.sleep(15 + k * 15)
+            if "混雑のお知らせ" in s: s = ""
+            L = lines(s); n0 = sum(len(v["t"]) for v in days.values())
+            for i in range(len(L) - 4):
+                if not re.fullmatch(r"(20\d\d)/", L[i]): continue
+                md = re.fullmatch(r"(\d{1,2})/(\d{1,2})\(.+?\)", L[i + 1])
+                if not md: continue
+                k = i + 2
+                if L[k] in ("先着", "抽選", "受付前", "受付中"): k += 1
+                title = L[k]; tl = L[k + 1] if k + 1 < len(L) else ""
+                a = re.search(r"出航\s*[：:]\s*(\d{1,2}):(\d{2})", tl)
+                if not a or "中止" in title: continue
+                title = re.sub(r"\s*【[前後]期】\s*$", "", title)
+                d = iso(L[i][:4], md[1], md[2])
+                if d < KEEP_FROM.isoformat(): continue
+                v = days.setdefault((d, title), {"t": set()}); v["t"].add(hhmm(a[1], a[2]))
+            if sum(len(v["t"]) for v in days.values()) == n0: break
+            if not LOCAL: time.sleep(2)
+        for (d, title), v in sorted(days.items()):
+            ts = sorted(v["t"])
+            nb = f"・1日{len(ts)}便 " + "・".join(ts) + "発" if len(ts) > 1 else ""
+            out.append(ev(d, f"{title}（{venue.split('（')[0]}{nb}）", f"屋形船 {venue}", area, ts[0], _add(ts[-1], dur),
+                          "クルーズ", "イープラス（屋形船のイベントクルーズ）", f"https://eplus.jp/sf/venue/{vid}/events"))
+    return out
+
 def yakata():
     r = []
-    for fn in (tsurishin, funasei, amisei, nakakin):
+    for fn in (tsurishin, funasei, amisei, nakakin, eplus_venue_boats):
         try: x = fn(); log("  ", fn.__name__, len(x)); r += x
         except Exception as e: log("  ", fn.__name__, "FAILED", e)
     return r
@@ -583,8 +620,12 @@ def _dates_in(s, y0, m0):
 
 def waterbus():
     out = []; base = "https://www.tokyo-park.or.jp"
-    s = get(base + "/water/waterbus/event/")
-    links = list(dict.fromkeys(re.findall(r'href="(/water/waterbus/event/waterbus_event_\d+\.html)"', s)))
+    links = []
+    for k in range(2):   # 一覧が読めない・リンクがないときは少し待って読み直す（12/8〜12/12に0件が続いたため）
+        s = get(base + "/water/waterbus/event/")
+        links = list(dict.fromkeys(re.findall(r'href="(?:https://www\.tokyo-park\.or\.jp)?(/water/waterbus/event/waterbus_event_\d+\.html)"', s)))
+        if links or LOCAL: break
+        log("   waterbus: 一覧にリンクなし。読み直す"); time.sleep(20)
     for h in links[:12]:
         u = base + h; L = lines(get(u))
         if not L: continue
@@ -594,12 +635,16 @@ def waterbus():
             for i, l in enumerate(L):
                 if l == k and i + 1 < len(L): return L[i + 1]
             return ""
-        ds = _dates_in(after("運航日"), TODAY.year, TODAY.month)
+        ds = _dates_in(after("運航日") or after("開催日"), TODAY.year, TODAY.month)
         times = []
         for l in L:
             m = re.search(r"(\d{1,2}):(\d{2})\s*[～〜~-]\s*(\d{1,2}):(\d{2})", l)
             if m and "便" in l: times.append((hhmm(m[1], m[2]), hhmm(m[3], m[4])))
-        place = after("のりば") or after("乗船場")
+        if not times:   # 「当日スケジュール」形式（例：14:30 ○○乗船 … 21:00 終了予定）
+            b = next((l for l in L if re.match(r"^\d{1,2}:\d{2}\s*.*乗船", l)), "")
+            f = next((l for l in reversed(L) if re.match(r"^\d{1,2}:\d{2}\s*.*(終了|解散)", l)), "")
+            if b: times.append((hhmm(*re.match(r"^(\d{1,2}):(\d{2})", b).groups()), hhmm(*re.match(r"^(\d{1,2}):(\d{2})", f).groups()) if f else ""))
+        place = after("のりば") or after("乗船場") or after("集合場所")
         nb = f"・1日{len(times)}便" if len(times) > 1 else ""
         for d in ds:
             if any(o["d"] == d and o["u"] == u for o in out): continue

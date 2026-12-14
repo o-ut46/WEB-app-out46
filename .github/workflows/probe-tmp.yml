@@ -17,12 +17,8 @@ jobs:
         run: |
           mkdir -p probe
           UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"
-          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep1.html -w "%{http_code} ep1\n" "https://eplus.jp/sf/venue/1400290/events" || true
-          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep2.html -w "%{http_code} ep2\n" "https://eplus.jp/sf/venue/1400290/events/p2" || true
-          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep3.html -w "%{http_code} ep3\n" "https://eplus.jp/sf/venue/1400290/events?page=2" || true
-          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb.html -w "%{http_code} wb\n" "https://www.tokyo-park.or.jp/water/waterbus/event/" || true
-          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb17.html -w "%{http_code} wb17\n" "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_17.html" || true
-          curl -s "https://eplus.jp/robots.txt" -o probe/eplus_robots.txt || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb22.html -w "%{http_code} wb22\n" "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_22.html" || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb15.html -w "%{http_code} wb15\n" "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_15.html" || true
           ls -la probe
       - name: Only
         env:
