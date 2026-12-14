@@ -1616,6 +1616,7 @@ def main():
         # ホテルの公式サイトと重なるので外しただけのときも「掲載なし」にしない
         if k in ("dinner", "pia", "ltike") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") == "hotel"): continue
         if k in ("venue", "enjoy") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != k): continue
+        if k == "stage" and any(x.get("k") in ("theater", "tdchall") and x["d"] <= o["d"] <= x["e"] and same_show(x["t"], o["t"]) for x in events): continue
         if k == "hev" and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != "hev"): continue
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
