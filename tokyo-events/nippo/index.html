@@ -2469,6 +2469,7 @@ async function syncApply(text){
   if(gn) await saveGeo();
   let pf=false; let myAt=""; try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){}
   if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
+  try{ const P=navPlanGet(); if(o.plan&&o.plan.at&&Array.isArray(o.plan.hours)&&(!P||(o.plan.at>(P.at||"")))) navPlanSet(o.plan); }catch(e){}
   // 現在地の共有コードは、GitHub版のものに必ずそろえる（マッキー版が受け取ったとき）
   try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==locCode()){ locSetCode(lc); pf=true; } }catch(e){}
   return {add,upd,old,del,gn,pf,from:o.from||"もう一方",at:o.at};
@@ -4686,7 +4687,7 @@ async function asMake(){
   if(!geoLoaded) await loadGeo();
   const g={}; for(const r of Object.values(reports)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo && geo[k]) g[k]=geo[k]; }
   const at=new Date().toISOString();
-  return {at, payload:SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:true, reports, dels:delMap(), geo:g, prefs:prefsObj()}))};
+  return {at, payload:SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:true, reports, dels:delMap(), geo:g, prefs:prefsObj(), plan:navPlanGet()}))};
 }
 async function asCall(op, args){
   if(IS_PAGES){ const u=relayUrl(); if(!u) throw new Error("中継のアドレスがありません");
@@ -5079,7 +5080,7 @@ function navShow(C){
      ${afterHtml}${hrHtml}
      <div id="navAi"></div>
      <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">自分の日報（${C.total}乗車）から計算しています。同じ曜日の種類・同じ天気・最近の記録ほど重く数え、現在地から遠いほど割り引きます（直線×1.3、時速${NAV_SPEED}kmで移動時間を見積もり）。空車で流した道や他の車の多さは日報にないため入っていません。運転中は操作しないでください。</div>`,
-    [{label:"🤖 AIに作戦を聞く",keep:true,fn:()=>navAi(C)},
+    [{label:sample?"🤖 AIに作戦を聞く":"🤖 マッキーの作戦（作り置き）",keep:true,fn:()=>navAi(C)},
      {label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:navPickHere},
      {label:`☔ 天気：${mp.navWx&&mp.navWx!=="auto"?NAV_WX[mp.navWx]:"自動"}`,cls:"sub",keep:true,fn:()=>pickSheet("いまの天気",[["auto","自動（観測があれば）"],["dry","晴れ・くもり"],["rain","雨"],["snow","雪"]],mp.navWx||"auto",k=>{ mp.navWx=k; navSheet(); })},
      {label:"閉じる",cls:"ghost"}]);
@@ -5096,7 +5097,7 @@ function navPickHere(){
 // ② AIの作戦：計算した数字とイベント・羽田をClaudeに渡して、短い作戦を作ってもらう
 async function navAi(C){
   const box=$("#navAi"); if(!box) return;
-  if(!sample){ box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">この画面ではAIが使えません。Claude版で開くか、設定でAPIキーを入れると使えます。</div>`; return; }
+  if(!sample){ box.innerHTML=navPlanHtml(); box.scrollIntoView({behavior:"smooth",block:"nearest"}); return; }
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   box.scrollIntoView({behavior:"smooth",block:"nearest"});
   const S={いま:`${hm(C.T).padStart(5,"0")}`,曜日の種類:C.dtNow==="hol"?"土日祝":"平日",天気:C.wxNow?NAV_WX[C.wxNow]:"不明",現在地:C.here?(C.here.town||"GPSのみ"):"不明",
@@ -5122,6 +5123,56 @@ ${JSON.stringify(S)}`;
 }
 if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
 $("#bizNav").onclick=e=>{ e.stopPropagation(); omakaseSheet(); };
+/* ---------- 🤖 マッキーの作戦（作り置き）：マッキー版を開いたときに、これから6時間分の作戦を1時間ごとにAIで作り、同期でGitHub版へ届ける ---------- */
+const NAVPLAN_LS="out-nippo-navplan";
+function navPlanGet(){ try{ return JSON.parse(localStorage.getItem(NAVPLAN_LS)||"null"); }catch(e){ return null; } }
+function navPlanSet(p){ try{ localStorage.setItem(NAVPLAN_LS,JSON.stringify(p)); }catch(e){} }
+function navPlanHtml(){
+  const P=navPlanGet(), h=new Date().getHours();
+  const wrap=x=>`<div class="card navai" style="margin-top:10px;padding:10px 12px;background:var(--chip)">${x}</div>`;
+  if(!P||!Array.isArray(P.hours)||!P.hours.length||Date.now()-Date.parse(P.at)>12*3600e3)
+    return wrap(`<div style="font-weight:800;margin-bottom:4px">🤖 マッキーの作戦</div><div class="muted" style="line-height:1.6">まだ届いていません。<b>マッキー版を開く</b>と、これから6時間分の作戦をAIが1時間ごとに作って、同期でこちらに届けます（数分たってから、こちらを開き直してください）。</div>`);
+  const off=x=>((x.h-h)%24+24)%24, L=P.hours.filter(x=>off(x)<6||x.h===h).sort((a,b)=>off(a)-off(b));
+  const t=new Date(P.at), made=`${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  return wrap(`<div style="font-weight:800;margin-bottom:2px">🤖 マッキーの作戦（作り置き）</div>
+    <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.5;margin-bottom:6px">${esc(made)}にマッキー版で作成${P.here?`・現在地はそのときの「${esc(P.here)}」`:""}。新しくするときはマッキー版を開いてください。</div>
+    ${P.summary?`<div style="font-weight:800;margin-bottom:6px">${esc(P.summary)}</div>`:""}
+    ${L.length?L.map(x=>`<div style="border-left:4px solid ${x.h===h?"#e8590c":"var(--line)"};padding:2px 8px;margin:6px 0"><b style="${x.h===h?"color:#e8590c":""}">${x.h}時台${x.h===h?"（いま）":""}</b><div style="white-space:pre-wrap;line-height:1.65;font-size:calc(14px*var(--fs,1))">${esc(x.text)}</div></div>`).join(""):`<div class="muted">この作戦の時間帯は過ぎました。マッキー版を開くと作り直します。</div>`}`);
+}
+let navPlanBusy=false;
+async function navPlanMake(force){
+  if(IS_PAGES||!sample||navPlanBusy) return; if(!Object.keys(reports).filter(byName).length) return;
+  const P=navPlanGet(), now=new Date(), h0=now.getHours();
+  if(!force && P && P.from==="マッキー版" && Date.now()-Date.parse(P.at)<60*60e3 && P.h0===h0) return;
+  navPlanBusy=true;
+  try{
+    if(!geoLoaded) await loadGeo(); try{ await locPull(); }catch(e){}
+    const C0=navCalc(), H=[];
+    for(let k=0;k<6;k++){ const h=(h0+k)%24, C=k?navCalc({T:h*60}):C0;
+      H.push({時:h, 行くと良いエリア:C.areas.slice(0,4).map(a=>({町:a.t,期待値:a.ev,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,回数:a.n,移動分:a.min})),
+        "3時間以内に終わるイベント":(C.pk||[]).slice(0,4).map(s=>({区:s.w,終了:s.x,名前:s.e.t})),
+        羽田の到着便:C.hs?C.hs.slice(0,2).map(o=>({時間帯:hsHM(o.a)+"〜"+hsHM(o.b),国内線:o.D,国際線:o.I})):null}); }
+    const here=C0.here?(C0.here.town||"GPSの位置"):"";
+    const data={作った時刻:`${pad(h0)}:${pad(now.getMinutes())}`,曜日の種類:C0.dtNow==="hol"?"土日祝":"平日",天気:C0.wxNow?NAV_WX[C0.wxNow]:"不明",現在地:here||"不明",
+      時間ごとの1乗務あたり売上:C0.hours.map(o=>({時:o.h,円:o.yen,回:o.n})),時間ごと:H,データ:`日報${Object.keys(reports).filter(byName).length}乗務・${C0.total}乗車`};
+    const r=await sample(`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータは、この乗務員自身の過去の日報から計算した数字と、今日のイベント・羽田空港の到着便です。
+これから6時間について、1時間ごとの動き方を作ってください。乗務員は運転の合間に、その時間になったら別のアプリで読みます（現在地は作った時点のもの）。
+必ず次の形のJSONだけを返してください（前後に文章を付けない）：
+{"summary":"今日のこれからの方針を一言（40字以内）","hours":[{"h":${h0},"text":"その1時間の動き方（「・」の箇条書き2〜3行、合わせて110字以内。どこへ行くか・理由の数字・次の動き）"}, …全部で6個、h は ${H.map(x=>x.時).join("・")}]}
+・データにないことは推測と分かるように。回数が少ない数字は「参考程度」。安全運転と法令順守に反することは勧めない。
+
+データ：
+${JSON.stringify(data)}`,{modelTier:"default"});
+    const t=String((r&&r.text)||""), m=t.match(/\{[\s\S]*\}/); const j=JSON.parse(m?m[0]:t);
+    if(!j||!Array.isArray(j.hours)||!j.hours.length) throw new Error("bad");
+    navPlanSet({at:new Date().toISOString(), h0, from:"マッキー版", here, summary:String(j.summary||"").slice(0,80),
+      hours:j.hours.slice(0,6).map(x=>({h:((+x.h)%24+24)%24, text:String(x.text||"").slice(0,260)}))});
+    try{ if(typeof prefsTouch==="function") prefsTouch(); }catch(e){}
+    autoSync(true,true); toast("🤖 これから6時間の作戦を作って、GitHub版へ送りました");
+  }catch(e){} finally{ navPlanBusy=false; }
+}
+if(!IS_PAGES){ setTimeout(()=>navPlanMake(false), 15000); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") setTimeout(()=>navPlanMake(false), 8000); }); }
+
 /* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
 function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
 function shiftSet(o){ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
@@ -5178,7 +5229,7 @@ function omakaseSheet(){
       <label class="f">帰庫<input type="time" id="omRet" value="${esc(sh.ret)}"></label>
       <label class="f" style="grid-column:1/-1">これから取る休憩（分）<input type="number" inputmode="numeric" id="omBrk" value="${esc(M.brk??60)}"></label></div>
     `,
-    [{label:"🧮 解析する",keep:true,fn:()=>omkRun(false)},{label:IS_PAGES?"🤖 マッキーに聞く（現在地を送ってマッキー版へ）":"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
+    [{label:"🧮 解析する",keep:true,fn:()=>omkRun(false)},{label:sample?"🤖 AIに作戦を聞く":"🤖 マッキーの作戦（作り置き）",cls:"sub",keep:true,fn:()=>omkRun(true)},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"🎯 時間・単価で狙う",cls:"sub",fn:aimSheet},{label:"閉じる",cls:"ghost"}]);
 }
 async function omkRun(ai){
   if(!IS_PAGES) await locPull();
@@ -5187,7 +5238,7 @@ async function omkRun(ai){
   const C=omkCalc(cur,goal,brk);
   if(!C||C.left<=0){ toast(!C?"帰庫の時刻を入れてください":"帰庫の時刻を過ぎています。出庫・帰庫を確かめてください"); return; }
   // 解析の結果は、別のポップアップで出す
-  openSheet("📊 お任せの解析",`<div id="omOut"></div>`,[{label:IS_PAGES?"🤖 マッキーに聞く（現在地を送ってマッキー版へ）":"🤖 AIに作戦を聞く",cls:"sub",keep:true,fn:()=>omkAi()},{label:"✏ 入力を直す",cls:"sub",fn:omakaseSheet},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"閉じる",cls:"ghost"}]);
+  openSheet("📊 お任せの解析",`<div id="omOut"></div>`,[{label:sample?"🤖 AIに作戦を聞く":"🤖 マッキーの作戦（作り置き）",cls:"sub",keep:true,fn:()=>omkAi()},{label:"✏ 入力を直す",cls:"sub",fn:omakaseSheet},{label:"🧭 これから90分の詳しい分析",cls:"sub",fn:navSheet},{label:"閉じる",cls:"ghost"}]);
   const out=$("#omOut");
   const gap=C.exp-C.need, ok=gap>=0;
   const A=aimCalc(); const prevF=mp.aimF; if(!ok){ mp.aimF="high"; } const H=ok?A.areas:aimCalc().areas; mp.aimF=prevF;
@@ -5211,7 +5262,7 @@ async function omkRun(ai){
 }
 async function omkAi(){
   const X=omkAi.ctx; if(!X) return; const {C,cur,goal,brk,top,BS}=X;
-  const box=$("#omAi"); if(!sample){ closeSheet(); verMove("cl","AIの作戦"); return; }
+  const box=$("#omAi"); if(!sample){ if(box){ box.innerHTML=navPlanHtml(); box.scrollIntoView({behavior:"smooth",block:"nearest"}); } return; }
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   const data={今:hm(new Date().getHours()*60+new Date().getMinutes()),曜日の種類:C.dtNow==="hol"?"土日祝":"平日",今の売上:cur,目標:goal,あと:C.need,残り時間分:C.left,休憩予定分:brk,必要な1時間あたり:C.perH,いつもの残りの見込み:C.exp,
     時間ごと:C.hrs.map(o=>({時:o.h,いつもの売上:Math.round(o.yen),回数:+o.n.toFixed(1),休憩を入れる分:o.brk?Math.round(o.brk):undefined})),
