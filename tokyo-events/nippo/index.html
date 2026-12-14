@@ -614,7 +614,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">右の縦のバーか、上のスライダーを左右にずらすと、6時間先まで見られます。</div>
     </div>
     <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
-    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。乗せた時刻が近づくほど赤く濃くなり、その時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。イベント名をタップすると詳細が出ます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
+    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。丸の色は平均単価です（今日と同じ曜日の種類・同じ天気の日を重く数える）：〜5千円は青、〜1万円は緑、〜2万円未満は赤、2万円以上は黄。乗せた回数が多いほど明るくなります。乗せた時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。吹き出しをタップすると大きく出て、もう一度タップで閉じます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
     <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町です。丁目の位置から「いちばん近い町」で区切っているので重なりません。色は「色：回数／単価 ▾」で、回数か平均料金で分けます（濃い青→青→水色→緑→黄色の順に多い・高い）。拡大すると町の名前が出ます。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
     <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
   </section>
@@ -4115,13 +4115,23 @@ function bizT(){ return (bizNow().min + (+mp.bizS||0)) % 1440; }
 const bizDelta = (m,T) => ((m-T)%1440+1440)%1440;
 function bizHits(T){
   T = T ?? bizT();
-  const out=[];
+  const out=[], dtNow=navDayType(bizToday()), wxNow=navNowWx();
   for(const s of mp.bizList||[]){
     const v=geo[s.a]; if(!v) continue;
     const h=s.rides.map(r=>({...r, dl:bizDelta(r.m,T)})).filter(r=>r.dl<=60).sort((p,q)=>p.dl-q.dl);
-    out.push({...s, p:prj(v[0],v[1]), h, r:h.length?1-h[0].dl/60:0});
+    // 単価：今日と同じ曜日の種類・同じ天気の乗車を重く数えた平均（税込）
+    let sw=0, sf=0; for(const o of h){ const f=+o.x.fare||0; if(!f) continue; const ch=calHour(reports[o.d]||{},o.x.on), cd=ch?ch.date:o.d, wx=ch?wxCond(wxAt(ch.date,ch.h)):null;
+      const w=(navDayType(cd)===dtNow?1:0.5)*(wxNow&&wx?(wx===wxNow?1:0.35):0.8); sw+=w; sf+=f*w; }
+    out.push({...s, p:prj(v[0],v[1]), h, r:h.length?1-h[0].dl/60:0, avg:sw?Math.round(sf/sw):null});
   }
   return out;
+}
+// 単価で色分け：〜5千円 青／〜1万円 緑／〜2万円未満 赤／2万円以上 黄。乗せた回数が多いほど明るく
+const BIZ_FARE=[[5000,[37,99,235],"青"],[10000,[22,163,74],"緑"],[19999,[220,38,38],"赤"],[Infinity,[234,179,8],"黄"]];
+function bizFareCol(avg,n){
+  const base=(BIZ_FARE.find(t=>(avg||0)<=t[0])||BIZ_FARE[0])[1], k=Math.min(1,Math.max(0,((n||1)-1)/4));
+  const dark=base.map(c=>Math.round(c*0.62+40*0.38)), bright=base.map(c=>Math.round(c+(255-c)*0.28));
+  return `rgb(${dark.map((c,i)=>Math.round(c+(bright[i]-c)*k)).join(",")})`;
 }
 // 1時間前は薄い赤、乗せた時刻ちょうどで濃い赤
 function bizColor(r){
@@ -4150,10 +4160,10 @@ function drawBiz(g,u){
   for(const s of all) if(!s.h.length) g+=`<circle cx="${s.p[0]}" cy="${s.p[1]}" r="${u*0.55}" fill="var(--mapward)" opacity=".7" pointer-events="none"/>`;
   const on=all.filter(s=>s.h.length).sort((a,b)=>a.r-b.r||a.h.length-b.h.length);
   for(const s of on){
-    const n=s.h.length, R=u*(2.8+Math.min(2.4,(n-1)*0.5)), sel=mp.bizSel===s.a, col=bizColor(s.r);
+    const n=s.h.length, R=u*(2.8+Math.min(2.4,(n-1)*0.5)), sel=mp.bizSel===s.a, col=bizFareCol(s.avg,n), k=Math.min(1,(n-1)/4);
     g+=`<g data-spot="${esc(s.a)}"><circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R*1.9}" fill="transparent" data-spot="${esc(s.a)}"/>
-      <circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R}" fill="${col}" fill-opacity="${0.55+0.45*s.r}" stroke="${sel?"var(--ink)":"var(--mapbg)"}" stroke-width="${u*(sel?0.6:0.35)}" data-spot="${esc(s.a)}"/>
-      <text x="${s.p[0]}" y="${s.p[1]+R*0.38}" font-size="${R*1.05}" font-weight="800" text-anchor="middle" fill="${s.r>0.45?"#fff":"#7a1410"}" pointer-events="none">${n}</text></g>`;
+      <circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R}" fill="${col}" fill-opacity="${0.72+0.28*k}" stroke="${sel?"var(--ink)":"var(--mapbg)"}" stroke-width="${u*(sel?0.6:0.35)}" data-spot="${esc(s.a)}"/>
+      <text x="${s.p[0]}" y="${s.p[1]+R*0.38}" font-size="${R*1.05}" font-weight="800" text-anchor="middle" fill="${(s.avg||0)>19999&&k>0.3?"#3a2a00":"#fff"}" pointer-events="none">${n}</text></g>`;
   }
   // ピックアップイベント：区ごとに吹き出しでイベント名（3時間以内に終わるもの）。名前をタップで詳細
   if(mp.bizEvOn!==false){
@@ -4201,7 +4211,8 @@ function bizInfo(){
   const pl=G.pos?gpsPlace():null;
   let h=(G.on&&GPS_OK)?`<div class="gpsnow">🚕 <b>いま：</b>${G.pos?(pl?esc(pl.name)+`<small class="muted">（記録の住所から約${Math.round(pl.d*1000)}m）</small>`:"近くに記録の住所がありません"):"現在地をさがしています…"}${G.pos&&G.acc?`<small class="muted">・精度約${Math.round(G.acc)}m</small>`:""}</div>`:GPS_OK?`<div class="gpsnow muted">🚕 地図の「📍」を押すと、今いる場所に車のマークが出ます。</div>`:"";
   h+=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
-   <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>`;
+   <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>
+   <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:calc(12px*var(--fs,1));margin:0 0 6px">${BIZ_FARE.map((t,i)=>`<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgb(${t[1].join(",")});vertical-align:-1px;margin-right:3px"></span>${["〜5千円","〜1万円","〜2万円未満","2万円以上"][i]}</span>`).join("")}<span class="muted">平均単価（今日の曜日・${NAV_WX[navNowWx()]||"天気"}を重く）・回数が多いほど明るい</span></div>`;
   if(!ds.length) h+=`<div class="muted">この期間・曜日の日報がありません。上のボタンで年・月・曜日・祝日を変えてください。</div>`;
   else if(!hits.length) h+=`<div class="muted">この時間帯に乗せた記録はありません。下のスライダーでも先の時刻が見られます。</div>`;
   const sel=hits.find(s=>s.a===mp.bizSel);
@@ -4223,7 +4234,7 @@ function bizInfo(){
   if(hits.length && G.pos) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${near?"近い順（現在地から）":"回数順"} ▼</button></div>`;
   if(hits.length){
     h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
-     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizColor(s.r)};margin-right:5px"></span>${esc(s.a)}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
+     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizFareCol(s.avg,s.h.length)};margin-right:5px"></span>${esc(s.a)}${s.avg?`<small class="muted"> 平均${yen(s.avg)}円</small>`:""}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
   }
   box.innerHTML=h;
   const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順","",[
