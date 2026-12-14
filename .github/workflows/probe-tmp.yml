@@ -1,0 +1,38 @@
+name: probe-tmp (temporary)
+on:
+  push:
+    branches: [probe-sources-1214]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Raw pages
+        run: |
+          mkdir -p probe
+          UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1"
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep1.html -w "%{http_code} ep1\n" "https://eplus.jp/sf/venue/1400290/events" || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep2.html -w "%{http_code} ep2\n" "https://eplus.jp/sf/venue/1400290/events/p2" || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/ep3.html -w "%{http_code} ep3\n" "https://eplus.jp/sf/venue/1400290/events?page=2" || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb.html -w "%{http_code} wb\n" "https://www.tokyo-park.or.jp/water/waterbus/event/" || true
+          curl -sL -A "$UA" -H "Accept-Language: ja" -o probe/wb17.html -w "%{http_code} wb17\n" "https://www.tokyo-park.or.jp/water/waterbus/event/waterbus_event_17.html" || true
+          curl -s "https://eplus.jp/robots.txt" -o probe/eplus_robots.txt || true
+          ls -la probe
+      - name: Only
+        env:
+          ONLY: yakata,boat
+        run: python scripts/tokyo_events.py | tail -40
+      - name: Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git checkout -b probe-out-1214
+          git add -f probe
+          git commit -m "probe output"
+          git push -f origin probe-out-1214
