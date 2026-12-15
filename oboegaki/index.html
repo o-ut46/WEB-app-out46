@@ -152,7 +152,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.3<span>2026.12.15</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.4<span>2026.12.15</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -161,6 +161,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.4（2026.12.15）文字の読み取りを改善（写真を白黒・くっきりにしてから読む、文字が出ないときは読み方を変えて読み直す、iPhoneの写真の開き方を追加）</li>
     <li>Ver.4.3（2026.12.15）メモに「🔍 読み取り」を追加。写真・PDFから文字を読み取り、その場で直して、新しいメモに書き出す／今あるメモに足すことができるように</li>
     <li>Ver.4.2（2026.12.12）Macなどのマウス操作に対応（押せる所のカーソル表示、横に流れる列のホイール・ドラッグ操作）</li>
     <li>Ver.4.1（2026.12.01）パート分けに「📥 使える曲と取り込み方」を追加</li>
@@ -471,7 +472,24 @@ async function getWorker(lang){
  try{await tessWorker.setParameters({tessedit_pageseg_mode:lang==="jpn_vert"?"5":"3",preserve_interword_spaces:"1"})}catch(e){}
  return tessWorker}
 async function getPdfjs(){if(pdfjsLib)return pdfjsLib;pdfjsLib=await import(PDFJS_BASE+"legacy/build/pdf.min.mjs");pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"legacy/build/pdf.worker.min.mjs";return pdfjsLib}
-function fileToCanvas(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var mx=2400,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,mx/Math.max(w,h));var c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error("この画像は開けませんでした（"+f.name+"）"))};im.src=u})}
+function loadImg(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){res({src:im,w:im.naturalWidth,h:im.naturalHeight,done:function(){URL.revokeObjectURL(u)}})};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error("この画像は開けませんでした（"+f.name+"）。JPEGかPNGの写真でお試しください"))};im.src=u})}
+async function fileToCanvas(f){var I;
+ try{I=await loadImg(f)}catch(e){if(!window.createImageBitmap)throw e;var bm=await createImageBitmap(f,{imageOrientation:"from-image"});I={src:bm,w:bm.width,h:bm.height,done:function(){try{bm.close()}catch(_){}}}}
+ var mx=2200,k=Math.min(1,mx/Math.max(I.w,I.h)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(I.w*k));c.height=Math.max(1,Math.round(I.h*k));
+ var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(I.src,0,0,c.width,c.height);I.done();
+ /* 白黒にして、明るさの幅を広げる（写真の影や薄い文字を読みやすく） */
+ try{var d=g.getImageData(0,0,c.width,c.height),a=d.data,hist=new Uint32Array(256),n=a.length/4;
+  for(var i=0;i<a.length;i+=4){var y=(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0;a[i]=y;hist[y]++}
+  var lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>n*.02)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>n*.02)break}
+  var sc=hi>lo+10?255/(hi-lo):1;for(var j=0;j<a.length;j+=4){var v=(a[j]-lo)*sc;v=v<0?0:v>255?255:v;a[j]=a[j+1]=a[j+2]=v;a[j+3]=255}
+  g.putImageData(d,0,0)}catch(e){}
+ return c}
+function canvasBlob(c){return new Promise(function(res){if(c.toBlob)c.toBlob(function(b){res(b||c)},"image/png");else res(c)})}
+/* 読み取り：文字が出なければ、読み方（ページの区切り方）を変えてもう一度 */
+async function recog(w,img,lang){var modes=lang==="jpn_vert"?["5","3"]:["3","6","11"],best="";
+ for(var i=0;i<modes.length;i++){try{await w.setParameters({tessedit_pageseg_mode:modes[i]})}catch(e){}
+  var r=await w.recognize(img);var t=(r&&r.data&&r.data.text)||"";if(t.replace(/\s/g,"").length>best.replace(/\s/g,"").length)best=t;if(best.replace(/\s/g,"").length>=4)break}
+ return best}
 /* 日本語の文字と文字の間に入ってしまう空白を取り、空行を整える */
 function tidyText(t){var J="　-ヿ㐀-鿿豈-﫿＀-￯";var re=new RegExp("(["+J+"])[ \\t]+(?=["+J+"])","g");
  for(var i=0;i<3;i++)t=t.replace(re,"$1");return t.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()}
@@ -493,16 +511,16 @@ async function ocrRun(){
      var c=document.createElement("canvas");c.width=Math.round(v2.width);c.height=Math.round(v2.height);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
      await pg.render({canvasContext:g,viewport:v2}).promise;
      O.base=(p-1)/pages;O.span=1/pages;O.label="読み取り中… "+p+"/"+pages+"ページ"+head;
-     var w=await getWorker(st.lang),r=await w.recognize(c);pt.push(r.data.text||"")}
+     var w=await getWorker(st.lang);pt.push(await recog(w,await canvasBlob(c),st.lang))}
     if(doc.numPages>30)pt.push("（31ページ目以降は読み取っていません）");
     out.push(pt.join("\n\n"))}
    else{oSet(0,"画像を準備中…"+head);var cv=await fileToCanvas(f);O.base=0;O.span=1;O.label="読み取り中…"+head;
-    var w2=await getWorker(st.lang),r2=await w2.recognize(cv,{rotateAuto:true});out.push(r2.data.text||"")}}
+    var w2=await getWorker(st.lang);out.push(await recog(w2,await canvasBlob(cv),st.lang))}}
   var txt2=tidyText(out.join("\n\n――――\n\n"));
-  if(!txt2)toast("文字が見つかりませんでした");
+  if(!txt2){O.err="文字が見つかりませんでした。文字が画面いっぱいに大きく、まっすぐ・明るく写るように撮り直してみてください。縦書きなら「文字の種類」を縦書きにしてください。";}
   else{st.text=(st.text.trim()?st.text.replace(/\s+$/,"")+"\n\n":"")+txt2;save();toast("読み取りました")}
   O.files=[]}
- catch(e){if(String(e&&e.message)!=="cancel")O.err=(e&&e.message)||String(e);else toast("中止しました")}
+ catch(e){var em=(e&&e.message)||String(e);if(em!=="cancel"){O.err=em;console.error(e)}else toast("中止しました")}
  O.busy=false;render()}
 function ocrToMemo(){var st=ocrState(),b=($("#ocText")||{}).value;if(b!=null)st.text=b;if(!st.text.trim()){toast("書き出す文字がありません");return}
  var first=st.text.trim().split("\n")[0].slice(0,30);
