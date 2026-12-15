@@ -692,6 +692,8 @@ $("#tab-read").onclick = () => { show(draft ? "review" : "read"); try{ openSetti
 $("#tab-list").onclick = () => { renderList(); show("list"); };
 $("#tab-map").onclick = () => { show("map"); openMap(); };
 $("#tab-ev").onclick = () => { show("ev"); evOpen(); };
+// 原則：タップで開くリストは、タップで畳める（説明の中身をタップしても閉じる。リンク・ボタン・入力は除く）
+document.addEventListener("click",e=>{ const d=e.target.closest("details.tlife[open],details.mhelp[open]"); if(!d||e.target.closest("summary,a,button,input,select,textarea,label")) return; d.open=false; });
 $("#tab-hnd").onclick = () => { show("hnd"); hndOpen(); };
 $("#tab-trn").onclick = () => { show("trn"); trnOpen(); };
 // 画面を左右にスワイプして「読み取り・一覧・地図・イベント」を行き来する
@@ -3247,9 +3249,9 @@ $("#mapIn").onclick=()=>zoom(0.7); $("#mapOut").onclick=()=>zoom(1/0.7);
     if(!moved && mp.mode==="biz" && downEv){ const k=downEv, pe=k.startsWith("pe:")?+k.slice(3):null, w=k.startsWith("bw:")||k.startsWith("pk:")?k.slice(3):((mp.bizPk||[])[pe]||{}).w;
       if(pe!=null){ mp.bizEvSel=k; drawMap(); bizInfo(); } bizEvPop(w, pe); downEv=null; return; }
     if(!moved){ const P=$("#bizEvPop"); if(P&&!P.hidden){ P.hidden=true; downSpot=downTown=null; downNo=null; return; } }
-    if(!moved && mp.mode==="biz" && downSpot){ mp.bizSel=downSpot; drawMap(); bizInfo(); downSpot=null; return; }
-    if(!moved && mp.mode==="ana" && downTown){ mp.anaSel=downTown; mp.destQ=""; anaInfo(); destShow(); downTown=null; return; }
-    if(!moved && downNo!=null && downNo!==""){ mp.sel=+downNo; stopPlay(); drawMap(); } downNo=null; };
+    if(!moved && mp.mode==="biz" && downSpot){ mp.bizSel=mp.bizSel===downSpot?null:downSpot; drawMap(); bizInfo(); downSpot=null; return; }
+    if(!moved && mp.mode==="ana" && downTown){ mp.anaSel=mp.anaSel===downTown?null:downTown; mp.destQ=""; anaInfo(); destShow(); downTown=null; return; }
+    if(!moved && downNo!=null && downNo!==""){ mp.sel=mp.sel===+downNo?null:+downNo; stopPlay(); drawMap(); } downNo=null; };
   svg.addEventListener("pointerup",up); svg.addEventListener("pointercancel",up);
   svg.addEventListener("wheel",e=>{ e.preventDefault(); const [cx,cy]=toSvg(e.clientX,e.clientY); zoom(e.deltaY>0?1.15:1/1.15,cx,cy); },{passive:false});
 })();
@@ -4258,7 +4260,7 @@ function bizInfo(){
     {label:"回数の多い順",cls:mp.bizSort!=="near"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort","count");}catch(e){} bizInfo(); }},
     {label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort","near");}catch(e){} bizInfo(); }},
     {label:"やめる",cls:"ghost"}]);
-  box.querySelectorAll("[data-bspot]").forEach(tr=>tr.onclick=()=>{ mp.bizSel=tr.dataset.bspot; const s=(mp.bizHit||[]).find(o=>o.a===mp.bizSel); if(s&&mp.vb){ mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; } drawMap(); bizInfo(); });
+  box.querySelectorAll("[data-bspot]").forEach(tr=>tr.onclick=()=>{ mp.bizSel=mp.bizSel===tr.dataset.bspot?null:tr.dataset.bspot; const s=(mp.bizHit||[]).find(o=>o.a===mp.bizSel); if(s&&mp.vb){ mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; } drawMap(); bizInfo(); });
 }
 function bizClock(){
   const {t}=bizNow(), T=bizT(), S=+mp.bizS||0;
