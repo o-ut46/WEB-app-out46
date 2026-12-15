@@ -2578,9 +2578,12 @@ async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==
   try{ await col().doc("_prefs").set({...prefsObj(), updatedAt:new Date().toISOString()}); }catch(e){} }
 // 保存してあった設定を戻す（保存先の変更だけは戻さない）
 function prefsApply(P){ if(!P||typeof P!=="object") return false;
-  if(P.settings&&typeof P.settings==="object"){ const keep=settings.store; Object.assign(settings,P.settings); settings.store=keep; try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
+  if(P.settings&&typeof P.settings==="object"){ const keep=settings.store, myShift=settings.shift; Object.assign(settings,P.settings); settings.store=keep;
+    if(myShift&&(myShift.at||"")>((P.settings.shift||{}).at||"")) settings.shift=myShift; /* シフト月は新しい方 */
+    try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{
     if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
+    else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); const na=(n&&n.at)||"", ma=(m&&m.at)||"", nd=Object.keys((n&&n.days)||{}).length, md=Object.keys((m&&m.days)||{}).length; if(!m||na>ma||(!na&&!ma&&nd>=md)) localStorage.setItem(k,v); } /* 出番も新しい方 */
     else localStorage.setItem(k,v); }catch(e){}
   try{ const v=JSON.parse((P.ls||{})["out-nippo-agg2"]||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
@@ -2854,7 +2857,7 @@ function rkEditSheet(x){
         rkYear=+from.slice(0,4); closeSheet(); toast(`${name}（${mdS(from)}〜${mdS(to)}）にしました`); openSettings(); }},
      {label:"やめる",cls:"ghost",fn:openSettings}]);
 }
-function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o}; saveSettings();
+function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o, at:new Date().toISOString()}; saveSettings();
   if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function"){ fButtons(); drawMap(); if(mp.mode==="biz") bizInfo(); updateMapLink(); } }
 function shiftAddSheet(){
   const ym=ymAdd(ymNow(),1), [a,b]=shiftRange(ym);
@@ -5197,7 +5200,7 @@ if(!IS_PAGES){ setTimeout(()=>navPlanMake(false), 15000); document.addEventListe
 
 /* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
 function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
-function shiftSet(o){ /* days は丸ごと置きかえる */ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
+function shiftSet(o){ /* days は丸ごと置きかえる。at＝最後に変えた時刻（同期で古いシフトに戻らないように） */ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o,{at:new Date().toISOString()}))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
 /* ---------- 📚 タクライフまとめ（売上を上げることにつながる話だけ。出典つき） ---------- */
 const TAKU_LIFE=[
  ["駅待ちより「流し」を重視する","ターミナル駅の乗り場は確実に乗せられる一方、待ち時間が長く、最寄り駅から自宅までの短距離になりやすい。用事のあった場所から自宅へ帰る流しのお客は長距離になりやすい。時間帯とエリアを意識して流すと、長距離のお客に当たる確率を上げられる。","くるまのニュース","https://kuruma-news.jp/post/553103/2"],
@@ -5231,8 +5234,8 @@ function shiftDay(d){ d=d||bizToday(); const g=shiftGet(), x=shiftDays()[d]; ret
 function shiftMonthStat(ym){ const n=Object.keys(shiftDays()).filter(d=>d.slice(0,7)===ym).length; return n?`${+ym.slice(5)}月 ${n}出番`:`${+ym.slice(5)}月 まだ`; }
 function shiftTypeSheet(){
   const g=shiftGet();
-  openSheet("勤務の形",`<div class="muted" style="line-height:1.6;margin-bottom:8px">選ぶと、基本の時間もその形のよくある時間に変わります（あとで直せます）。隔日勤務は2日で1出番です。</div>`,
-    [...Object.keys(SH_TYPE).map(k=>({label:SH_TYPE[k],cls:g.type===k?"":"sub",fn:()=>{ shiftSet({type:k,dep:SH_DEF[k][0],ret:SH_DEF[k][1]}); toast(`${SH_TYPE[k]}にしました（基本 ${SH_DEF[k][0]}〜${SH_DEF[k][1]}）`); try{ openSettings(); }catch(e){} }})),{label:"やめる",cls:"ghost"}]);
+  openSheet("勤務の形",`<div class="muted" style="line-height:1.6;margin-bottom:8px">選んでも、基本の時間や入れた出番は変わりません。隔日勤務は2日で1出番です。</div>`,
+    [...Object.keys(SH_TYPE).map(k=>({label:SH_TYPE[k],cls:g.type===k?"":"sub",fn:()=>{ shiftSet({type:k}); toast(`${SH_TYPE[k]}にしました（基本の時間・入れた出番はそのまま）`); try{ openSettings(); }catch(e){} }})),{label:"やめる",cls:"ghost"}]);
 }
 function shiftCal(ym){
   ym=ym||ymCal(); const g=shiftGet(), D=shiftDays(), kaku=g.type==="kaku";
