@@ -653,6 +653,8 @@ let reports = {};          // date -> report
 let draft = null;          // 確認中のデータ
 let ctl = null;
 const WD = ["日","月","火","水","木","金","土"];
+// 高い料金の乗車：営業回数のうち、この金額以上だった割合（集計）
+const FARE_HI=[5000,10000,15000,20000];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen = n => (Number(n)||0).toLocaleString("ja-JP");
@@ -1569,7 +1571,7 @@ function wxLine(r){
 function weekStart(date){ const [y,m,d]=date.split("-").map(Number); const t=new Date(y,m-1,d); t.setDate(t.getDate()-t.getDay()); return iso(t); }
 function jpDate(date,withW){ const [y,m,d]=date.split("-").map(Number); return `${m}月${d}日${withW?`(${WD[new Date(y,m-1,d).getDay()]})`:""}`; }
 function stats(dates){
-  const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0,
+  const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0, hi:FARE_HI.map(()=>0),
     band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:9},()=>({fare:0,days:0,count:0,dist:0,dd:0})),
     hrR:Array.from({length:24},()=>({fare:0,count:0})), wdR:Array.from({length:9},()=>({fare:0,count:0}))};
   for(const d of dates){
@@ -1580,6 +1582,7 @@ function stats(dates){
     if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=s.fare; st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
     for(const x of r.rides||[]){
       const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
+      { const fv=+x.fare||0; FARE_HI.forEach((t,i)=>{ if(fv>=t) st.hi[i]++; }); }
       if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=x.fare||0; st.hr[h].count++; }
       if((c=>c&&wxAt(c.date,c.h))(calHour(r,x.on))){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; st.wdR[wi].fare+=x.fare||0; st.wdR[wi].count++; if(m0!=null){ const h=Math.floor(m0/60)%24; st.hrR[h].fare+=x.fare||0; st.hrR[h].count++; } } else { st.dryRides++; st.dryFare+=x.fare||0; } }
     }
@@ -1924,6 +1927,7 @@ function statRows(){
   return [
     ["乗務日数",s=>`${s.days}日`],["売上合計",s=>man(s.fare)],["1乗務あたり",s=>man(s.days?Math.round(s.fare/s.days):0)],
     ["営業回数",s=>`${s.count}回`],["平均単価",s=>`${yen(s.count?Math.round(s.fare/s.count):0)}円`],
+    ...FARE_HI.map((t,i)=>[`${yen(t)}円以上の確率`,s=>s.count&&s.hi?`${Math.round(s.hi[i]/s.count*1000)/10}%（${s.hi[i]}回）`:"—"]),
     ["1時間あたり",s=>s.work?`${yen(Math.round(s.fare/(s.work/60)))}円`:"—"],["営業km",s=>`${s.km}km`],["走行距離",s=>s.distDays?`${s.dist}km`+(s.distDays<s.days?`（${s.distDays}日分）`:""):"—"],
     ["実車率（営業km÷走行）",s=>s.dist?`${Math.round(s.distKm/s.dist*1000)/10}%`:"—"],
     ["走行1kmあたり売上",s=>s.dist?`${yen(Math.round(s.distFare/s.dist))}円`:"—"],
