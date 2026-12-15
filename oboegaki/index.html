@@ -464,7 +464,7 @@ async function getWorker(lang){
  if(tessWorker&&tessLang===lang)return tessWorker;
  if(tessWorker){try{await tessWorker.terminate()}catch(e){}tessWorker=null}
  oSet(0,"読み取りの準備中…（初回は文字のデータをダウンロードします）");
- tessWorker=await Tesseract.createWorker(lang,1,{logger:function(m){
+ tessWorker=await Tesseract.createWorker(lang,1,{errorHandler:function(e){console.error(e);O.err="読み取りの部品でエラー："+e},logger:function(m){
   if(m.status==="recognizing text")oSet(O.base+(m.progress||0)*O.span,O.label);
   else if(/loading|initializ/.test(m.status||""))oSet(m.progress||0,"読み取りの準備中…（"+Math.round((m.progress||0)*100)+"%）")}});
  tessLang=lang;
@@ -549,6 +549,8 @@ function rOcr(v){
  $("#ocTidy").onclick=function(){ta.value=tidyText(ta.value);st.text=ta.value;save();toast("整えました")};
  $("#ocClr").onclick=function(){if(!ta.value.trim())return;confirmBox("読み取った文字を消しますか？","消す",function(){st.text="";save();render()})}}
 
+/* 動作確認用：?ocrtest=1 を付けて開くと、見本の画像を読み取って結果と経過を表示する */
+if(/[?&]ocrtest=1/.test(location.search))setTimeout(async function(){try{var r=await fetch("ocr-test.jpg");var b=await r.blob();O.files=[new File([b],"ocr-test.jpg",{type:"image/jpeg"})];setTab("ocr");await ocrRun();document.title="OCRTEST:"+(O.err?"ERR "+O.err:"OK "+ocrState().text.slice(-60))}catch(e){document.title="OCRTEST:EXC "+e}},500);
 /* ================= パート分け再生 ================= */
 /* AI: Meta HTDemucs（MIT）を demucs-web（MIT, timcsy）の ONNX 版で、ONNX Runtime Web を使ってこの端末の中だけで動かす */
 var ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.all.mjs";
