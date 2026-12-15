@@ -437,7 +437,9 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
 .fsrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fsrow .btn{padding:10px 4px}
 .month{flex-wrap:wrap;gap:2px 10px}.month b{white-space:nowrap}
 .analeg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:calc(12px*var(--fs,1));margin:6px 0 2px}.analeg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.setcat{border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--field);overflow:hidden}
+.setcat{border:1px solid var(--line);border-radius:12px;margin:6px 0;background:var(--field);overflow:clip}
+.setcat[open]>summary{position:sticky;top:0;z-index:6;background:var(--field)}
+.setcat .scx{display:block;width:100%;margin:10px 0 2px;padding:9px;border:0;border-top:1px solid var(--line);background:none;color:var(--sub);font-weight:800;font-size:calc(13px*var(--fs,1));cursor:pointer}
 .setcat>summary{display:flex;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;list-style:none;font-weight:800;font-size:calc(14px*var(--fs,1))}
 .setcat>summary::-webkit-details-marker{display:none}
 .setcat>summary::before{content:"▸";color:var(--sub);transition:transform .15s}
@@ -2803,9 +2805,14 @@ function setFold(box){
       const st=setStat(t);
       d.innerHTML=`<summary><span class="sct">${esc(t)}</span>${st?`<span class="scs">${esc(st)}</span>`:""}</summary><div class="scb"></div>`;
       d.addEventListener("toggle",()=>{ d.open?setOpen.add(t):setOpen.delete(t); });
+      // 見出しをタップするたびに開く⇄閉じる（携帯でも確実に）
+      d.querySelector("summary").addEventListener("click",e=>{ e.preventDefault(); d.open=!d.open; if(!d.open){ const r=d.getBoundingClientRect(); if(r.top<0) d.scrollIntoView({block:"start"}); } });
       box.appendChild(d); cur=d.querySelector(".scb"); continue; }
     if(cur) cur.appendChild(n); else box.appendChild(n);
   }
+  // 開いた中身の下にも「閉じる」
+  box.querySelectorAll("details.setcat").forEach(d=>{ const b=document.createElement("button"); b.type="button"; b.className="scx"; b.textContent="▲ 閉じる";
+    b.onclick=()=>{ d.open=false; const r=d.getBoundingClientRect(); if(r.top<0) d.scrollIntoView({block:"start"}); }; d.querySelector(".scb").appendChild(b); });
 }
 function shiftHtml(){
   const e=shiftEnd(), ex=[...shiftEx()].sort((a,b)=>a.ym.localeCompare(b.ym)), now=ymNow();
