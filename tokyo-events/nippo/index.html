@@ -2660,8 +2660,9 @@ function openSettings(){
     <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
     ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
     <h3>📅 シフト（出番）</h3>
-    <div class="setrow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>勤務の形</span><button class="btn sub" id="shType" style="padding:6px 12px">${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button></div>
-    <div class="setrow" style="display:flex;gap:8px;margin-top:6px"><button class="btn sub" id="shDep" style="flex:1">基本の出庫 ${esc(shiftGet().dep)} ▾</button><button class="btn sub" id="shRet" style="flex:1">基本の帰庫 ${esc(shiftGet().ret)} ▾</button></div>
+    <button class="btn sub block" id="shType">勤務の形：${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button>
+    <button class="btn sub block" id="shDep" style="margin-top:6px">基本の出庫：${esc(shiftGet().dep)} ▾</button>
+    <button class="btn sub block" id="shRet" style="margin-top:6px">基本の帰庫：${esc(shiftGet().ret)} ▾</button>
     <button class="btn sub block" id="shCal" style="margin-top:6px">📅 月のシフトを入れる（${esc(shiftMonthStat(ymCal()))}）</button>
     <div class="muted" style="margin-top:4px;line-height:1.6">カレンダーで出番の日をタップして入れます。時間はふだん「基本」を使い、出番ごとに直せます。隔日勤務は2日で1出番（出番の翌日は「明け」）。「🎯 狙う」の「🤖 お任せ」は、今日の出番の時間で残りの営業時間を計算します。GitHub版とマッキー版で同期します。</div>
     <h3>📚 タクライフまとめ</h3>
