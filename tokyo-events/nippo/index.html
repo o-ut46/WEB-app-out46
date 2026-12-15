@@ -2659,7 +2659,7 @@ function openSettings(){
     ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
     <h3>📅 シフト（出番）</h3>
     <div class="setrow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>勤務の形</span><button class="btn sub" id="shType" style="padding:6px 12px">${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button></div>
-    <div class="setrow" style="display:flex;gap:8px;align-items:end;margin-top:6px"><label class="f" style="flex:1">基本の出庫<input type="time" id="shDep" value="${esc(shiftGet().dep)}"></label><label class="f" style="flex:1">基本の帰庫<input type="time" id="shRet" value="${esc(shiftGet().ret)}"></label></div>
+    <div class="setrow" style="display:flex;gap:8px;margin-top:6px"><button class="btn sub" id="shDep" style="flex:1">基本の出庫 ${esc(shiftGet().dep)} ▾</button><button class="btn sub" id="shRet" style="flex:1">基本の帰庫 ${esc(shiftGet().ret)} ▾</button></div>
     <button class="btn sub block" id="shCal" style="margin-top:6px">📅 月のシフトを入れる（${esc(shiftMonthStat(ymCal()))}）</button>
     <div class="muted" style="margin-top:4px;line-height:1.6">カレンダーで出番の日をタップして入れます。時間はふだん「基本」を使い、出番ごとに直せます。隔日勤務は2日で1出番（出番の翌日は「明け」）。「🎯 狙う」の「🤖 お任せ」は、今日の出番の時間で残りの営業時間を計算します。GitHub版とマッキー版で同期します。</div>
     <h3>📚 タクライフまとめ</h3>
@@ -2706,7 +2706,7 @@ function openSettings(){
   box.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{ settings.tier=b.dataset.tier; saveSettings(); toast(`読み取り：${TIERS[settings.tier]}`); openSettings(); });
   { const b=$("#invOpen"); if(b) b.onclick=()=>invSheet(); }
   { const b=$("#ktOpen"); if(b) b.onclick=()=>ktSheet(); }
-  { const sv=()=>shiftSet({dep:$("#shDep").value||"",ret:$("#shRet").value||""}); $("#shDep").onchange=sv; $("#shRet").onchange=sv; $("#shType").onclick=()=>shiftTypeSheet(); $("#shCal").onclick=()=>shiftCal(ymCal()); }
+  { const pk=(k,lb)=>()=>timePick(lb,shiftGet()[k],v=>{ if(v) shiftSet({[k]:v}); try{ openSettings(); }catch(e){} }); $("#shDep").onclick=pk("dep","基本の出庫"); $("#shRet").onclick=pk("ret","基本の帰庫"); $("#shType").onclick=()=>shiftTypeSheet(); $("#shCal").onclick=()=>shiftCal(ymCal()); }
   { const on=$("#locOn"), off=$("#locOff"); if(on) on.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"on"); }catch(e){} locPush(true); openSettings(); }; if(off) off.onclick=()=>{ try{ localStorage.setItem(LOC_SHARE,"off"); }catch(e){} openSettings(); };
     { const b=$("#locSet"); if(b) b.onclick=()=>{ const v=($("#locIn").value||"").trim(); if(!/^[A-Za-z0-9_-]{16,64}$/.test(v)){ toast("共有コードは16文字以上の英数字です"); return; } locSetCode(v); toast("共有コードをそろえました"); openSettings(); locPull(true).then(ok=>toast(ok?"GitHub版の現在地を読み取りました":"まだ現在地が届いていません（GitHub版でGPSをオンに）")); }; }
     { const b=$("#locNow"); if(b) b.onclick=async()=>{ if(!gps.pos){ toast("先に地図でGPSをオンにしてください"); return; } const ok=await locPush(true); toast(ok?"現在地を送りました":"送れませんでした："+(locSent.err||"")); openSettings(); }; }
@@ -5252,13 +5252,22 @@ function shiftFill(ym){
   shiftSet({days:o}); toast(`${mdJ(s)}から1日おきに入れました（休みの日はタップして外せます）`); shiftCal(ym);
 }
 function shiftDaySheet(d,ym){
-  const g=shiftGet(), x=shiftDays()[d]||{}, t=new Date(d+"T00:00:00");
-  openSheet(`${t.getMonth()+1}/${t.getDate()}(${WD[t.getDay()]}) の出番`,`<div style="display:flex;gap:8px;align-items:end"><label class="f" style="flex:1">出庫<input type="time" id="sdDep" value="${esc(x.dep||g.dep)}"></label><label class="f" style="flex:1">帰庫<input type="time" id="sdRet" value="${esc(x.ret||g.ret)}"></label></div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">基本（${esc(g.dep)}〜${esc(g.ret)}）と同じなら、そのままで大丈夫です。帰庫が出庫より早い時刻なら翌日の帰庫です。</div>`,
-    [{label:"この時間にする",fn:()=>{ const dp=$("#sdDep").value, rt=$("#sdRet").value, o={...shiftDays()}; o[d]={...(dp&&dp!==g.dep?{dep:dp}:{}),...(rt&&rt!==g.ret?{ret:rt}:{})}; shiftSet({days:o}); shiftCal(ym); },keep:true},
-     {label:"基本の時間に戻す",cls:"sub",keep:true,fn:()=>{ shiftSet({days:{...shiftDays(),[d]:{}}}); shiftCal(ym); }},
-     {label:"休みにする（出番を消す）",cls:"sub",keep:true,fn:()=>{ const o={...shiftDays()}; delete o[d]; shiftSet({days:o}); shiftCal(ym); }},
-     {label:"戻る",cls:"ghost",keep:true,fn:()=>shiftCal(ym)}]);
+  const g=shiftGet(), x=shiftDays()[d]||{}, t=new Date(d+"T00:00:00"), dep=x.dep||g.dep, ret=x.ret||g.ret, lb=`${t.getMonth()+1}/${t.getDate()}(${WD[t.getDay()]})`;
+  const put=(k,v)=>{ if(v){ const o={...shiftDays()}, y={...(o[d]||{})}; if(v===g[k]) delete y[k]; else y[k]=v; o[d]=y; shiftSet({days:o}); } shiftDaySheet(d,ym); };
+  openSheet(`${lb} の出番`,`<div class="muted" style="line-height:1.6">ボタンを押して時刻を選ぶと、すぐこの日に入ります。基本（${esc(g.dep)}〜${esc(g.ret)}）と同じなら、そのままで大丈夫です。帰庫が出庫より早い時刻なら翌日の帰庫です。</div>`,
+    [{label:`出庫 ${dep} ▾`,cls:x.dep?"":"sub",fn:()=>timePick(`${lb} 出庫`,dep,v=>put("dep",v))},
+     {label:`帰庫 ${ret} ▾`,cls:x.ret?"":"sub",fn:()=>timePick(`${lb} 帰庫`,ret,v=>put("ret",v))},
+     {label:"基本の時間に戻す",cls:"sub wide",keep:true,fn:()=>{ shiftSet({days:{...shiftDays(),[d]:{}}}); shiftDaySheet(d,ym); }},
+     {label:"休みにする（出番を消す）",cls:"sub wide",keep:true,fn:()=>{ const o={...shiftDays()}; delete o[d]; shiftSet({days:o}); shiftCal(ym); }},
+     {label:"カレンダーに戻る",cls:"ghost",keep:true,fn:()=>shiftCal(ym)}]);
+}
+/* 時刻はポップアップで選ぶ（携帯の時刻ピッカーやキーボードを使わない）：時 → 分 */
+function timePick(title, cur, done){
+  const [h0,m0]=String(cur||"").split(":").map(Number);
+  openSheet(`${title}：何時？`,`<div class="muted" style="margin-bottom:6px">今：${esc(cur||"未設定")}</div>`,
+    [...Array.from({length:24},(_,h)=>({label:String(h),cls:h===h0?"":"sub",fn:()=>
+      openSheet(`${title}：${h}時 何分？`,"",[...Array.from({length:12},(_,i)=>i*5).map(m=>({label:`${h}:${pad(m)}`,cls:h===h0&&m===m0?"":"sub",fn:()=>setTimeout(()=>done(`${pad(h)}:${pad(m)}`),60)})),{label:"戻る",cls:"ghost",keep:true,fn:()=>timePick(title,cur,done)}])})),
+     {label:"やめる",cls:"ghost",fn:()=>setTimeout(()=>done(null),60)}]);
 }
 function omkCalc(cur,goal,brk){
   const sh=shiftDay(), now=new Date(), T=now.getHours()*60+now.getMinutes();
