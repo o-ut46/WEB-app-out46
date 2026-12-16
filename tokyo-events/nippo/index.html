@@ -258,6 +258,20 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
 /* 🧭行きたい・🎯狙う・🤖お任せ を決めたときの地図のバナー（向かう地域。追加の情報は横に流して繰り返す。タップで大きく↔元に戻す） */
 .destpop{background:#7c3aed!important}
+.tkpanel{position:absolute;left:10px;right:58px;z-index:565;background:rgba(27,30,36,.94);color:#fff;border-radius:12px;padding:8px 10px;border-left:5px solid #f59e0b;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:calc(14px*var(--fs,1));line-height:1.4}
+.tkpanel[hidden],.tkpanel:empty{display:none}
+.tkpanel .tkh{display:flex;align-items:baseline;gap:8px}.tkpanel .tkh b{font-size:1.05em}.tkpanel .tkc{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums;color:#fcd34d}
+.tkpanel .tks{font-size:.85em;opacity:.9;margin:2px 0 4px}
+.tki input{width:100%;border-radius:8px;border:1px solid var(--line2);padding:6px 8px;font-size:calc(14px*var(--fs,1));background:var(--field);color:var(--ink)}
+.tkpanel .tki input{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}
+.tkchips{display:flex;gap:5px;overflow-x:auto;margin-top:5px;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.tkchips button{flex:none;border:1px solid var(--line2);background:var(--chip);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:calc(12.5px*var(--fs,1));font-weight:700}
+.tkpanel .tkchips button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
+.tkchips button.on{background:#f59e0b!important;color:#1f1300!important;border-color:#f59e0b!important}
+.tkpanel .tkb{display:flex;gap:6px;margin-top:7px}.tkpanel .tkb button{flex:1;border:0;border-radius:10px;padding:10px 6px;font-weight:800;font-size:calc(15px*var(--fs,1));color:#fff}
+.tkride{background:#16a34a}.tkdrop{background:#2563eb}.tkstop{background:#6b7280;flex:.7!important}
+.tkrow{border-top:1px dashed var(--line);margin:0!important}.tkrow>summary{font-size:calc(13.5px*var(--fs,1))!important;font-weight:700!important}
+.tkd{font-size:calc(13px*var(--fs,1));line-height:1.6;padding:0 2px 8px}.tkm{margin-top:6px}.tkm .tkc{display:block;width:100%;text-align:left;margin-top:4px;padding:6px 8px;font-size:calc(12.5px*var(--fs,1))}
 .mepop{background:#1f6fe0!important}.mepop.on{box-shadow:0 0 0 3px rgba(31,111,224,.35),0 1px 4px rgba(0,0,0,.3)}
 details.mfold{margin:4px 0}
 details.mfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:800;font-size:calc(15px*var(--fs,1));padding:8px 2px;-webkit-user-select:none;user-select:none}
@@ -395,8 +409,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .legbtn i{width:10px;height:10px;border-radius:3px;display:inline-block}.legbtn span{margin-left:4px}
 .legsheet{display:flex;flex-direction:column;gap:8px;font-size:calc(14px*var(--fs,1));line-height:1.5}
 .legsheet span{display:block}.legsheet i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.aggnav{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 4px}
+.aggnav{width:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:2px 0 4px}
 .aggnav button{border:1px solid var(--line2);border-radius:10px;background:var(--field);color:var(--ink);padding:8px 1px;font-weight:800;font-size:calc(12.5px*min(var(--fs,1),1.05));letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.aggnav button{white-space:normal;line-height:1.15;font-size:calc(11.5px*min(var(--fs,1),1.05))!important;padding:7px 1px!important}
 .aggnav button.on{background:#0f6e5c;color:#fff;border-color:#0b5a4b;text-shadow:-1px -1px 0 #063a30,1px -1px 0 #063a30,-1px 1px 0 #063a30,1px 1px 0 #063a30,0 0 3px #063a30}
 .aggnav .dots{display:flex;gap:2px}.aggnav .dots i{width:6px;height:6px;border-radius:2px;display:inline-block}
 .tsn{color:#b45309;font-weight:800}
@@ -656,7 +671,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="mapclock play-only"><div id="mapCDate">--/--</div><b id="mapClock">--:--:--</b><div><span id="mapState"></span>　<span id="mapElapsed"></span></div></div>
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
-      <button class="hndpop navpop biz-only" id="bizNav" type="button">🤖 お任せ</button>
+      <button class="hndpop navpop biz-only" id="bizNav" type="button">⏱ つけ待ち</button>
+      <div class="tkpanel biz-only noswipe" id="tkPanel" hidden></div>
       <button class="hndpop navpop aimpop biz-only" id="bizAim" type="button">🎯 狙う</button>
       <button class="hndpop navpop destpop biz-only" id="bizDest" type="button">🧭 行きたい</button>
       <button class="hndpop navpop mepop biz-only" id="bizMe" type="button">📍 現在地</button>
@@ -698,6 +714,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="lv-top" id="aggTop"></div>
     <div class="lv-mid" id="lvMid">
       <div id="aggMid"></div>
+      <div id="tsukeBox" hidden></div>
       <div id="nippoBox" hidden>
         <div id="aggBarN"></div>
         <div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px">
@@ -1066,7 +1083,7 @@ async function saveResult(res){
   const old = reports[d.date];
   const final = old ? mergeInto(old, d) : d;
   delete final._orig;
-  await saveReport(final); autoBackupSoon(); nippoSyncSoon();
+  await saveReport(final); autoBackupSoon(); nippoSyncSoon(); try{ tkMatchAll(); }catch(e){}
   return {date:d.date, rides:d.rides.length, merged:!!old};
 }
 function errText(e){
@@ -2144,7 +2161,7 @@ function renderSummary(){
   const barHtml=()=>`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><b class="ck" data-on="${k}" role="checkbox" aria-checked="${tb.on}" aria-label="集計${k+1}を比較に使う">${tb.on?"✓":""}</b>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"今月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
   const curLbl = ag.view==="nippo" ? "📄 日報" : `集計${ag.active+1}${ag.tabs[ag.active].auto?" "+esc(ag.tabs[ag.active].auto==="month"?"今月":autoTitle(ag.tabs[ag.active])):ag.tabs[ag.active].title?" "+esc(ag.tabs[ag.active].title):""}`;
   const flt=[nameSel!=="all"?"👤 "+esc(nameLabel()):"", rainSel!=="all"?"☔ "+(rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"):""].filter(Boolean).join("・");
-  bot.innerHTML=`<div class="aggnav"><button type="button" data-av="agg" class="${ag.view==="agg"?"on":""}">📊 集計を見る</button><button type="button" data-av="pick">☑ 集計を選ぶ</button><button type="button" data-av="nippo" class="${ag.view==="nippo"?"on":""}">📄 日報</button><button type="button" data-av="save">💾 保存</button></div><div class="aggnow"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span>${ag.view==="agg"?`見ている：${curLbl}`:"📄 日報の一覧"}${flt?`<span class="flt">${flt}</span>`:""}<label class="extax"><input type="checkbox" id="agExTax" ${ag.exTax?"checked":""}>税抜（${taxRate()}%）</label></div>`;
+  bot.innerHTML=`<div class="aggnav"><button type="button" data-av="agg" class="${ag.view==="agg"?"on":""}">📊 集計を見る</button><button type="button" data-av="pick">☑ 集計を選ぶ</button><button type="button" data-av="nippo" class="${ag.view==="nippo"?"on":""}">📄 日報</button><button type="button" data-av="tsuke" class="${ag.view==="tsuke"?"on":""}">⏱ つけ待ち</button><button type="button" data-av="save">💾 保存</button></div><div class="aggnow"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span>${ag.view==="agg"?`見ている：${curLbl}`:ag.view==="tsuke"?"⏱ つけ待ちの一覧":"📄 日報の一覧"}${flt?`<span class="flt">${flt}</span>`:""}<label class="extax"><input type="checkbox" id="agExTax" ${ag.exTax?"checked":""}>税抜（${taxRate()}%）</label></div>`;
   const aggSheet=()=>{
     openSheet("集計の切り替え・比較に使うもの",`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:6px;line-height:1.5">□で比較に使うかを切り替え、名前を押すとその集計を開きます。</div><div class="aggbar aggpop">${barHtml()}</div>`,[{label:"閉じる",cls:"ghost"}]);
     const sh=$("#sheet");
@@ -2159,7 +2176,7 @@ function renderSummary(){
   bot.querySelectorAll("[data-av]").forEach(b=>b.onclick=()=>{ const v=b.dataset.av;
     if(v==="pick") return aggSheet(); if(v==="save") return saveSheet();
     if(ag.view===v){ $("#lvMid").scrollTop=0; return; } ag.view=v; saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
-  $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
+  $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo"; $("#tsukeBox").hidden = ag.view!=="tsuke"; if(ag.view==="tsuke") try{ renderTsuke(); }catch(e){}
   if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggTop").appendChild(bot); $("#aggMid").innerHTML=""; $("#nippoBox").hidden=false; return; }
   const i=ag.active, t=ag.tabs[i];
   const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
@@ -2646,7 +2663,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui"];
+const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del"];
 const PREF_AT="out-nippo-prefs-at";
 let prefsQuiet=false;
 const PREF_KA="out-nippo-prefs-keyat";   // 項目ごとの「最後に変えた時刻」 {"st:設定の項目":時刻, "ls:保存の名前":時刻}
@@ -2681,7 +2698,7 @@ function prefsMerge(P, myAt){
   if(P.settings&&typeof P.settings==="object") for(const [f,v] of Object.entries(P.settings)){ if(f==="store") continue;
     if(newer("st:"+f, f in settings)){ if(JSON.stringify(settings[f])!==JSON.stringify(v)){ Q.settings[f]=v; n++; } if(R["st:"+f]) K["st:"+f]=R["st:"+f]; } }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)){ if(!PREF_LS.includes(k)||typeof v!=="string") continue; let cur=null; try{ cur=localStorage.getItem(k); }catch(e){}
-    if(k==="out-nippo-del"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
+    if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
   for(const [k,t] of Object.entries(K)) if(t>(R[k]||"")){ mine=true; break; }
   if(n){ prefsApply(Q); }
   try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); localStorage.setItem(PREF_AT,Q.at||""); }catch(e){}
@@ -2694,7 +2711,9 @@ function prefsApply0(P){
     if(myShift&&(myShift.at||"")>((P.settings.shift||{}).at||"")) settings.shift=myShift; /* シフト月は新しい方 */
     try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{
-    if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
+    if(k==="out-nippo-tsuke"){ localStorage.setItem(k, tkMergeStr(localStorage.getItem(k), v)); }
+    else if(k==="out-nippo-tsuke-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
+    else if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
     else if(k==="out-nippo-agg2"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(n&&(!m||(n.at||"")>(m.at||"")||(!n.at&&!m.at))) localStorage.setItem(k,v); }
     else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); const na=(n&&n.at)||"", ma=(m&&m.at)||"", nd=Object.keys((n&&n.days)||{}).length, md=Object.keys((m&&m.days)||{}).length; if(!m||na>ma||(!na&&!ma&&nd>=md)) localStorage.setItem(k,v); } /* 出番も新しい方 */
     else localStorage.setItem(k,v); }catch(e){}
@@ -5403,7 +5422,6 @@ ${JSON.stringify(S)}`;
   }catch(e){ if($("#navAi")) $("#navAi").innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">AIに聞けませんでした${e&&e.code==="rate_limited"?"（混み合っています。少し待ってください）":""}。</div>`; }
 }
 if($("#mapMe")) $("#mapMe").onclick=e=>{ e.stopPropagation(); gpsMeTap(); };
-$("#bizNav").onclick=e=>{ e.stopPropagation(); omakaseSheet(); };
 /* ---------- 🤖 マッキーの作戦（作り置き）：マッキー版を開いたときに、これから6時間分の作戦を1時間ごとにAIで作り、同期でGitHub版へ届ける ---------- */
 const NAVPLAN_LS="out-nippo-navplan";
 function navPlanGet(){ try{ return JSON.parse(localStorage.getItem(NAVPLAN_LS)||"null"); }catch(e){ return null; } }
@@ -5661,12 +5679,10 @@ function aimSheet0(){
       return `<div class="sec" style="margin-top:10px">🕒 ${esc(x[1])}</div>${L.length?L.map(a=>`<button class="aimc" data-aim="${esc(a.t)}"><div><b>${esc(townShort(a.t)||a.t)}</b><small class="muted"> ${esc(wardOf(a.t))}</small></div>
         <div class="aimr"><span>🚕 約${a.min}分・${a.km}km</span><span>乗せられる見込み <b>${Math.round(a.rate*100)}%</b></span><span>平均 <b>${yen(a.avg)}円</b>${a.max>a.avg*1.3?`（最高${yen(a.max)}円）`:""}</span><span class="muted">${a.n}回${a.n<3?"・参考程度":""}</span></div></button>`).join(""):`<div class="muted" style="font-size:calc(12px*var(--fs,1))">この条件で乗せた記録はありません。</div>`}`; }).join(""); }
   openSheet("🎯 狙う（今いる場所から）",`<div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6">${hereTxt}・${hm(C.T||0).padStart(5,"0")}・${C.dtNow==="hol"?"土日祝":"平日"}<br>着いた頃（20分前〜60分後）に、その地域で乗せた記録から出しています。</div>
-    <button class="btn" id="aimOmk" style="width:100%;margin-top:8px;padding:10px;background:#0f6e5c">🤖 お任せ（目標 税込15万円に近づける）</button>
     <div style="display:flex;gap:6px;margin:8px 0"><button class="btn sub" id="aimTB" style="flex:1;padding:8px">🕒 ${esc(tb[1])} ▾</button><button class="btn sub" id="aimFB" style="flex:1.3;padding:8px">💴 ${esc(fb[1])} ▾</button></div>${body}
     <div class="muted" style="font-size:calc(11px*var(--fs,1));line-height:1.6;margin-top:10px">時間は直線距離×1.3を平均${NAV_SPEED}km/時で走った目安です。見込み＝着いた頃にその単価のお客を乗せた回数÷その時間に乗務していた日数（同じ曜日の種類・天気・最近の記録を重く）。</div>`,
     [{label:"📍 いる場所を選ぶ",cls:"sub",keep:true,fn:()=>{ mp._pickFor="aim"; navPickHere(); }},{label:"閉じる",cls:"ghost"}]);
   const sh=$("#sheet");
-  sh.querySelector("#aimOmk").onclick=omakaseSheet;
   sh.querySelector("#aimTB").onclick=()=>pickSheet("何分で行けるところ",AIM_T.map(x=>[x[0],x[1]]),mp.aimT||"all",v=>{ mp.aimT=v; saveAna(); aimSheet(); });
   sh.querySelector("#aimFB").onclick=()=>pickSheet("狙う単価（1回の料金）",AIM_F.map(x=>[x[0],x[1]]),mp.aimF||"all",v=>{ mp.aimF=v; saveAna(); aimSheet(); });
   sh.querySelectorAll("[data-aim]").forEach(b=>b.onclick=()=>aimDetail(C,b.dataset.aim));
@@ -5707,6 +5723,129 @@ function aimSvg(u){
     <circle cx="${st[1][0]}" cy="${st[1][1]}" r="${u*1.6}" fill="#b45309" stroke="#fff" stroke-width="${u*0.3}"/><text x="${st[1][0]}" y="${st[1][1]-u*2.4}" font-size="${u*3}" text-anchor="middle" fill="#b45309" stroke="#fff" stroke-width="${u*0.6}" paint-order="stroke" font-weight="800">🎯 ${esc(townShort(A.t)||A.t)}</text></g>`;
 }
 $("#bizAim").onclick=e=>{ e.stopPropagation(); aimSheet(); };
+/* ---------- ⏱ つけ待ち：決まった場所（駅のタクシープールなど）でお客様を待つ ----------
+   ・半径50mから3分動かないと自動で始まる（GitHub版のGPS）。「⏱ つけ待ち」を押しても始まる
+   ・始めた時刻・場所（地図の点と住所）を取る。施設名などのタイトルを入れられる（前に使ったタイトルから選べる）
+   ・「🚕 乗車」で乗った時刻 → 「🏁 降車」で降りた時刻と場所。始めた所から500m以上離れたら乗車とみなす（そのときも「止める」は残す）
+   ・「■ 止める」は乗車ではなかったとして終わる。止めたものも含め、全部を集計一覧の「⏱ つけ待ち」に残す
+   ・あとで読み取った日報の乗車と照らし合わせ、同じものを結び付ける（迷うときは近い乗車から選ぶ） */
+const TK_LS="out-nippo-tsuke";
+const tkAll=()=>{ try{ const a=JSON.parse(localStorage.getItem(TK_LS)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
+const tkSaveAll=L=>{ try{ localStorage.setItem(TK_LS,JSON.stringify(L.slice(-800))); }catch(e){} };
+const tkCur=()=>tkAll().find(r=>r.st==="wait"||r.st==="ride")||null;
+function tkPut(rec){ const L=tkAll(), i=L.findIndex(r=>r.id===rec.id); rec.u=new Date().toISOString(); if(i<0) L.push(rec); else L[i]=rec; tkSaveAll(L); return rec; }
+const tkNowPos=()=>gps&&gps.pos&&Date.now()-(gps.at||0)<120000?[+gps.pos[0],+gps.pos[1]]:null;
+function tkAddr(p){ if(!p) return "現在地なし"; let best=null; for(const [k,v] of Object.entries(geo||{})){ if(!v||k.startsWith("T|")||!isFinite(v[0])) continue; const d=kmLL(p,v); if(!best||d<best.d) best={a:k,d}; }
+  return best&&best.d<=0.5 ? best.a.replace(/^東京都/,"").replace(/(丁目|[0-9０-９]+)[-－‐ー0-9０-９番地号の]*$/,"$1")+(best.d>0.12?"付近":"") : `${p[0].toFixed(4)}, ${p[1].toFixed(4)}`; }
+const tkHM=t=>{ const d=new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const tkDur=ms=>{ const m=Math.max(0,Math.floor(ms/60000)), s=Math.max(0,Math.floor(ms/1000)%60); return m>=60?`${Math.floor(m/60)}時間${m%60}分`:`${m}分${pad(s)}秒`; };
+const tkMin=ms=>Math.max(0,Math.round(ms/60000));
+const tkDay=t=>{ const d=new Date(t); if(d.getHours()<5) d.setDate(d.getDate()-1); return iso(d); };
+function tkTitles(){ const c={}; for(const r of tkAll()){ const t=(r.title||"").trim(); if(t) c[t]=(c[t]||0)+1; } return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(x=>x[0]); }
+function tkStart(auto, at, p){
+  if(tkCur()){ tkPanel(); return; }
+  p=p||tkNowPos(); const t=at||Date.now();
+  const rec=tkPut({id:"tk"+t.toString(36)+Math.random().toString(36).slice(2,6), st:"wait", auto:!!auto, s:{t:new Date(t).toISOString(), p, a:tkAddr(p)}, title:"" });
+  toast(auto?"⏱ 止まっているので、つけ待ちを始めました":"⏱ つけ待ちを始めました"); try{ if(vcCfg().auto) vcSay("つけ待ちを始めました"); }catch(e){}
+  tk.block=null; tkPanel(); return rec;
+}
+function tkRide(auto, at){ const r=tkCur(); if(!r||r.st!=="wait") return; r.st="ride"; r.r={t:new Date(at||Date.now()).toISOString(), auto:!!auto}; tkPut(r); toast(auto?"🚕 つけ待ちの場所から500m離れたので、乗車にしました":"🚕 乗車"); tkPanel(); }
+function tkDrop(){ const r=tkCur(); if(!r||r.st!=="ride") return; const p=tkNowPos(); r.st="done"; r.e={t:new Date().toISOString(), p, a:tkAddr(p)}; tkPut(r); tk.block=p?{p}:null; toast("🏁 降車を記録しました"); tkPanel(); tkMatchAll(); }
+function tkStop(){ const r=tkCur(); if(!r) return; r.st="stop"; r.x={t:new Date().toISOString()}; delete r.r; tkPut(r); tk.block=r.s.p?{p:r.s.p}:null; toast("■ つけ待ちを止めました（乗車ではない）"); tkPanel(); }
+// GPSで見張る：半径50mから3分動かない → 自動で開始。つけ待ち中に始めた所から500m以上 → 乗車
+const tk={anc:null, near:0, block:null};
+function tkTick(){
+  const p=tkNowPos(); if(!p) return; const now=Date.now(), r=tkCur();
+  if(!tk.anc || kmLL(tk.anc.p,p)>0.05) tk.anc={p,t:now};
+  if(tk.block && kmLL(tk.block.p,p)>0.2) tk.block=null;
+  if(r&&r.st==="ride"&&now-Date.parse(r.r.t)>4*3600000){ r.st="done"; r.e={t:new Date().toISOString(),p:null,a:"（降車を押さなかったので4時間で終了）"}; tkPut(r); tkPanel(); return; }
+  if(r){ if(r.st==="wait"&&r.s.p){ const d=kmLL(r.s.p,p); if(d<=0.05) tk.near=now; if(d>=0.5) tkRide(true, tk.near||now); } tkPanelTime(); return; }
+  if(!GPS_OK || settings.tkAuto===false || tk.block) return;
+  if(now-tk.anc.t>=180000) tkStart(true, tk.anc.t, tk.anc.p);
+}
+every(5000,tkTick,true);
+// 地図の上のつけ待ちの帯
+function tkPanel(){
+  let el=$("#tkPanel"); const r=tkCur(); if(!el) return;
+  if(!r||mp.mode!=="biz"){ el.hidden=true; el.innerHTML=""; return; }
+  const T=tkTitles().slice(0,10);
+  el.hidden=false; el.innerHTML=`<div class="tkh"><b>⏱ ${r.st==="ride"?"乗車中":"つけ待ち"}</b><span class="tkc" id="tkClock"></span></div>
+    <div class="tks">${esc(tkHM(r.s.t))}から・📍 ${esc(r.s.a||"")}${r.st==="ride"?`<br>🚕 乗車 ${esc(tkHM(r.r.t))}${r.r.auto?"（500m離れたので自動）":""}`:""}</div>
+    <div class="tki"><input type="text" id="tkTitle" placeholder="施設名など（任意）" value="${esc(r.title||"")}" enterkeyhint="done"></div>
+    ${T.length?`<div class="tkchips">${T.map(t=>`<button type="button" data-tkt="${esc(t)}" class="${t===r.title?"on":""}">${esc(t)}</button>`).join("")}</div>`:""}
+    <div class="tkb">${r.st==="wait"?`<button type="button" class="tkride" id="tkRide">🚕 乗車</button>`:`<button type="button" class="tkdrop" id="tkDrop">🏁 降車</button>`}<button type="button" class="tkstop" id="tkStop">■ 止める</button></div>`;
+  const inp=el.querySelector("#tkTitle"); const setT=v=>{ const c=tkCur(); if(!c) return; c.title=v.trim(); tkPut(c); };
+  inp.onchange=()=>setT(inp.value); inp.onblur=()=>setT(inp.value);
+  el.querySelectorAll("[data-tkt]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tkt; inp.value=v; setT(v); tkPanel(); });
+  const q=s=>el.querySelector(s);
+  if(q("#tkRide")) q("#tkRide").onclick=()=>{ setT(inp.value); tkRide(false); };
+  if(q("#tkDrop")) q("#tkDrop").onclick=()=>{ setT(inp.value); tkDrop(); };
+  q("#tkStop").onclick=()=>{ setT(inp.value); tkStop(); };
+  tkPanelTime(); tkLayout();
+}
+function tkPanelTime(){ const c=$("#tkClock"), r=tkCur(); if(!c||!r) return; const st=Date.parse(r.s.t);
+  c.textContent = r.st==="ride" ? `待ち ${tkMin(Date.parse(r.r.t)-st)}分・乗って ${tkDur(Date.now()-Date.parse(r.r.t))}` : tkDur(Date.now()-st); }
+function tkLayout(){ const el=$("#tkPanel"), b=$("#mapBanner"), c=document.querySelector("#v-map .mapclock.biz-only"); if(!el||el.hidden) return;
+  const top=b&&!b.hidden&&b.offsetHeight?b.offsetTop+b.offsetHeight:(c&&c.offsetParent?c.offsetTop+c.offsetHeight:0); el.style.top=(top+8)+"px"; }
+every(1000,()=>{ tkPanelTime(); tkLayout(); });
+{ const el=$("#tkPanel"); if(el) ["pointerdown","touchstart","mousedown","click","wheel"].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true})); }
+$("#bizNav").onclick=e=>{ e.stopPropagation(); const r=tkCur(); if(r){ tkPanel(); toast("つけ待ち中です（下の帯で乗車・止めるを押せます）"); return; } tkStart(false); };
+setTimeout(()=>{ try{ mp.omkB=null; tkPanel(); }catch(e){} },500);
+/* 日報と照らし合わせる：乗車の時刻が近い日報の乗車を探す。はっきり同じなら自動で結び付け、迷うときは候補から選ぶ */
+const tkDiff=(a,b)=>{ const d=Math.abs(a-b)%1440; return Math.min(d,1440-d); };
+function tkCands(r){ if(!r.r) return []; const t=new Date(r.r.t), m=t.getHours()*60+t.getMinutes(), d0=tkDay(r.r.t), out=[];
+  const st=townOf(r.s.a||"");
+  for(const dd of [-1,0,1]){ const x0=new Date(d0); x0.setDate(x0.getDate()+dd); const d=iso(x0), R=reports[d]; if(!R) continue;
+    for(const x of R.rides||[]){ const mm=tmin(x.on); if(mm==null) continue; const df=tkDiff(mm,m); if(df>40) continue; if(dd&&df>20) continue;
+      const same=st&&townOf(x.from||"")&&(townOf(x.from).includes(st.replace(/付近$/,""))||st.includes(townOf(x.from)));
+      out.push({d,no:x.no,on:x.on,from:x.from||"",to:x.to||"",fare:x.fare,df,same,sc:df+(same?0:8)+(dd?5:0)}); } }
+  return out.sort((a,b)=>a.sc-b.sc).slice(0,6); }
+function tkMatchAll(){ let ch=false; const L=tkAll();
+  for(const r of L){ if(!r.r||r.m||r.noM) continue; const C=tkCands(r); if(!C.length) continue; const b=C[0];
+    if(b.df<=5 && (b.same || C.filter(c=>c.df<=10).length===1)){ r.m={d:b.d,no:b.no,on:b.on,to:b.to,fare:b.fare,from:b.from,auto:true}; r.u=new Date().toISOString(); ch=true; } }
+  if(ch) tkSaveAll(L); return ch; }
+/* 集計一覧の「⏱ つけ待ち」：タイトルごとにまとめた一覧（空欄は空欄でまとめる）。1件ずつタップで開いて、タイトルの直し・日報との照らし合わせ */
+function renderTsuke(){
+  const box=$("#tsukeBox"); if(!box) return; tkMatchAll();
+  const L=tkAll().slice().sort((a,b)=>b.s.t.localeCompare(a.s.t));
+  if(!L.length){ box.innerHTML=`<div class="card"><div class="muted" style="line-height:1.7">まだつけ待ちの記録がありません。営業モードの地図の「⏱ つけ待ち」を押すか、GitHub版でGPSを使っていると、半径50mから3分動かないときに自動で始まります。</div>
+    <div class="row" style="margin-top:8px"><button class="btn ${settings.tkAuto===false?"sub":""}" id="tkAutoB">${settings.tkAuto===false?"自動で始めない":"✓ 止まったら自動で始める"}</button></div></div>`; tkBindTop(box); return; }
+  const G={}; for(const r of L){ const k=(r.title||"").trim(); (G[k] ||= []).push(r); }
+  const keys=Object.keys(G).sort((a,b)=>(a===""?1:0)-(b===""?1:0)||G[b].length-G[a].length);
+  const stat=A=>{ const ride=A.filter(r=>r.st==="ride"||r.st==="done"), stop=A.filter(r=>r.st==="stop"), w=ride.map(r=>Date.parse(r.r.t)-Date.parse(r.s.t)).filter(x=>x>=0), f=A.map(r=>r.m&&+r.m.fare).filter(Boolean);
+    return {n:A.length, ride:ride.length, stop:stop.length, wait:w.length?Math.round(w.reduce((a,b)=>a+b,0)/w.length/60000):null, fare:f.length?Math.round(f.reduce((a,b)=>a+b,0)/f.length):null}; };
+  const row=r=>{ const st=Date.parse(r.s.t), D=r.s.t.slice(0,10), lbl=r.st==="wait"?"⏱ 待ち中":r.st==="ride"?"🚕 乗車中":r.st==="done"?"🚕 乗車":"■ 止めた";
+    const wait=r.r?tkMin(Date.parse(r.r.t)-st):r.x?tkMin(Date.parse(r.x.t)-st):tkMin(Date.now()-st);
+    const C=r.r&&!r.m?tkCands(r):[];
+    return `<details class="mfold tkrow" data-fold="tk-${r.id}"${foldGet("tk-"+r.id)?" open":""}><summary><span>${md(tkDay(r.s.t))}(${WD[wday(tkDay(r.s.t))]}) ${esc(tkHM(r.s.t))}　${lbl}${r.r?" "+esc(tkHM(r.r.t)):""}</span><span class="muted">待ち${wait}分${r.m?`・${r.m.fare!=null?yen(r.m.fare)+"円":"日報あり"}`:C.length?"・照合待ち":""}</span></summary>
+      <div class="tkd">📍 始め：${esc(r.s.a||"")}${r.auto?"（自動で開始）":""}${r.e?`<br>🏁 降車：${esc(tkHM(r.e.t))} ${esc(r.e.a||"")}`:""}${r.x?`<br>■ 止めた：${esc(tkHM(r.x.t))}`:""}
+      ${r.m?`<div class="tkm">📄 日報：${md(r.m.d)} No.${esc(String(r.m.no??""))} ${esc(r.m.on||"")} ${esc(townShort(normAddr(r.m.from))||r.m.from)} → ${esc(r.m.to||"")}　${r.m.fare!=null?yen(r.m.fare)+"円":""}${r.m.auto?"（自動で照合）":""} <button class="btn ghost sm" data-tkun="${r.id}">外す</button></div>`
+        : r.r ? (C.length?`<div class="tkm">📄 日報の候補（乗車の時刻が近い順）${C.map((c,i)=>`<button class="btn sub tkc" data-tkm="${r.id}" data-i="${i}">${md(c.d)} No.${esc(String(c.no??""))} ${esc(c.on)}（${c.df}分差${c.same?"・同じ町":""}） ${esc(townShort(normAddr(c.from))||c.from)} → ${esc(c.to)} ${c.fare!=null?yen(c.fare)+"円":""}</button>`).join("")}${r.noM?"":`<button class="btn ghost sm" data-tkno="${r.id}">どれでもない</button>`}</div>`
+          : `<div class="muted tkm">その日の日報がまだないか、時刻の近い乗車がありません。日報を読み取ると、ここで照らし合わせます。</div>`) : ""}
+      <div class="tki" style="margin-top:6px"><input type="text" data-tkti="${r.id}" placeholder="タイトル（施設名など）" value="${esc(r.title||"")}"></div>
+      ${tkTitles().length?`<div class="tkchips">${tkTitles().slice(0,12).map(t=>`<button type="button" data-tkr="${r.id}" data-t="${esc(t)}" class="${t===r.title?"on":""}">${esc(t)}</button>`).join("")}</div>`:""}
+      <div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" data-tkdel="${r.id}">🗑 この記録を消す</button></div></div></details>`; };
+  box.innerHTML=`<div class="card"><div class="d1"><b>⏱ つけ待ち</b><span class="muted">${L.length}件</span></div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:2px 0 6px">タイトルごとにまとめています（止めたものも含む）。1件ずつタップで開くと、タイトルを直したり、読み取った日報の乗車と照らし合わせたりできます。</div>
+    <div class="row" style="margin-bottom:6px"><button class="btn ${settings.tkAuto===false?"sub":""} sm" id="tkAutoB">${settings.tkAuto===false?"自動で始めない ▾":"✓ 止まったら自動で始める ▾"}</button></div>
+    ${keys.map(k=>{ const s=stat(G[k]); return foldHtml("tkg-"+(k||"_"),`${k?esc(k):"（タイトルなし）"}<span class="muted">${s.n}件・乗車${s.ride}・止め${s.stop}${s.wait!=null?`・平均待ち${s.wait}分`:""}${s.fare!=null?`・平均${yen(s.fare)}円`:""}</span>`, G[k].map(row).join("")); }).join("")}</div>`;
+  tkBindTop(box); foldBind(box);
+  const upd=(id,fn)=>{ const A=tkAll(), r=A.find(x=>x.id===id); if(!r) return; fn(r); r.u=new Date().toISOString(); tkSaveAll(A); renderTsuke(); };
+  box.querySelectorAll("[data-tkti]").forEach(i=>i.onchange=()=>upd(i.dataset.tkti,r=>{ r.title=i.value.trim(); }));
+  box.querySelectorAll("[data-tkr]").forEach(b=>b.onclick=()=>upd(b.dataset.tkr,r=>{ r.title=b.dataset.t; }));
+  box.querySelectorAll("[data-tkm]").forEach(b=>b.onclick=()=>{ const id=b.dataset.tkm, A=tkAll(), r=A.find(x=>x.id===id); const c=r&&tkCands(r)[+b.dataset.i]; if(!c) return; upd(id,r=>{ r.m={d:c.d,no:c.no,on:c.on,to:c.to,fare:c.fare,from:c.from}; delete r.noM; }); toast("日報の乗車と結び付けました"); });
+  box.querySelectorAll("[data-tkun]").forEach(b=>b.onclick=()=>upd(b.dataset.tkun,r=>{ delete r.m; r.noM=true; }));
+  box.querySelectorAll("[data-tkno]").forEach(b=>b.onclick=()=>upd(b.dataset.tkno,r=>{ r.noM=true; }));
+  box.querySelectorAll("[data-tkdel]").forEach(b=>b.onclick=()=>openSheet("この記録を消しますか？",`<div class="muted">消すと元に戻せません。</div>`,[{label:"消す",cls:"danger",fn:()=>{ const A=tkAll().filter(x=>x.id!==b.dataset.tkdel); tkSaveAll(A); tkDelMark(b.dataset.tkdel); renderTsuke(); }},{label:"やめる",cls:"ghost"}]));
+}
+function tkBindTop(box){ const b=box.querySelector("#tkAutoB"); if(b) b.onclick=()=>pickSheet("つけ待ちを自動で始めるか",[["on","止まったら自動で始める（半径50m・3分）"],["off","自動で始めない（ボタンだけ）"]],settings.tkAuto===false?"off":"on",v=>{ settings.tkAuto=v!=="off"; saveSettings(); renderTsuke(); }); }
+// 消した記録は、同期で戻ってこないよう印を残す
+function tkDelMark(id){ try{ const m=JSON.parse(localStorage.getItem("out-nippo-tsuke-del")||"{}"); m[id]=new Date().toISOString(); localStorage.setItem("out-nippo-tsuke-del",JSON.stringify(m)); }catch(e){} }
+function tkMergeStr(curS, inS){ const a=(()=>{ try{ return JSON.parse(curS||"[]")||[]; }catch(e){ return []; } })(), b=(()=>{ try{ return JSON.parse(inS||"[]")||[]; }catch(e){ return []; } })();
+  let del={}; try{ del=JSON.parse(localStorage.getItem("out-nippo-tsuke-del")||"{}")||{}; }catch(e){}
+  const M={}; for(const r of [...a,...b]){ if(!r||!r.id||del[r.id]) continue; if(!M[r.id]||(r.u||"")>(M[r.id].u||"")) M[r.id]=r; }
+  return JSON.stringify(Object.values(M).sort((x,y)=>(x.s&&x.s.t||"").localeCompare(y.s&&y.s.t||"")).slice(-800)); }
+
 function mapLayout(){
   const v=$("#v-map"), dock=$("#mapDock"); if(!v||v.hidden||!dock||!document.documentElement.classList.contains("mapfix")) return;
   const vr=v.getBoundingClientRect(); dock.style.left=vr.left+"px"; dock.style.width=vr.width+"px";
@@ -5803,7 +5942,9 @@ const VC_CMDS=[
       mp.bizDest=D; saveAna(); mp.bizDestSel=null; try{ bnHC.at=0; }catch(e){} drawMap(); bizInfo(); bannerRender();
       setTimeout(()=>{ try{ const b=bannerItems()[0]; if(b) vcSay(b.m); }catch(e){} },300); return ""; }, "○○方面に行きたい（例：世田谷方面に行きたい）"],
   [/狙う|狙い|ねらう|ねらい/, ()=>{ vcBiz(); aimSheet(); return "狙う を開きました"; }, "狙う"],
-  [/お任せ|おまかせ/, ()=>{ vcBiz(); omakaseSheet(); return "お任せ を開きました"; }, "お任せ"],
+  [/つけ待ち|付け待ち|着け待ち/, ()=>{ vcBiz(); if(tkCur()){ tkPanel(); return "つけ待ち中です"; } tkStart(false); return ""; }, "つけ待ち（始める）"],
+  [/^(乗車|乗った|乗りました)/, ()=>{ if(tkCur()&&tkCur().st==="wait"){ tkRide(false); return "乗車にしました"; } return "つけ待ち中ではありません"; }, "乗車（つけ待ち中）"],
+  [/^(降車|降りた|降りました)/, ()=>{ if(tkCur()&&tkCur().st==="ride"){ tkDrop(); return "降車を記録しました"; } return "乗車中ではありません"; }, "降車"],
   [/営業モード/, ()=>{ vcBiz(); return "営業モードにしました"; }, "営業モード"],
   [/今に戻/, ()=>{ const b=$("#bizNow"); if(b) b.click(); return "今の時刻に戻しました"; }, "今に戻す"],
   [/現在地/, ()=>{ vcTab("map"); const b=$("#mapMe"); if(b) b.click(); return ""; }, "現在地"],
