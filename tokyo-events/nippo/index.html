@@ -340,7 +340,7 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .legsheet span{display:block}.legsheet i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .aggnav{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 4px}
 .aggnav button{border:1px solid var(--line2);border-radius:10px;background:var(--field);color:var(--ink);padding:8px 1px;font-weight:800;font-size:calc(12.5px*min(var(--fs,1),1.05));letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap;overflow:hidden}
-.aggnav button.on{background:var(--ink);color:var(--field);border-color:var(--ink)}
+.aggnav button.on{background:#0f6e5c;color:#fff;border-color:#0b5a4b;text-shadow:-1px -1px 0 #063a30,1px -1px 0 #063a30,-1px 1px 0 #063a30,1px 1px 0 #063a30,0 0 3px #063a30}
 .aggnav .dots{display:flex;gap:2px}.aggnav .dots i{width:6px;height:6px;border-radius:2px;display:inline-block}
 .aggnow .dots{display:flex;gap:2px;flex:none}.aggnow .dots i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .aggnow{width:100%;display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);margin:0 2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aggnow i{width:9px;height:9px;border-radius:3px;flex:none}.aggnow .flt{margin-left:auto}
@@ -1704,9 +1704,9 @@ function chartPinch(cw){
 }
 addEventListener("resize",()=>{ const w=chartFit.w; chartMeasure(); if(Math.abs(chartFit.w-w)>4) chartRedraw(); });
 
-/* ---------- 集計（集計1〜6のタブで比較） ---------- */
-const SLOT_COLORS=["#2a78d6","#eb6834","#1baf7a","#8b5cf6","#d4a017","#e0457b"];
-const AGN=6;   // 集計の数
+/* ---------- 集計（集計1〜8のタブで比較） ---------- */
+const SLOT_COLORS=["#2a78d6","#eb6834","#1baf7a","#8b5cf6","#d4a017","#e0457b","#0891b2","#65a30d"];
+const AGN=8;   // 集計の数（1〜5は自動、6〜8は任意）
 const UNITS={year:"年",month:"月",week:"週",day:"日"};
 const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価",dist:"走行距離（1乗務平均）"};
 const AXES={band:"1時間ごと",wday:"曜日別"};
@@ -1746,7 +1746,9 @@ function defTab(i){ const now=ymNow();
           {on:true,auto:"month",unit:"month",preset:"3m",wd:Array(9).fill(true)},
           {on:true,auto:"prev",unit:"month",preset:"6m",wd:Array(9).fill(true)},
           {on:true,auto:"year",unit:"month",preset:"12m",wd:Array(9).fill(true)},
-          {on:true,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)}][i]; }
+          {on:true,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)},
+          {on:false,unit:"month",preset:"3m",wd:Array(9).fill(true)},
+          {on:false,unit:"month",preset:"6m",wd:Array(9).fill(true)}][i]; }
 let ag={metric:"fare", axis:"band", active:0, tabs:Array.from({length:AGN},(_,i)=>defTab(i))};
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
 // 集計1〜4は自動（下の autoV 5 で並びを変更）：1＝直近3日、2＝直近7日、3＝当月、4＝本年
@@ -1761,9 +1763,11 @@ if(ag.autoV<4){ ag.tabs.forEach(t=>{ t.dp=null; if(t.rk&&t.rk.length){ t.rkp=t.r
 if(ag.autoV<5){ ["3d","7d","month","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.tabs.slice(4).forEach(t=>{ if(t.auto) delete t.auto; }); ag.autoV=5; }
 // 並びを変更：集計1＝今日の曜日、2＝直近7日、3＝当月、4＝先月（1つ前のシフト月）、5＝本年度、6＝任意（自分で選ぶ）。直近3日はやめる
 if(ag.autoV<6){ ["today","7d","month","prev","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.title=""; }); { const t=ag.tabs[5]; if(t&&t.auto) delete t.auto; } ag.autoV=6; try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} }
-const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月", prev:"先月", year:"本年度"};
+// 集計1を「当日」に（過去の同じ曜日・祝日は含まない）。集計6〜8は任意
+if(ag.autoV<7){ while(ag.tabs.length<AGN) ag.tabs.push(defTab(ag.tabs.length)); const t=ag.tabs[0]; t.auto="today"; t.title=""; ag.autoV=7; try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} }
+const AUTO={today:"当日", "3d":"直近3日", "7d":"直近7日", month:"当月", prev:"先月", year:"本年度"};
 const WJ="日月火水木金土";
-function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[wday(d)]+"曜"+(holiday(d)?"（祝）":""); }
+function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return `当日（${WJ[wday(d)]}曜）`; }
   if(t.auto==="month") return `当月（${+sm(iso(new Date())).slice(5,7)}月）`;
   if(t.auto==="prev") return `先月（${+ymAdd(sm(iso(new Date())),-1).slice(5,7)}月）`;
   if(t.auto==="year") return `本年度（${smY(iso(new Date()))}年）`;
@@ -1833,8 +1837,8 @@ function rkpOf(t){ if(!t.rkp) return null;
 const rkYLabel=x=>x.all?`${x.name}（全ての年・${x.ranges.length}回）`:(/\d{4}/.test(x.name)||x.from.slice(0,4)!==x.to.slice(0,4)?"":x.from.slice(0,4)+"年 ")+rkLabel(x);
 function tabDates(t){
   const ds=Object.keys(reports).sort();
-  if(t.auto==="today"){ const td=iso(new Date()); const w=wday(td);
-    return ds.filter(d=>dayOk(d) && (holiday(td) ? !!holiday(d) : (wday(d)===w && !holiday(d)))); }
+  if(t.auto==="today"){ const w=wday(iso(new Date()));   // 当日：過去の同じ曜日（祝日は含まない）
+    return ds.filter(d=>dayOk(d) && wday(d)===w && !holiday(d)); }
   if(t.auto==="month"){ const m=sm(iso(new Date())); return ds.filter(d=>sm(d)===m && dayOk(d)); }
   if(t.auto==="prev"){ const m=ymAdd(sm(iso(new Date())),-1); return ds.filter(d=>sm(d)===m && dayOk(d)); }
   if(t.auto==="year"){ const y=smY(iso(new Date())); return ds.filter(d=>smY(d)===y && dayOk(d)); }
@@ -1851,7 +1855,7 @@ function tabDates(t){
 }
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
-  if(t.auto==="today"){ const td=iso(new Date()); return holiday(td)?`祝日・休日の乗務（今日は${WJ[wday(td)]}曜の祝日：${holiday(td)}・全期間）`:`${WJ[wday(td)]}曜の乗務（祝日は除く・全期間）`; }
+  if(t.auto==="today"){ const td=iso(new Date()); return `当日：過去の${WJ[wday(td)]}曜の乗務（祝日は除く・全期間）`; }
   if(t.auto==="prev"){ const m=ymAdd(sm(iso(new Date())),-1), [a,b]=shiftRange(m); return `先月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}）`; }
   if(t.auto==="month"){ const m=sm(iso(new Date())), [a,b]=shiftRange(m); return `当月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}・締め日${shiftEnd()?shiftEnd()+"日":"は月末"}）`; }
   if(t.auto==="year"){ const y=smY(iso(new Date())); const [a]=shiftRange(y+"-01"), [,b]=shiftRange(y+"-12"); return `本年度：${y}年（${a?`${jpDate(a)}〜${jpDate(b)}`:"1月〜12月"}${shiftOn()?"・締め日で区切った月":""}）`; }
@@ -1972,7 +1976,7 @@ function availMonths(){ const s=new Set(Object.keys(reports).map(sm)); for(let i
 function renderTabEditor(i){
   const t=ag.tabs[i], c=SLOT_COLORS[i];
   if(t.auto){ const n=tabDates(t).length;
-    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":t.auto==="prev"?"1つ前のシフト月（締め日で区切った先月）。月が変わると自動で切り替え":t.auto==="year"?"今年の1月〜12月（締め日で区切った月で数える）。年が変わると次の年へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
+    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日の乗務は入れない）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":t.auto==="prev"?"1つ前のシフト月（締め日で区切った先月）。月が変わると自動で切り替え":t.auto==="year"?"今年の1月〜12月（締め日で区切った月で数える）。年が変わると次の年へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
     return `<div class="ted" style="--c:${c};padding-top:4px;margin-top:4px"><div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.5">🔄 ${esc(tabPeriod(t))}・<b style="color:var(--ink)">${n}乗務</b>　<details style="display:inline"><summary style="display:inline;cursor:pointer">ⓘ</summary>${esc(why)}</details></div></div>`; }
   // 単位・連休・期間を1列に並べる（曜日の列はそのまま）
   const rp=rkpOf(t), dim=rp?' style="opacity:.45"':"";
@@ -4375,10 +4379,10 @@ read:["設定・読み込み",`
 list:["集計一覧",`
 <h3>できること</h3><ul>
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
-<li><b>集計1〜5は自動</b>です。集計1＝<b>今日の曜日</b>（今日と同じ曜日の乗務だけ）、集計2＝直近7日（昨日まで）、集計3＝<b>当月</b>（設定の締め日で区切った、今日を含む月）、集計4＝<b>先月</b>（1つ前のシフト月）、集計5＝<b>本年度</b>（今年の1月〜12月。締め日で区切った月で数える）。毎日その日に合わせて切り替わります。</li>
-<li>集計6は<b>任意</b>で、自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
+<li><b>集計1〜5は自動</b>です。集計1＝<b>当日</b>（過去の同じ曜日の乗務。祝日は含まない）、集計2＝直近7日（昨日まで）、集計3＝<b>当月</b>（設定の締め日で区切った、今日を含む月）、集計4＝<b>先月</b>（1つ前のシフト月）、集計5＝<b>本年度</b>（今年の1月〜12月。締め日で区切った月で数える）。毎日その日に合わせて切り替わります。</li>
+<li>集計6〜8は<b>任意</b>で、自由に選べます（7・8ははじめ比較に使わない設定。「集計を選ぶ」で✓を入れると出ます）。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
 <li>グラフの下のボタン：<b>📊 集計を見る</b>（比較表）・<b>集計を選ぶ</b>・<b>📄 日報</b>（日報の一覧）・<b>💾 保存</b>（書き出し・読み込み・同期）。グラフとこのボタンは、下をスクロールしても動きません。選んだものは保存され、次に開いたときもそのままです。</li>
-<li><b>比較に使うか</b>は、「集計を選ぶ」を押して出るリストで、集計1〜6の左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
+<li><b>比較に使うか</b>は、「集計を選ぶ」を押して出るリストで、集計1〜8の左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）を選べます。</li>
 <li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
 <li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨（1時間1mm以上）の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量1mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
@@ -5604,13 +5608,13 @@ const ktNotiOK=()=>{ try{ return "Notification" in window && window.isSecureCont
 function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
   const st=document.createElement("style");
   st.textContent=`#ktAlerts{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto;pointer-events:none}
-.kta{pointer-events:auto;background:#fff;color:#111;border-radius:14px;border-left:7px solid #dc2626;box-shadow:0 6px 24px rgba(0,0,0,.35);position:relative;font-size:calc(13px*var(--fs,1));line-height:1.5;cursor:pointer;animation:ktIn .25s ease-out}
+.kta{pointer-events:auto;background:#fff;color:#111;border-radius:14px;border-left:7px solid #dc2626;box-shadow:0 6px 24px rgba(0,0,0,.35);position:relative;font-size:calc(15px*var(--fs,1));line-height:1.5;cursor:pointer;animation:ktIn .25s ease-out}
 .kta .kin{max-height:46vh;overflow:auto;padding:9px 12px 7px;-webkit-overflow-scrolling:touch}
 .kta.k-tr{border-left-color:#ea580c}.kta.k-lt{border-left-color:#7c3aed}
-.kta .t{font-weight:900;font-size:calc(15px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(11px*var(--fs,1))}
+.kta .t{font-weight:900;font-size:calc(17px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(12px*var(--fs,1))}
 .kta.k-tr .t .bd{background:#ea580c}.kta.k-lt .t .bd{background:#7c3aed}
-.kta .r{border-top:1px dashed #ddd;padding:3px 0}.kta .r:first-of-type{border-top:0}.kta .r b{font-weight:800}.kta .m{color:#666;font-size:calc(11px*var(--fs,1));display:flex;justify-content:space-between;gap:8px;margin-top:3px;align-items:center}
-.kta .xb{border:1px solid #9ca3af;color:#4b5563;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}.kta .nb{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:8px;padding:2px 8px;font-weight:800;font-size:calc(11px*var(--fs,1))}
+.kta .r{border-top:1px dashed #ddd;padding:3px 0}.kta .r:first-of-type{border-top:0}.kta .r b{font-weight:800}.kta .m{color:#666;font-size:calc(13px*var(--fs,1));display:flex;justify-content:space-between;gap:8px;margin-top:3px;align-items:center}
+.kta .xb{border:1px solid #9ca3af;color:#4b5563;background:#fff;border-radius:8px;padding:3px 9px;font-weight:800;font-size:calc(13px*var(--fs,1))}.kta .nb{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:8px;padding:3px 9px;font-weight:800;font-size:calc(13px*var(--fs,1))}
 @keyframes ktIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}`;
   document.head.appendChild(st); b=document.createElement("div"); b.id="ktAlerts"; document.body.appendChild(b); return b; }
 function ktShow(kind,title,rows,more){
