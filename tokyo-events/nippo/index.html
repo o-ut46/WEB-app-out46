@@ -581,7 +581,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
         <button class="btn ghost sm" id="evMonth" style="flex:1"></button>
         <button class="btn ghost sm" id="evHour" style="flex:1.1"></button>
         <button class="btn ghost sm" id="evToday">今日</button>
-        <button class="btn ghost sm" id="evFont">文字</button>
+        <button class="btn ghost sm ifsb" id="evFont" data-ifs="ev">文字</button>
       </div>
       <nav class="evtabs" id="evTabs"></nav>
       <div class="evbar"><button class="evarr" id="evPrev">◀</button><div class="evdt" id="evDt"></div><button class="evarr" id="evNext">▶</button></div>
@@ -595,6 +595,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <button class="btn ghost sm" id="hdTerm"></button>
       <button class="btn ghost sm" id="hdSort"></button>
       <button class="btn ghost sm" id="hdReload">↻ 更新</button>
+      <button class="btn ghost sm ifsb" data-ifs="hnd">文字</button>
     </div>
     <div class="hdinfo" id="hdInfo"></div>
     <div class="hdcols">
@@ -608,6 +609,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="hdtop">
       <button class="btn ghost sm" id="trKind"></button>
       <button class="btn ghost sm" id="trReload">↻ 更新</button>
+      <button class="btn ghost sm ifsb" data-ifs="trn">文字</button>
     </div>
     <div class="hdinfo" id="trInfo"></div>
     <div class="trlist" id="trList"></div>
@@ -1053,7 +1055,7 @@ async function saveResult(res){
   const old = reports[d.date];
   const final = old ? mergeInto(old, d) : d;
   delete final._orig;
-  await saveReport(final); autoBackupSoon();
+  await saveReport(final); autoBackupSoon(); nippoSyncSoon();
   return {date:d.date, rides:d.rides.length, merged:!!old};
 }
 function errText(e){
@@ -1457,7 +1459,7 @@ async function doSave(d){
   const btn=$("#btnSave"); if(btn) btn.disabled=true;
   try{
     if(d._orig && d._orig!==d.date) await deleteReport(d._orig);
-    await saveReport(d); autoBackupSoon();
+    await saveReport(d); autoBackupSoon(); nippoSyncSoon();
     draft=null; toast("保存しました"); renderList(); show("list");
   }catch(e){
     if(btn) btn.disabled=false;
@@ -2662,7 +2664,7 @@ function prefsApply0(P){
     else localStorage.setItem(k,v); }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"&&(v.at||"")>=(ag.at||"")){ ag=v; agFix(); } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
-  try{ applyFont(); }catch(e){}
+  try{ applyFont(); }catch(e){} try{ applyTabFonts(); ifsApply(); }catch(e){}
   return true; }
 const TIERS={quick:"速さ優先", default:"標準（おすすめ）", complex:"高精度（時間がかかる）"};
 let unsub=null;
@@ -3551,7 +3553,7 @@ function evRender(dir){
   const d=ev.cur, t=new Date(d+"T00:00"), w=t.getDay(), h=holiday(d);
   const [mn,mx]=evRange();
   $("#evDt").innerHTML=`<b class="${w===0||h?"sun":w===6?"sat":""}">${t.getMonth()+1}月${t.getDate()}日(${WD[w]})</b>${h?`<span class="hol">${esc(h)}</span>`:""}${reports[d]?` <span class="tag">日報あり</span>`:""}<small>${ev.kind==="nippo"?"乗車との照合":`${evFor(d,ev.kind).length}件`}</small>`;
-  const efb=$("#evFont"); if(efb) efb.textContent="文字："+(FONTS[settings.font||"m"]||FONTS.m)[0];
+  const efb=$("#evFont"); if(efb){ const I=settings.infoFs||{}; efb.textContent="文字："+(I.ev&&FONTS[I.ev]?FONTS[I.ev][0]:"標準"); }
   $("#evYear").textContent=`${t.getFullYear()}年 ▼`; $("#evMonth").textContent=`${t.getMonth()+1}月 ▼`;
   $("#evHour").textContent=ev.hour===null?"🕒時間 ▼":`🕒${ev.hour}時 ▼`; $("#evHour").classList.toggle("on",ev.hour!==null);
   $("#evPrev").disabled=d<=mn; $("#evNext").disabled=d>=mx;
@@ -3574,7 +3576,16 @@ every(60000,()=>{
 function evGo(d,dir){ const [mn,mx]=evRange(); d=d<mn?mn:d>mx?mx:d; if(d===ev.cur&&dir) return; const o=ev.cur; ev.cur=d; evRender(dir||(d>o?1:d<o?-1:0)); }
 function evOpen(date){ document.body.classList.add("lock"); ev.cur = date || ev.cur || evToday(); evRender(0); }
 $("#evPrev").onclick=()=>evGo(addDays(ev.cur,-1),-1);
-$("#evFont").onclick=()=>{ const order=["s","m","l","xl","x2","x3"]; const nx=order[(order.indexOf(settings.font||"m")+1)%order.length]; settings.font=nx; saveSettings(); applyFont(); $("#evFont").textContent="文字："+FONTS[nx][0]; toast(`文字の大きさ：${FONTS[nx][0]}`); };
+/* イベント・羽田・電車の「文字」：押すたびに情報の文字だけ 小→標準→大→特大→特大2→特大3 と変える（その画面ごとに保存し、リセットしない） */
+const IFS_EL={ev:["#evVp"],hnd:["#hdInfo",".hdcols"],trn:["#trInfo","#trList"]};
+function ifsApply(){ const I=settings.infoFs||{}, T=settings.fsTab||{};
+  for(const [v,sels] of Object.entries(IFS_EL)){ const base=(FONTS[T[v]||settings.font||"m"]||FONTS.m)[1], k=I[v]&&FONTS[I[v]]?FONTS[I[v]][1]:null;
+    sels.forEach(q=>{ const el=document.querySelector("#v-"+v+" "+q); if(!el) return; if(k) el.style.setProperty("--fs",String(Math.round(base*k*100)/100)); else el.style.removeProperty("--fs"); });
+    document.querySelectorAll(`[data-ifs="${v}"]`).forEach(b=>b.textContent="文字："+(I[v]&&FONTS[I[v]]?FONTS[I[v]][0]:"標準")); } }
+document.querySelectorAll("[data-ifs]").forEach(b=>b.onclick=()=>{ const v=b.dataset.ifs, order=["s","m","l","xl","x2","x3"], I={...(settings.infoFs||{})};
+  const nx=order[(order.indexOf(I[v]||"m")+1)%order.length]; if(nx==="m") delete I[v]; else I[v]=nx; settings.infoFs=I; saveSettings(); ifsApply();
+  toast(`${({ev:"イベント",hnd:"羽田",trn:"電車"})[v]}の文字：${FONTS[nx][0]}`); try{ if(v==="ev") evRender(0); else if(v==="hnd") hndRender(); else trnRender(); }catch(e){} });
+setTimeout(ifsApply,0);
 $("#evNext").onclick=()=>evGo(addDays(ev.cur,1),1);
 $("#evToday").onclick=()=>evGo(evToday());
 $("#evYear").onclick=()=>{ const [mn,mx]=evRange(); const ys=[]; for(let y=+mn.slice(0,4);y<=+mx.slice(0,4);y++) ys.push(y);
@@ -4664,7 +4675,7 @@ $("#btnFs").onclick=()=>{ const v=curTab(), T=settings.fsTab||{}, cur=T[v]||"";
     [...Object.entries(FONTS).map(([k,[nm]])=>({label:`${cur===k?"✓ ":""}${nm}`,cls:cur===k?"":"sub",fn:()=>{ settings.fsTab={...T,[v]:k}; saveSettings(); applyTabFonts(); afterFs(); }})),
      {label:`${!cur?"✓ ":""}全体の設定に合わせる（${FONTS[settings.font||"m"][0]}）`,cls:(!cur?"":"sub")+" wide",fn:()=>{ const n={...T}; delete n[v]; settings.fsTab=n; saveSettings(); applyTabFonts(); afterFs(); }},
      {label:"やめる",cls:"ghost"}]); };
-function afterFs(){ try{ if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function") drawMap(); if(!$("#v-ev").hidden && typeof evRender==="function") evRender(0); if(!$("#v-hnd").hidden) hndRender(); if(!$("#v-trn").hidden) trnRender(); }catch(e){} }
+function afterFs(){ try{ ifsApply(); }catch(e){} try{ if(!$("#v-list").hidden) renderList(); if(!$("#v-map").hidden && typeof drawMap==="function") drawMap(); if(!$("#v-ev").hidden && typeof evRender==="function") evRender(0); if(!$("#v-hnd").hidden) hndRender(); if(!$("#v-trn").hidden) trnRender(); }catch(e){} }
 applyTabFonts();
 /* ---------- GitHub版での読み取り：自分のAnthropic APIキーでClaudeを直接呼ぶ ----------
    キーはこの端末（このサイトの保存領域）にだけ置き、送り先は api.anthropic.com だけ */
@@ -4880,6 +4891,9 @@ const AS_ON="out-nippo-autosync", AS_GOT="out-nippo-as-got", AS_PUT="out-nippo-a
 const asOn=()=>{ try{ return localStorage.getItem(AS_ON)!=="off"; }catch(e){ return true; } };
 const asLS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k)||""; localStorage.setItem(k,v); }catch(e){} return ""; };
 let asT=null, asApplying=false, asBusy=false, asState={at:0,msg:"",ok:null};
+// マッキー版で日報を読み込んだ（保存した）ら、自動同期の設定に関係なく数秒後に同期する（続けて読んだときは最後に1回）
+let nsT=null;
+function nippoSyncSoon(){ if(IS_PAGES) return; clearTimeout(nsT); nsT=setTimeout(async()=>{ if(asBusy){ nippoSyncSoon(); return; } await autoSync(true,true); toast(asState.ok?"🔄 読み込んだ日報をGitHub版へ同期しました":`同期できませんでした：${asState.msg}`); },4000); }
 function autoSyncSoon(){ if(asApplying||!asOn()) return; clearTimeout(asT); asT=setTimeout(()=>autoSync(true),15000); }
 async function asMake(){
   if(!geoLoaded) await loadGeo();
