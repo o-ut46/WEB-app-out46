@@ -338,6 +338,12 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .legbtn i{width:10px;height:10px;border-radius:3px;display:inline-block}.legbtn span{margin-left:4px}
 .legsheet{display:flex;flex-direction:column;gap:8px;font-size:calc(14px*var(--fs,1));line-height:1.5}
 .legsheet span{display:block}.legsheet i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.aggnav{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 4px}
+.aggnav button{border:1px solid var(--line2);border-radius:10px;background:var(--field);color:var(--ink);padding:8px 1px;font-weight:800;font-size:calc(12.5px*min(var(--fs,1),1.05));letter-spacing:-.02em;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap;overflow:hidden}
+.aggnav button.on{background:var(--ink);color:var(--field);border-color:var(--ink)}
+.aggnav .dots{display:flex;gap:2px}.aggnav .dots i{width:6px;height:6px;border-radius:2px;display:inline-block}
+.aggnow .dots{display:flex;gap:2px;flex:none}.aggnow .dots i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.aggnow{width:100%;display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);margin:0 2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aggnow i{width:9px;height:9px;border-radius:3px;flex:none}.aggnow .flt{margin-left:auto}
 .aggpick{display:flex;align-items:center;gap:6px;width:100%;margin:2px 0 8px;padding:8px 10px;border:1px solid var(--line2);border-left:5px solid var(--c);border-radius:10px;background:var(--field);color:var(--ink);font-size:calc(14px*min(var(--fs,1),1.15));text-align:left}
 .aggpick .dots{display:flex;gap:3px;flex:none}.aggpick .dots i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .aggpick b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.aggpick .flt{font-size:calc(12px*var(--fs,1));color:var(--sub);white-space:nowrap}
@@ -630,9 +636,9 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
         <div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px">
           <div class="muted" id="listNote"></div>
           <input type="text" id="listSearch" class="t" placeholder="場所・日付で絞り込む" inputmode="search" style="flex:1;min-width:140px">
-          <button class="btn sub" id="btnExport">書き出し</button>
-          <button class="btn sub" id="btnImport">読み込み</button>
-          <button class="btn" id="btnSync">🔄 同期</button>
+          <button class="btn sub" id="btnExport" hidden>書き出し</button>
+          <button class="btn sub" id="btnImport" hidden>読み込み</button>
+          <button class="btn" id="btnSync" hidden>🔄 同期</button>
         </div>
         <div id="list"></div>
       </div>
@@ -1735,11 +1741,11 @@ const shiftOn=()=>!!shiftEnd()||shiftEx().length>0;
 const mdJ=d=>`${+d.slice(5,7)}/${+d.slice(8,10)}`;
 const shiftRangeJp=ym=>{ const [a,b]=shiftRange(ym); return a?`${mdJ(a)}〜${mdJ(b)}`:""; };
 function defTab(i){ const now=ymNow();
-  return [{on:true,auto:"3d",unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
+  return [{on:true,auto:"today",unit:"month",m0:now,m1:now,wd:Array(9).fill(true)},
           {on:true,auto:"7d",unit:"month",m0:ymAdd(now,-1),m1:ymAdd(now,-1),wd:Array(9).fill(true)},
           {on:true,auto:"month",unit:"month",preset:"3m",wd:Array(9).fill(true)},
-          {on:true,auto:"year",unit:"month",preset:"6m",wd:Array(9).fill(true)},
-          {on:true,unit:"month",preset:"12m",wd:Array(9).fill(true)},
+          {on:true,auto:"prev",unit:"month",preset:"6m",wd:Array(9).fill(true)},
+          {on:true,auto:"year",unit:"month",preset:"12m",wd:Array(9).fill(true)},
           {on:true,unit:"month",m0:ymAdd(now,-12),m1:ymAdd(now,-12),wd:Array(9).fill(true)}][i]; }
 let ag={metric:"fare", axis:"band", active:0, tabs:Array.from({length:AGN},(_,i)=>defTab(i))};
 try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
@@ -1753,11 +1759,14 @@ if(ag.autoV<3){ ag.tabs.forEach(t=>t.on=true); ag.autoV=3; }
 if(ag.autoV<4){ ag.tabs.forEach(t=>{ t.dp=null; if(t.rk&&t.rk.length){ t.rkp=t.rk[0]; } t.rk=null; }); ag.autoV=4; }
 // 自動の並びを変更：集計1＝直近3日、2＝直近7日、3＝当月（締め日で区切る）、4＝本年。5・6は自分で選ぶ
 if(ag.autoV<5){ ["3d","7d","month","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.tabs.slice(4).forEach(t=>{ if(t.auto) delete t.auto; }); ag.autoV=5; }
-const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月", year:"本年"};
+// 並びを変更：集計1＝今日の曜日、2＝直近7日、3＝当月、4＝先月（1つ前のシフト月）、5＝本年度、6＝任意（自分で選ぶ）。直近3日はやめる
+if(ag.autoV<6){ ["today","7d","month","prev","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.title=""; }); { const t=ag.tabs[5]; if(t&&t.auto) delete t.auto; } ag.autoV=6; try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} }
+const AUTO={today:"今日の曜日", "3d":"直近3日", "7d":"直近7日", month:"当月", prev:"先月", year:"本年度"};
 const WJ="日月火水木金土";
 function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return WJ[wday(d)]+"曜"+(holiday(d)?"（祝）":""); }
   if(t.auto==="month") return `当月（${+sm(iso(new Date())).slice(5,7)}月）`;
-  if(t.auto==="year") return `本年（${smY(iso(new Date()))}年）`;
+  if(t.auto==="prev") return `先月（${+ymAdd(sm(iso(new Date())),-1).slice(5,7)}月）`;
+  if(t.auto==="year") return `本年度（${smY(iso(new Date()))}年）`;
   return t.auto==="3d"?"直近3日":t.auto==="7d"?"直近7日":""; }
 // 集計の名前：タイトルがあればそれ、自動の集計はその中身、なければ「集計N」
 const agName=k=>{ const t=ag.tabs[k]; return (t&&t.title)||(t&&t.auto&&autoTitle(t))||`集計${k+1}`; };
@@ -1827,6 +1836,7 @@ function tabDates(t){
   if(t.auto==="today"){ const td=iso(new Date()); const w=wday(td);
     return ds.filter(d=>dayOk(d) && (holiday(td) ? !!holiday(d) : (wday(d)===w && !holiday(d)))); }
   if(t.auto==="month"){ const m=sm(iso(new Date())); return ds.filter(d=>sm(d)===m && dayOk(d)); }
+  if(t.auto==="prev"){ const m=ymAdd(sm(iso(new Date())),-1); return ds.filter(d=>sm(d)===m && dayOk(d)); }
   if(t.auto==="year"){ const y=smY(iso(new Date())); return ds.filter(d=>smY(d)===y && dayOk(d)); }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return ds.filter(d=>d>=a&&d<=b&&dayOk(d)); }
   let f;
@@ -1842,8 +1852,9 @@ function tabDates(t){
 const ymJp=(ym,withY)=>{ const [y,m]=ym.split("-"); return withY?`${y}年${+m}月`:`${+m}月`; };
 function tabPeriod(t){
   if(t.auto==="today"){ const td=iso(new Date()); return holiday(td)?`祝日・休日の乗務（今日は${WJ[wday(td)]}曜の祝日：${holiday(td)}・全期間）`:`${WJ[wday(td)]}曜の乗務（祝日は除く・全期間）`; }
+  if(t.auto==="prev"){ const m=ymAdd(sm(iso(new Date())),-1), [a,b]=shiftRange(m); return `先月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}）`; }
   if(t.auto==="month"){ const m=sm(iso(new Date())), [a,b]=shiftRange(m); return `当月：${ymJp(m,true)}（${a?`${jpDate(a)}〜${jpDate(b)}`:""}・締め日${shiftEnd()?shiftEnd()+"日":"は月末"}）`; }
-  if(t.auto==="year"){ const y=smY(iso(new Date())); const [a]=shiftRange(y+"-01"), [,b]=shiftRange(y+"-12"); return `本年：${y}年（${a?`${jpDate(a)}〜${jpDate(b)}`:"1月〜12月"}${shiftOn()?"・締め日で区切った月":""}）`; }
+  if(t.auto==="year"){ const y=smY(iso(new Date())); const [a]=shiftRange(y+"-01"), [,b]=shiftRange(y+"-12"); return `本年度：${y}年（${a?`${jpDate(a)}〜${jpDate(b)}`:"1月〜12月"}${shiftOn()?"・締め日で区切った月":""}）`; }
   if(t.auto==="3d"||t.auto==="7d"){ const b=addDays(iso(new Date()),-1), a=addDays(b,-(t.auto==="3d"?2:6)); return `${AUTO[t.auto]}（${jpDate(a)}〜${jpDate(b)}）`; }
   const rp=rkpOf(t); if(rp) return "🏖 "+rkYLabel(rp);
   if(t.dp && DPRE[t.dp]){ const [a,b]=dpreRange(t.dp); return `${DPRE[t.dp][0]}（${jpDate(a)}〜${jpDate(b)}）`; }
@@ -1961,7 +1972,7 @@ function availMonths(){ const s=new Set(Object.keys(reports).map(sm)); for(let i
 function renderTabEditor(i){
   const t=ag.tabs[i], c=SLOT_COLORS[i];
   if(t.auto){ const n=tabDates(t).length;
-    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":t.auto==="year"?"今年の1月〜12月（締め日で区切った月で数える）。年が変わると次の年へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
+    const why=t.auto==="today"?"毎日その日の曜日に合わせて自動で切り替え（祝日は祝日だけ）":t.auto==="month"?"締め日で区切った今日を含む月。締め日を過ぎると次の月へ":t.auto==="prev"?"1つ前のシフト月（締め日で区切った先月）。月が変わると自動で切り替え":t.auto==="year"?"今年の1月〜12月（締め日で区切った月で数える）。年が変わると次の年へ":"昨日までの日数で毎日自動で切り替え（今日の分は入らない）";
     return `<div class="ted" style="--c:${c};padding-top:4px;margin-top:4px"><div class="muted" style="font-size:calc(12px*var(--fs,1));line-height:1.5">🔄 ${esc(tabPeriod(t))}・<b style="color:var(--ink)">${n}乗務</b>　<details style="display:inline"><summary style="display:inline;cursor:pointer">ⓘ</summary>${esc(why)}</details></div></div>`; }
   // 単位・連休・期間を1列に並べる（曜日の列はそのまま）
   const rp=rkpOf(t), dim=rp?' style="opacity:.45"':"";
@@ -1980,7 +1991,7 @@ function renderTabEditor(i){
     </div>
     <div class="wdr">${WD8.slice(0,7).map((w,k)=>`<button class="wdc ${wdOn(t,k)?"on":""} ${k===0?"r":k===6?"b":""}" data-wd="${k}">${w}</button>`).join("")}<button class="wdc hb ${hincOn(t)?"on":""}" data-act="hinc" title="祝日も曜日どおりに数える">祝日含む</button><button class="wdc hb hs ${(t.hwd&&t.hwd.some(Boolean))?"on":""}" data-act="hol" title="祝日の曜日を選ぶ">祝日 ▾</button></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:6px">
-      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは比較表の上の「集計・比較 ▾」でオン／オフ${rp?"・年や月に戻すときは連休のボタンから":""}</span>
+      <span class="muted" style="font-size:calc(12px*var(--fs,1))">${tabDates(t).length}乗務が対象・比較に使うかは「集計を選ぶ」でオン／オフ${rp?"・年や月に戻すときは連休のボタンから":""}</span>
       <button class="btn sub" data-act="copy">📋 コピー</button>
     </div></div>`;
 }
@@ -2008,7 +2019,7 @@ function renderSummary(){
   const barHtml=()=>`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><b class="ck" data-on="${k}" role="checkbox" aria-checked="${tb.on}" aria-label="集計${k+1}を比較に使う">${tb.on?"✓":""}</b>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"当月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
   const curLbl = ag.view==="nippo" ? "📄 日報" : `集計${ag.active+1}${ag.tabs[ag.active].auto?" "+esc(ag.tabs[ag.active].auto==="month"?"当月":autoTitle(ag.tabs[ag.active])):ag.tabs[ag.active].title?" "+esc(ag.tabs[ag.active].title):""}`;
   const flt=[nameSel!=="all"?"👤 "+esc(nameLabel()):"", rainSel!=="all"?"☔ "+(rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"):""].filter(Boolean).join("・");
-  bot.innerHTML=`<button class="aggpick" type="button" style="--c:${ag.view==="nippo"?"var(--ink)":SLOT_COLORS[ag.active]}"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span><b>${curLbl}</b>${flt?`<span class="flt">${flt}</span>`:""}<span class="dd">集計・比較 ▾</span></button>`;
+  bot.innerHTML=`<div class="aggnav"><button type="button" data-av="agg" class="${ag.view==="agg"?"on":""}">📊 集計を見る</button><button type="button" data-av="pick">☑ 集計を選ぶ</button><button type="button" data-av="nippo" class="${ag.view==="nippo"?"on":""}">📄 日報</button><button type="button" data-av="save">💾 保存</button></div><div class="aggnow"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span>${ag.view==="agg"?`見ている：${curLbl}`:"📄 日報の一覧"}${flt?`<span class="flt">${flt}</span>`:""}</div>`;
   const aggSheet=()=>{
     openSheet("集計の切り替え・比較に使うもの",`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:6px;line-height:1.5">□で比較に使うかを切り替え、名前を押すとその集計を開きます。</div><div class="aggbar aggpop">${barHtml()}</div>`,[{label:"閉じる",cls:"ghost"}]);
     const sh=$("#sheet");
@@ -2016,10 +2027,14 @@ function renderSummary(){
     sh.querySelectorAll("[data-on]").forEach(c=>c.onclick=e=>{ e.stopPropagation(); const tb=ag.tabs[+c.dataset.on]; tb.on=!tb.on; saveAg(); renderSummary(); aggSheet(); });
     sh.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); closeSheet(); renderSummary(); $("#lvMid").scrollTop=0; });
   };
-  bot.querySelector(".aggpick").onclick=aggSheet;
+  const saveSheet=()=>openSheet("💾 保存・読み込み・同期",`<div class="muted" style="line-height:1.6">${esc($("#listNote").textContent||"")}</div>`,
+    [{label:"📤 書き出し（バックアップ・CSV）",fn:()=>setTimeout(()=>$("#btnExport").click(),60)},{label:"📥 読み込み",cls:"sub",fn:()=>setTimeout(()=>$("#btnImport").click(),60)},
+     {label:"🔄 今すぐ同期（GitHub版 ⇄ マッキー版）",cls:"sub",keep:true,fn:()=>syncNow()},{label:"閉じる",cls:"ghost"}]);
+  bot.querySelectorAll("[data-av]").forEach(b=>b.onclick=()=>{ const v=b.dataset.av;
+    if(v==="pick") return aggSheet(); if(v==="save") return saveSheet();
+    if(ag.view===v){ $("#lvMid").scrollTop=0; return; } ag.view=v; saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
-  const barN=$("#aggBarN"); if(ag.view==="nippo" || !Object.keys(reports).length) barN.appendChild(bot);
-  if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggMid").innerHTML=""; $("#nippoBox").hidden=false; return; }
+  if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggTop").appendChild(bot); $("#aggMid").innerHTML=""; $("#nippoBox").hidden=false; return; }
   const i=ag.active, t=ag.tabs[i];
   const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
   const metric=ag.metric, axis = ag.metric==="dist" ? "wday" : ag.axis;
@@ -2066,12 +2081,12 @@ function renderSummary(){
     ${renderTabEditor(i)}
    </div>
    <div class="card">
-    <h2 style="margin-bottom:4px">比較表</h2><div id="aggBarSlot"></div>
+    <h2 style="margin-bottom:4px">比較表</h2>
     <div class="scroll"><table class="cmp"><tr><th></th>${sel.map(s=>`<th><i style="background:${s.color}"></i>${esc(agName(s.k))}</th>`).join("")}</tr>
       ${rows.map(([n,f])=>n.startsWith("#")?`<tr><th colspan="${sel.length+1}" class="cmphead"><span class="stk">${esc(n.slice(1))}</span></th></tr>`:`<tr><td>${n}</td>${sel.map(s=>`<td class="n">${s.st.days?f(s.st):""}</td>`).join("")}</tr>`).join("")}</table></div>
     <div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px;line-height:1.5">${hasWx()?`天気：${esc(CAL().station||"東京（気象庁）")}「過去の気象データ」の1時間ごとの観測値（${esc((CAL().updated||"").slice(0,10))}更新、2016年以降の過去分も順に取り込み中）。降水量1mm以上の時間を「雨」としています（1mm未満は小雨として数えません）。`:"天気データはまだ読み込まれていません。"}祝日：${CAL().holidays?"内閣府「国民の祝日」":"法律の規定から計算"}。曜日の「祝」は祝日・休日の乗務です。</div>
    </div>`;
-  { const sl=$("#aggBarSlot"); if(sl && ag.view==="agg") sl.appendChild(bot); }
+  $("#aggTop").appendChild(bot);   // グラフの下（固定）にボタン
   cmpStick();
   const upd=()=>{ saveAg(); renderSummary(); };
   $("#agMetric").onclick=()=>pickSheet("グラフに出す値",Object.entries(METRICS),metric,k=>{ ag.metric=k; upd(); });
@@ -4360,9 +4375,10 @@ read:["設定・読み込み",`
 list:["集計一覧",`
 <h3>できること</h3><ul>
 <li>読み取った日報の売上・回数・時間などを集計し、グラフと比較表で見られます。</li>
-<li><b>集計1〜4は自動</b>です。集計1＝直近3日、集計2＝直近7日（どちらも昨日まで）、集計3＝<b>当月</b>（設定の締め日で区切った、今日を含む月）、集計4＝<b>本年</b>（今年の1月〜12月。締め日で区切った月で数える）。毎日その日に合わせて切り替わります。</li>
-<li>集計5・6は自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
-<li><b>比較に使うか</b>は、比較表の上の「集計・比較 ▾」を押して出るリストで、集計1〜6の左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
+<li><b>集計1〜5は自動</b>です。集計1＝<b>今日の曜日</b>（今日と同じ曜日の乗務だけ）、集計2＝直近7日（昨日まで）、集計3＝<b>当月</b>（設定の締め日で区切った、今日を含む月）、集計4＝<b>先月</b>（1つ前のシフト月）、集計5＝<b>本年度</b>（今年の1月〜12月。締め日で区切った月で数える）。毎日その日に合わせて切り替わります。</li>
+<li>集計6は<b>任意</b>で、自由に選べます。期間は年・月・週・日のほか、<b>🏖 過去の連休から選ぶ</b>（GW・お盆・年末年始・三連休など、ポップアップのリスト）でも選べます。曜日でも絞れます。</li>
+<li>グラフの下のボタン：<b>📊 集計を見る</b>（比較表）・<b>集計を選ぶ</b>・<b>📄 日報</b>（日報の一覧）・<b>💾 保存</b>（書き出し・読み込み・同期）。グラフとこのボタンは、下をスクロールしても動きません。選んだものは保存され、次に開いたときもそのままです。</li>
+<li><b>比較に使うか</b>は、「集計を選ぶ」を押して出るリストで、集計1〜6の左の□でオン／オフします（✓が入っているものを比較表とグラフに出します）。ボタンの名前を押すと、その集計の設定を開きます。</li>
 <li><b>祝日含む</b>：オンだと祝日も曜日どおりに数えます（祝日の月曜は「月」に入る）。オフにすると祝日を除きます。<b>祝日 ▾</b>：祝日の曜日（例：祝日の月曜と火曜だけ）を選べます。</li>
 <li>グラフの上の<b>🌦 天候比較</b>を押すと、晴れ・くもり・小雨／雨／雪ごとに、乗務していた時間・乗車回数・<b>1時間あたりの乗車回数と売上</b>・平均単価と、時間帯（朝・昼・夕・夜・深夜）ごとの1時間あたり売上を表で比べられます。上のボタンで、どの集計で比べるか選べます（最初は比較に使っている集計すべて）。</li>
 <li>グラフの上の<b>☔❄ 天気</b>を押すと、天気による変化を重ねます。<b>折れ線</b>は<b style="color:#16a34a">緑＝晴れ・くもり・小雨</b>（1時間の雨量1mm未満。気象庁の「小雨」＝数時間続いても雨量が1mmに達しないくらいの雨）、<b style="color:#0ea5e9">水色＝雨</b>（1時間1mm以上）、<b>白＝雪</b>（降雪・積雪あり）それぞれの<b>1時間あたりの乗車回数</b>（乗務していた時間をその時間の天気で分け、乗車回数を時間数で割ったもの）で、雨や雪の日にどの時間帯の乗車が増える・減るかが比べられます。棒の中の<b>青い斜線</b>は雨（1時間1mm以上）の時間の乗車の分です。天気は気象庁「過去の気象データ」東京の1時間ごとの値（降水量1mm以上＝雨、降雪・積雪がある時間＝雪）を毎朝取り込んでいます。もう一度押すと元に戻ります。</li>
@@ -4375,7 +4391,7 @@ list:["集計一覧",`
 <li><b>保存しますか？</b>：日報を取り込む（写真の読み取り・手で保存・読み込み・同期の受け取り）と、設定と日報の全部（GitHub版では読み込んだ地図データも）をZIPにまとめて「保存しますか？」と聞きます。<b>上書き保存</b>＝前回と同じ場所の「かいタクマップ_バックアップ.zip」を置き換える（iPhoneでは「“ファイル”に保存」→前回と同じフォルダ→「置き換える」）、<b>別の場所に保存</b>＝日時入りの名前で新しく保存。マッキー版では「🔄 GitHub版にも送る」も選べます。「次から聞かない」でやめられます（「書き出し」→「まとめて保存（ZIP）」で戻せます）。</li></ul>
 <h3>🔄 同期のしかた</h3>
 <div class="upd"><b>自動</b>：日報を保存・削除すると15秒後に中継へ預け、もう一方の版は開いたとき・画面に戻ったとき・開いている間は5分ごとに取り込みます。<br>
-<b>今すぐ</b>：「集計一覧」→「集計・比較 ▾」→「📄 日報」の上の「🔄 同期」を押すと、その場で取り込んでから預けます。<br>
+<b>今すぐ</b>：「集計一覧」→ グラフの下の「💾 保存」→「🔄 今すぐ同期」を押すと、その場で取り込んでから預けます。<br>
 <b>条件</b>：GitHub版とマッキー版で<b>共有コードが同じ</b>こと（設定の「🔄 日報の自動同期」）。GitHub版は中継のアドレスも必要です。<br>
 <b>ルール</b>：同じ日は<b>あとから保存した方</b>が残ります。片方で消した日は、もう片方でも消えます。設定と集計設定も新しい方になります。</div>
 <h3>更新のタイミング</h3><div class="upd">日報を読み取る・直すと、その場で集計に反映されます。天気は毎朝6時ごろに自動で取り込みます（気象庁の過去の気象データ）。</div>`],
