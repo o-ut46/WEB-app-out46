@@ -662,7 +662,7 @@ const WD = ["日","月","火","水","木","金","土"];
 // 高い料金の乗車：営業回数のうち、この金額以上だった割合（集計）
 const FARE_HI=[5000,10000,15000,20000];
 // シフト（出番）：設定の画面より先に使うので、ここで決めておく
-const ymCal=()=>iso(new Date()).slice(0,7);
+const ymCal=()=>sm(iso(new Date()));   // 今のシフト月（締め日で区切る）
 const SH_TYPE={day:"日勤",night:"夜勤",kaku:"隔日勤務"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -5263,7 +5263,7 @@ function omkBreakStats(){
 const SH_DEF={day:["08:00","17:00"],night:["18:00","04:00"],kaku:["07:00","02:00"]};
 function shiftDays(){ const g=shiftGet(); return (g.days&&typeof g.days==="object")?g.days:{}; }
 function shiftDay(d){ d=d||bizToday(); const g=shiftGet(), x=shiftDays()[d]; return x?{...g,...x,on:true,date:d}:{...g,on:false,date:d}; }
-function shiftMonthStat(ym){ const n=Object.keys(shiftDays()).filter(d=>d.slice(0,7)===ym).length; return n?`${+ym.slice(5)}月 ${n}出番`:`${+ym.slice(5)}月 まだ`; }
+function shiftMonthStat(ym){ const n=Object.keys(shiftDays()).filter(d=>sm(d)===ym).length; return n?`${+ym.slice(5)}月 ${n}出番`:`${+ym.slice(5)}月 まだ`; }
 function shiftTypeSheet(){
   const g=shiftGet();
   openSheet("勤務の形",`<div class="muted" style="line-height:1.6;margin-bottom:8px">選んでも、基本の時間や入れた出番は変わりません。隔日勤務は2日で1出番です。</div>`,
@@ -5271,19 +5271,19 @@ function shiftTypeSheet(){
 }
 function shiftCal(ym){
   ym=ym||ymCal(); const g=shiftGet(), D=shiftDays(), kaku=g.type==="kaku";
-  const [y,m]=ym.split("-").map(Number), first=new Date(y,m-1,1), last=new Date(y,m,0).getDate();
-  const prev=iso(new Date(y,m-1,0)), ake=d=>{ if(!kaku) return false; const t=new Date(d+"T00:00:00"); t.setDate(t.getDate()-1); return !!D[iso(t)]; };
+  const [y,m]=ym.split("-").map(Number), [ra,rb]=shiftRange(ym), first=new Date(ra+"T00:00:00");
+  const ake=d=>{ if(!kaku) return false; const t=new Date(d+"T00:00:00"); t.setDate(t.getDate()-1); return !!D[iso(t)]; };
   let cells=""; for(let i=0;i<first.getDay();i++) cells+=`<div></div>`;
-  for(let k=1;k<=last;k++){ const d=`${ym}-${pad(k)}`, x=D[d], w=new Date(y,m-1,k).getDay(), hol=holiday(d), a=!x&&ake(d), today=d===iso(new Date());
+  for(const t=new Date(first); iso(t)<=rb; t.setDate(t.getDate()+1)){ const d=iso(t), k=t.getDate(), x=D[d], w=t.getDay(), hol=holiday(d), a=!x&&ake(d), today=d===iso(new Date()), lab=(d===ra||k===1)?`${t.getMonth()+1}/${k}`:k;
     const sh=t=>String(t||"").replace(/^0(\d)/,"$1"), tm=x?`${sh(x.dep||g.dep)}<br>〜${sh(x.ret||g.ret)}`:"";
-    cells+=`<button class="shd${x?" on":""}${a?" ake":""}${today?" td":""}" data-d="${d}" style="${w===0||hol?"color:#c92a2a":w===6?"color:#1c64c8":""}"><b>${k}</b>${x?`<small>${x.dep||x.ret?"✎":""}${tm}</small>`:a?`<small>明け</small>`:""}</button>`; }
-  const n=Object.keys(D).filter(d=>d.slice(0,7)===ym).length;
-  openSheet(`📅 ${y}年${m}月のシフト`,`<style>.shcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.shcal .wh{text-align:center;font-size:calc(11px*var(--fs,1));color:var(--muted)}.shd{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-height:calc(46px*var(--fs,1));padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font-size:calc(14px*var(--fs,1))}.shd small{font-size:calc(9px*var(--fs,1));line-height:1.1;color:inherit;opacity:.9;word-break:break-all}.shd.on{background:#0f6e5c;color:#fff!important;border-color:#0f6e5c}.shd.ake{background:var(--chip);opacity:.75}.shd.td{outline:2px solid #e8590c}</style>
+    cells+=`<button class="shd${x?" on":""}${a?" ake":""}${today?" td":""}" data-d="${d}" style="${w===0||hol?"color:#c92a2a":w===6?"color:#1c64c8":""}"><b>${lab}</b>${x?`<small>${x.dep||x.ret?"✎":""}${tm}</small>`:a?`<small>明け</small>`:""}</button>`; }
+  const n=Object.keys(D).filter(d=>sm(d)===ym).length;
+  openSheet(`📅 ${y}年${m}月のシフト（${mdJ(ra)}〜${mdJ(rb)}）`,`<style>.shcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.shcal .wh{text-align:center;font-size:calc(11px*var(--fs,1));color:var(--muted)}.shd{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-height:calc(46px*var(--fs,1));padding:3px 1px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font-size:calc(14px*var(--fs,1))}.shd small{font-size:calc(9px*var(--fs,1));line-height:1.1;color:inherit;opacity:.9;word-break:break-all}.shd.on{background:#0f6e5c;color:#fff!important;border-color:#0f6e5c}.shd.ake{background:var(--chip);opacity:.75}.shd.td{outline:2px solid #e8590c}</style>
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><button class="btn sub" id="shPrev" style="padding:5px 10px">◀</button><div style="flex:1;text-align:center;font-weight:800">${esc(SH_TYPE[g.type]||"勤務の形：未設定")}・${n}出番${kaku?`<small class="muted">（2日で1出番）</small>`:""}</div><button class="btn sub" id="shNext" style="padding:5px 10px">▶</button></div>
     <div class="shcal">${WD.map(w=>`<div class="wh">${w}</div>`).join("")}${cells}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6;font-size:calc(12px*var(--fs,1))">空いている日をタップ → 出番（基本 ${esc(g.dep)}〜${esc(g.ret)}）。出番の日をタップ → 時間を直す・休みにする。✎は時間を直した出番。</div>`,
-    [...(kaku?[{label:"🔁 最初の出番から1日おきに入れる（月末まで）",cls:"sub wide",keep:true,fn:()=>shiftFill(ym)}]:[]),
-     {label:"この月を全部消す",cls:"sub wide",keep:true,fn:()=>{ if(!n) return; const o={...D}; Object.keys(o).forEach(d=>{ if(d.slice(0,7)===ym) delete o[d]; }); shiftSet({days:o}); shiftCal(ym); }},
+    [...(kaku?[{label:"🔁 最初の出番から1日おきに入れる（締め日まで）",cls:"sub wide",keep:true,fn:()=>shiftFill(ym)}]:[]),
+     {label:"この月を全部消す",cls:"sub wide",keep:true,fn:()=>{ if(!n) return; const o={...D}; Object.keys(o).forEach(d=>{ if(sm(d)===ym) delete o[d]; }); shiftSet({days:o}); shiftCal(ym); }},
      {label:"閉じる",cls:"ghost",fn:()=>{ try{ openSettings(); }catch(e){} }}]);
   $("#shPrev").onclick=()=>shiftCal(ymAdd(ym,-1)); $("#shNext").onclick=()=>shiftCal(ymAdd(ym,1));
   $("#sheet").querySelectorAll(".shd").forEach(b=>b.onclick=()=>{ const d=b.dataset.d;
@@ -5292,9 +5292,9 @@ function shiftCal(ym){
     shiftSet({days:{...D,[d]:{}}}); shiftCal(ym); });
 }
 function shiftFill(ym){
-  const D=shiftDays(); const s=Object.keys(D).filter(d=>d.slice(0,7)===ym).sort()[0];
+  const D=shiftDays(); const s=Object.keys(D).filter(d=>sm(d)===ym).sort()[0];
   if(!s){ toast("はじめに、最初の出番の日をタップして入れてください"); return; }
-  const o={...D}, [y,m]=ym.split("-").map(Number), endD=new Date(y,m,0); const t=new Date(s+"T00:00:00");
+  const o={...D}, endD=new Date(shiftRange(ym)[1]+"T00:00:00"); const t=new Date(s+"T00:00:00");
   for(t.setDate(t.getDate()+2); t<=endD; t.setDate(t.getDate()+2)){ const d=iso(t); if(!o[d]) o[d]={}; }
   shiftSet({days:o}); toast(`${mdJ(s)}から1日おきに入れました（休みの日はタップして外せます）`); shiftCal(ym);
 }
