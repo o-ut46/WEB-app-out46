@@ -2649,19 +2649,44 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui"];
 const PREF_AT="out-nippo-prefs-at";
 let prefsQuiet=false;
-try{ const _set=Storage.prototype.setItem;
+const PREF_KA="out-nippo-prefs-keyat";   // 項目ごとの「最後に変えた時刻」 {"st:設定の項目":時刻, "ls:保存の名前":時刻}
+const kaGet=()=>{ try{ return JSON.parse(localStorage.getItem(PREF_KA)||"{}")||{}; }catch(e){ return {}; } };
+let userAct=0; ["pointerdown","keydown","touchstart"].forEach(t=>document.addEventListener(t,()=>{ userAct=Date.now(); },{capture:true,passive:true}));
+function kaStamp(keys){ if(!keys.length) return; const K=kaGet(), now=new Date().toISOString(); keys.forEach(k=>K[k]=now); try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); }catch(e){} }
+try{ const _set=Storage.prototype.setItem; Storage.prototype.__set=_set;
   Storage.prototype.setItem=function(k,v){ let old=null; try{ old=this.getItem(k); }catch(e){}
     _set.call(this,k,v);
-    if(!prefsQuiet && this===window.localStorage && old!==String(v) && (k===SET_KEY||PREF_LS.includes(k))) try{ prefsTouch(); }catch(e){} };
+    if(!prefsQuiet && this===window.localStorage && old!==String(v) && (k===SET_KEY||PREF_LS.includes(k))){
+      // 起動直後の自動の保存は数えない（ただし、その間に自分で操作して変えたものは数える）
+      const live=(typeof prefsLive!=="undefined"&&prefsLive)||Date.now()-userAct<4000;
+      if(live) try{ if(k===SET_KEY){ const a=JSON.parse(old||"{}")||{}, b=JSON.parse(String(v)||"{}")||{}; kaStamp([...new Set([...Object.keys(a),...Object.keys(b)])].filter(f=>f!=="store"&&JSON.stringify(a[f])!==JSON.stringify(b[f])).map(f=>"st:"+f)); }
+        else kaStamp(["ls:"+k]); }catch(e){}
+      try{ if(live) prefsTouch(true); }catch(e){} } };
 }catch(e){}
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
-  return {settings:st, ls, at:at||""}; }   // 変えた記録がなければ空（ほかの端末の新しい設定を上書きしない）
+  return {settings:st, ls, at:at||"", ka:kaGet()}; }   // 変えた記録がなければ空（ほかの端末の新しい設定を上書きしない）
 let prefsT=null, prefsLive=false;   // 起動直後の自動の保存では「変更した」扱いにしない（新しい端末で保存済みの設定を上書きしないため）
 setTimeout(()=>{ if(typeof store==="undefined"||store!=="db") prefsLive=true; },4000);
-function prefsTouch(){ if(!prefsLive) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); try{ if(typeof autoSyncSoon==="function") autoSyncSoon(); }catch(e){} }
+function prefsTouch(force){ if(!prefsLive&&!force) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); try{ if(typeof autoSyncSoon==="function") autoSyncSoon(); }catch(e){} }
 async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==="undefined"||store!=="db") return;
   try{ await col().doc("_prefs").set({...prefsObj(), updatedAt:new Date().toISOString()}); }catch(e){} }
+// 受け取った設定を、項目ごとに「後から変えた方」だけ取り込む。戻り値：{changed:取り込んだ, mine:こちらの方が新しい項目がある}
+function prefsMerge(P, myAt){
+  if(!P||typeof P!=="object") return {changed:false,mine:false};
+  if(myAt==null){ try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){ myAt=""; } }
+  const pa=P.at||"", K=kaGet(), R=P.ka||{}, Q={settings:{}, ls:{}, at:pa>myAt?pa:myAt};
+  let n=0, mine=false;
+  const newer=(key,haveLocal)=>{ const r=R[key]||"", l=K[key]||""; if(r||l) return r>l; return !haveLocal || (!P.ka && pa>myAt); };   // どちらにも時刻がなければ、前と同じく全体の時刻で比べる
+  if(P.settings&&typeof P.settings==="object") for(const [f,v] of Object.entries(P.settings)){ if(f==="store") continue;
+    if(newer("st:"+f, f in settings)){ if(JSON.stringify(settings[f])!==JSON.stringify(v)){ Q.settings[f]=v; n++; } if(R["st:"+f]) K["st:"+f]=R["st:"+f]; } }
+  if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)){ if(!PREF_LS.includes(k)||typeof v!=="string") continue; let cur=null; try{ cur=localStorage.getItem(k); }catch(e){}
+    if(k==="out-nippo-del"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
+  for(const [k,t] of Object.entries(K)) if(t>(R[k]||"")){ mine=true; break; }
+  if(n){ prefsApply(Q); }
+  try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); localStorage.setItem(PREF_AT,Q.at||""); }catch(e){}
+  return {changed:n>0, mine};
+}
 // 保存してあった設定を戻す（保存先の変更だけは戻さない）
 function prefsApply(P){ if(!P||typeof P!=="object") return false; prefsQuiet=true; try{ return prefsApply0(P); }finally{ prefsQuiet=false; } }
 function prefsApply0(P){
@@ -2677,6 +2702,7 @@ function prefsApply0(P){
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
   try{ applyFont(); }catch(e){} try{ applyTabFonts(); ifsApply(); }catch(e){}
   return true; }
+function prefsRefresh(){ try{ afterFs(); }catch(e){} try{ if(!$("#v-map").hidden){ if(mp.mode==="biz"){ bizInfo(); bannerRender(); } else if(typeof drawMap==="function") drawMap(); } }catch(e){} try{ vcMicBtn(); }catch(e){} }
 const TIERS={quick:"速さ優先", default:"標準（おすすめ）", complex:"高精度（時間がかかる）"};
 let unsub=null;
 function canAccount(){ return !!(db && uid); }
@@ -2689,7 +2715,7 @@ function startAccount(){
     if(!snap.metadata.fromCache){ clearTimeout(timer); }
     first=false;
     const next={}; let P=null; snap.docs.forEach(doc=>{ const v=doc.data(); if(doc.id==="_prefs") P=v; else if(v && v.date) next[doc.id]=v; });
-    if(P){ let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){} if(P.at && P.at>at){ prefsApply(JSON.parse(JSON.stringify(P))); } else if(!at||P.at<at) prefsPush(); }
+    if(P){ const r=prefsMerge(JSON.parse(JSON.stringify(P))); if(r.mine) prefsPush(); if(r.changed) prefsRefresh(); }
     else prefsPush();
     prefsLive=true;
     reports=next;
@@ -4906,7 +4932,8 @@ let asT=null, asApplying=false, asBusy=false, asState={at:0,msg:"",ok:null};
 // マッキー版で日報を読み込んだ（保存した）ら、自動同期の設定に関係なく数秒後に同期する（続けて読んだときは最後に1回）
 let nsT=null;
 function nippoSyncSoon(){ if(IS_PAGES) return; clearTimeout(nsT); nsT=setTimeout(async()=>{ if(asBusy){ nippoSyncSoon(); return; } await autoSync(true,true); toast(asState.ok?"🔄 読み込んだ日報をGitHub版へ同期しました":`同期できませんでした：${asState.msg}`); },4000); }
-function autoSyncSoon(){ if(asApplying||!asOn()) return; clearTimeout(asT); asT=setTimeout(()=>autoSync(true),15000); }
+function autoSyncSoon(){ if(asApplying||!asOn()) return; clearTimeout(asT); asT=setTimeout(()=>{ asT=null; autoSync(true); },3000); }
+function autoSyncFlush(){ if(asT){ clearTimeout(asT); asT=null; autoSync(true); } }
 async function asMake(){
   if(!geoLoaded) await loadGeo();
   const g={}; for(const r of Object.values(reports)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo && geo[k]) g[k]=geo[k]; const t="T|"+townOf(a); if(t in geo && geo[t]) g[t]=geo[t]; }
@@ -4930,7 +4957,7 @@ async function syncApply(text){
   let gn=0; for(const [k,v] of Object.entries(o.geo||{})) if(!(k in geo) || (geo[k]==null && v!=null)){ geo[k]=v; gn++; }
   if(gn) await saveGeo();
   let pf=false;
-  if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
+  if(o.prefs){ const r=prefsMerge(o.prefs, myAt); pf=r.changed; if(pf){ try{ prefsPush(); }catch(e){} try{ prefsRefresh(); }catch(e){} } }
   try{ const P=navPlanGet(); if(o.plan&&o.plan.at&&Array.isArray(o.plan.hours)&&(!P||(o.plan.at>(P.at||"")))) navPlanSet(o.plan); }catch(e){}
   // 現在地の共有コードは、GitHub版のものに必ずそろえる（マッキー版が受け取ったとき）
   try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==locCode()){ locSetCode(lc); pf=true; } }catch(e){}
@@ -4948,7 +4975,8 @@ async function asCall(op, args){
 }
 // push=true：取り込んでから預ける（相手の変更を消さないため）／false：取り込むだけ
 async function autoSync(push,force){
-  if(!force&&!asOn()||asBusy||!Object.keys(reports).length&&push) return;
+  if(asBusy){ if(push) setTimeout(()=>autoSyncSoon(),1500); return; }
+  if(!force&&!asOn()||!Object.keys(reports).length&&push) return;
   asBusy=true; const code=locCode();
   try{
     const g=await asCall("get",{code, since:asLS(AS_GOT)});
@@ -4966,8 +4994,9 @@ async function autoSync(push,force){
 }
 // 開いたとき・画面に戻ったとき・5分ごとに、新しいものがあれば取り込む
 setTimeout(()=>autoSync(false), 6000);
-every(300000,()=>autoSync(false));
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") autoSync(false); });
+every(45000,()=>autoSync(false));
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") autoSync(false); else autoSyncFlush(); });
+window.addEventListener("pagehide",autoSyncFlush);
 async function mcpLive(kind){
   if(IS_PAGES) return null;
   try{ if(mcpNs===undefined) mcpNs = (window.claude&&claude.use) ? await claude.use("mcp") : null; }catch(e){ mcpNs=null; }
