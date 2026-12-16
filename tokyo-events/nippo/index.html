@@ -5041,7 +5041,9 @@ function navCalc(opt={}){
     const km=here&&here.p&&p?kmLL(here.p,p)*1.3:null, min=km!=null?Math.round(km/NAV_SPEED*60):null;
     const evs=pk.filter(s=>s.w===wardOf(b.t)).slice(0,2);
     const hn=/羽田空港/.test(b.t)&&hs?hs[0].D+hs[0].I:null;
-    const score=ev*(min!=null?Math.exp(-min/45):1)*(evs.length?1.15:1)*(hn!=null&&hn>=HS_ALERT?1.2:1);
+    // 並べ方は時間単価：期待値 ÷（向かう時間＋乗せて送る25分）。都心へ戻るお客様が多い町（都心の外）は少し上げる
+    const tsr=(!toshinWard(b.t)&&typeof toshinRate==="function")?toshinRate(b.t):null;
+    const score=ev*60/((min!=null?min:10)+25)*(evs.length?1.15:1)*(hn!=null&&hn>=HS_ALERT?1.2:1)*(tsr&&tsr.all>=3?1+0.3*tsr.p/100:1);
     return {...b,avg:Math.round(avg),rate,ev:Math.round(ev),p,km:km!=null?Math.round(km*10)/10:null,min,evs,hn,score}; })
     .filter(a=>a.n>=1).sort((a,b)=>b.score-a.score);
   // ② この辺りで降ろした後：次の乗車まで何分・どこで乗せたか（降ろした時刻が今の前後2時間）
@@ -5119,7 +5121,7 @@ async function navAi(C){
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   box.scrollIntoView({behavior:"smooth",block:"nearest"});
   const S={いま:`${hm(C.T).padStart(5,"0")}`,曜日の種類:C.dtNow==="hol"?"土日祝":"平日",天気:C.wxNow?NAV_WX[C.wxNow]:"不明",現在地:C.here?(C.here.town||"GPSのみ"):"不明",
-    行くと良いエリア:C.areas.slice(0,8).map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?`${r.p}%（${r.n}回・平均${r.avg}円）`:"不明")(toshinRate(a.t))),この時間帯の回数:a.n,乗せられる見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,期待値:a.ev,移動分:a.min,"5千円以上":a.long,空港行き:a.hnd,イベント:(a.evs||[]).map(s=>s.x+"終演 "+s.e.t)})),
+    行くと良いエリア:C.areas.slice(0,8).map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?`${r.p}%（${r.n}回・平均${r.avg}円）`:"不明")(toshinRate(a.t))),移動込み時間単価:(a.min!=null&&a.ev?Math.round(a.ev*60/(a.min+25)):null),この時間帯の回数:a.n,乗せられる見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,期待値:a.ev,移動分:a.min,"5千円以上":a.long,空港行き:a.hnd,イベント:(a.evs||[]).map(s=>s.x+"終演 "+s.e.t)})),
     降ろした後:C.after?{回数:C.after.n,次の乗車まで中央値分:C.after.med,"1.5km以内で乗せた割合":C.after.nearShare,迎車の割合:C.after.pickShare,次に乗せた場所:C.after.next}:null,
     これからの時間ごとの1乗務あたり売上:C.hours.map(o=>({時:o.h,円:o.yen,回:o.n,乗務数:o.sh})),
     "3時間以内に終わるイベント":(C.pk||[]).slice(0,8).map(s=>({区:s.w,終了:s.x,名前:s.e.t})),
@@ -5130,6 +5132,7 @@ async function navAi(C){
 ・最初に一言で結論（どこへ向かうか）。
 ・続けて箇条書きで4〜6行：行く順番と時刻の目安、そこを選ぶ理由（数字を使う）、降ろした後の動き方、売上を伸ばすコツ。
 ・「都心送り」は、その町で乗せたお客様のうち都心（千代田区・港区・渋谷区・中央区）へ送った割合（全ての日報から）。都心へ戻るお客様は単価が上がりやすいので、高単価を狙う手がかりとして使い、勧めるときは理由に入れる。
+・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
 ・データにないことは推測だと分かるように書く。回数が少ない数字は「参考程度」と書く。安全運転と法令順守に反することは勧めない。
 ・運転の合間に読むので、全体で300字以内。見出しや記号の装飾は使わない（「・」の箇条書きだけ）。
 
@@ -5168,7 +5171,7 @@ async function navPlanMake(force){
     if(!geoLoaded) await loadGeo(); try{ await locPull(); }catch(e){}
     const C0=navCalc(), H=[];
     for(let k=0;k<6;k++){ const h=(h0+k)%24, C=k?navCalc({T:h*60}):C0;
-      H.push({時:h, 行くと良いエリア:C.areas.slice(0,4).map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?r.p+"%":"不明")(toshinRate(a.t))),期待値:a.ev,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,回数:a.n,移動分:a.min})),
+      H.push({時:h, 行くと良いエリア:C.areas.slice(0,4).map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?r.p+"%":"不明")(toshinRate(a.t))),移動込み時間単価:(a.min!=null&&a.ev?Math.round(a.ev*60/(a.min+25)):null),期待値:a.ev,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,回数:a.n,移動分:a.min})),
         "3時間以内に終わるイベント":(C.pk||[]).slice(0,4).map(s=>({区:s.w,終了:s.x,名前:s.e.t})),
         羽田の到着便:C.hs?C.hs.slice(0,2).map(o=>({時間帯:hsHM(o.a)+"〜"+hsHM(o.b),国内線:o.D,国際線:o.I})):null}); }
     const here=C0.here?(C0.here.town||"GPSの位置"):"";
@@ -5179,6 +5182,7 @@ async function navPlanMake(force){
 必ず次の形のJSONだけを返してください（前後に文章を付けない）：
 {"summary":"今日のこれからの方針を一言（40字以内）","hours":[{"h":${h0},"text":"その1時間の動き方（「・」の箇条書き2〜3行、合わせて110字以内。どこへ行くか・理由の数字・次の動き）"}, …全部で6個、h は ${H.map(x=>x.時).join("・")}]}
 ・「都心送り」は、その町で乗せたお客様のうち都心（千代田区・港区・渋谷区・中央区）へ送った割合（全ての日報から）。都心へ戻るお客様は単価が上がりやすいので、高単価を狙う手がかりとして使い、勧めるときは理由に入れる。
+・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
 ・データにないことは推測と分かるように。回数が少ない数字は「参考程度」。安全運転と法令順守に反することは勧めない。
 
 データ：
@@ -5343,11 +5347,12 @@ async function omkAi(){
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   const data={今:hm(new Date().getHours()*60+new Date().getMinutes()),曜日の種類:C.dtNow==="hol"?"土日祝":"平日",今の売上:cur,目標:goal,あと:C.need,残り時間分:C.left,休憩予定分:brk,必要な1時間あたり:C.perH,いつもの残りの見込み:C.exp,
     時間ごと:C.hrs.map(o=>({時:o.h,いつもの売上:Math.round(o.yen),回数:+o.n.toFixed(1),休憩を入れる分:o.brk?Math.round(o.brk):undefined})),
-    狙える地域:top.map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?r.p+"%":"不明")(toshinRate(a.t))),移動分:a.min,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg})),休憩の長さと売上:BS};
+    狙える地域:top.map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?r.p+"%":"不明")(toshinRate(a.t))),移動込み時間単価:(a.min!=null&&a.ev?Math.round(a.ev*60/(a.min+25)):null),移動分:a.min,見込み:Math.round(a.rate*100)+"%",平均料金:a.avg})),休憩の長さと売上:BS};
   try{ const r=await sample(`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータ（この乗務員の日報から計算した数字）だけを使って、今日の目標（税込）に最大限近づけるための作戦を日本語で書いてください。
 【結論】届くか・あといくら（1〜2行）
 【これからの動き】時間ごとに、どこを狙うか・単価をどう上げるか（3〜5行の「・」）
 【休憩】いつ・どのくらい取ると売上への影響が小さいか、休憩の長さで売上がどう変わっているか（2〜3行）
+・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
 ・データにないことは推測と分かるように。回数が少ない数字は参考程度と書く。安全運転と法令（拘束時間・休憩のルール）を守る範囲で。全体で450字以内。
 
 データ：${JSON.stringify(data)}`,{modelTier:"default"});
