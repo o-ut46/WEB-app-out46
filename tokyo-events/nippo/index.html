@@ -218,6 +218,7 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 .chip.on{background:var(--solid);color:#fff;border-color:var(--ink)}
 .ln{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}.ln.b{background:#1f6fe0}.ln.r{background:repeating-linear-gradient(90deg,#1f6fe0 0 4px,transparent 4px 7px)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}.dot.g{background:#0f6e5c}.dot.o{background:#d9480f;border-radius:2px}
+#v-map .mapwrap.stk,#v-map #anaFrame.stk{position:sticky;top:calc(var(--hdr,96px) + 4px);z-index:30}
 .mapwrap{position:relative;border-radius:14px;overflow:hidden;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #mapSvg{display:block;width:100%;height:58vh;min-height:300px;touch-action:none;user-select:none}
 .sl{width:100%;margin:4px 0 2px;accent-color:var(--acc);height:26px}
@@ -4028,22 +4029,26 @@ function anaInfo(){
   let h=`<div class="d1"><b>${esc(anaKindName())}</b><span class="muted">${anaDates().length}乗務・${total}回</span></div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 4px">${mp.anaKind==="toshin"?"全ての日報から（地図の絞り込みは使いません）。乗せた町を、都心へ送った回数で色分け":esc(fLabel())}</div>`;
   h+=`<div class="analeg"><b style="margin-right:4px">${ANA_MET[mp.anaMet||"n"]}</b>${anaSteps(mp.anaMet).map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
   const dsel = mp.anaKind==="dest" ? destSel() : null;
-  if(mp.anaKind==="dest"){ h+=destSearchHtml(); h+= dsel ? destBlock(dsel) : `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">地図の色の付いた地域（乗せた場所）をタップするか、上の欄で検索すると、そこから送った先を多い順に出します。</div>`;  h+=odBlock(); }
+  if(mp.anaKind==="dest"){ const dl=dsel?String(dsel.label||""):""; if(dl&&anaInfo._dl!==dl) foldSet("ana-dest",true); anaInfo._dl=dl;
+    h+=foldHtml("ana-dest",`🔍 送り先を調べる${dl?`<span class="muted">${esc(dl)}</span>`:""}`, destSearchHtml()+(dsel ? destBlock(dsel) : `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">地図の色の付いた地域（乗せた場所）をタップするか、上の欄で検索すると、そこから送った先を多い順に出します。</div>`));
+    h+=foldHtml("ana-od","🔀 どこで乗せると、どこへ向かうか",odBlock()); }
   else if(sel){
     const ch=Object.entries(sel.chome).sort((a,b)=>+a[0]-+b[0]).map(([c,n])=>`${c}丁目 ${n}回`).join("・");
     const known=(geo["T|"+sel.town]||[]).map(p=>p[0]).filter(Boolean);
-    h+=`<div class="card" style="margin:8px 0;padding:10px;background:var(--chip)"><b>${esc(sel.town)}</b>　${sel.n}回・${yen(sel.fare)}円（平均${yen(Math.round(sel.fare/sel.n))}円）
+    if(anaInfo._sel!==sel.town){ anaInfo._sel=sel.town; foldSet("ana-sel",true); }
+    h+=foldHtml("ana-sel",`📍 ${esc(sel.town)}<span class="muted">${sel.n}回・平均${yen(Math.round(sel.fare/sel.n))}円</span>`,`<div class="card" style="margin:4px 0 8px;padding:10px;background:var(--chip)">${sel.n}回・${yen(sel.fare)}円（平均${yen(Math.round(sel.fare/sel.n))}円）
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">${ch||"丁目なし"}${known.length?`<br>囲んだ範囲：${Math.min(...known)}〜${Math.max(...known)}丁目`:""}</div>
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">地図の線：${mp.anaKind!=="drop"?"青い丸（この町）から、オレンジの丸（送った先・数字は回数）へ":"緑の丸（乗せてきた出発地・数字は回数）から、青い丸（この町）へ"}。線が太いほど多い（上位15町）。</div>
-      ${anaFlowHtml(sel,10)}
-      <div style="font-size:calc(12px*var(--fs,1));margin-top:8px;line-height:1.6"><b>最近の乗車</b><br>${sel.rides.slice(-8).reverse().map(({d,x})=>`${md(d)} ${esc(x.on)} ${esc(mp.anaKind!=="drop"?townShort(normAddr(x.from)):x.from)}${x.pickup?MUKAE:""} → ${esc(mp.anaKind!=="drop"?x.to:townShort(normAddr(x.to)))}　${x.fare!=null?yen(x.fare)+"円":""}`).join("<br>")}</div></div>`;
-  }
+      ${foldHtml("ana-flow",mp.anaKind!=="drop"?"よく送る行き先":"よく乗せてくる出発地",anaFlowHtml(sel,10).replace(/<b>(よく送る行き先|よく乗せてくる出発地)<\/b>/,""))}
+      ${foldHtml("ana-recent","最近の乗車",`<div style="font-size:calc(12px*var(--fs,1));line-height:1.6">${sel.rides.slice(-8).reverse().map(({d,x})=>`${md(d)} ${esc(x.on)} ${esc(mp.anaKind!=="drop"?townShort(normAddr(x.from)):x.from)}${x.pickup?MUKAE:""} → ${esc(mp.anaKind!=="drop"?x.to:townShort(normAddr(x.to)))}　${x.fare!=null?yen(x.fare)+"円":""}`).join("<br>")}</div>`)}</div>`);
+  } else anaInfo._sel=null;
   // 都心送り：都心の4区の中で乗せた町は、一覧には出さない（数・地図のデータには入れたまま）
   const rawL = mp.anaKind==="toshin" ? raw.filter(o=>!toshinWard(o.town)) : raw;
-  if(mp.anaKind==="toshin") h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">一覧は都心（千代田・港・渋谷・中央）の外で乗せた町だけ。4区の中の乗車も、回数と地図には入っています。</div>`;
-  h+=`<table class="cmp" style="margin-top:6px"><tr><th style="text-align:left">町</th><th>回数</th><th>売上</th><th>平均</th></tr>${rawL.slice(0,20).map((o,i)=>`<tr data-tw="${esc(o.town)}" style="cursor:pointer${o.town===mp.anaSel?";font-weight:700":""}"><td>${i+1}. ${esc(o.town)}</td><td class="n">${o.n}</td><td class="n">${man(o.fare)}</td><td class="n">${yen(Math.round(o.fare/o.n))}</td></tr>`).join("")}</table>`;
+  let rk = mp.anaKind==="toshin" ? `<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:4px 0">一覧は都心（千代田・港・渋谷・中央）の外で乗せた町だけ。4区の中の乗車も、回数と地図には入っています。</div>` : "";
+  rk+=`<table class="cmp" style="margin-top:6px"><tr><th style="text-align:left">町</th><th>回数</th><th>売上</th><th>平均</th></tr>${rawL.slice(0,20).map((o,i)=>`<tr data-tw="${esc(o.town)}" style="cursor:pointer${o.town===mp.anaSel?";font-weight:700":""}"><td>${i+1}. ${esc(o.town)}</td><td class="n">${o.n}</td><td class="n">${man(o.fare)}</td><td class="n">${yen(Math.round(o.fare/o.n))}</td></tr>`).join("")}</table>`;
+  h+=foldHtml("ana-rank",`📋 町ごとの一覧<span class="muted">上位${Math.min(20,rawL.length)}町</span>`,rk);
   if(!raw.length) h=`<div class="muted">この条件（${esc(fLabel())}）の日報がありません。</div>`;
-  box.innerHTML=h; destWire(box); odWire(box);
+  box.innerHTML=h; destWire(box); odWire(box); foldBind(box);
   box.querySelectorAll("[data-tw]").forEach(tr=>tr.onclick=()=>{ mp.anaSel=tr.dataset.tw; mp.destQ=""; anaFocus(); anaInfo(); destShow();
     const fr=$("#anaFrame"); if(fr && !fr.hidden && fr.contentWindow) try{ fr.contentWindow.postMessage({src:"nippo-app",type:"ana-sel",town:mp.anaSel},"*"); }catch(e){} });
 }
@@ -5639,6 +5644,9 @@ function aimSvg(u){
     <circle cx="${st[1][0]}" cy="${st[1][1]}" r="${u*1.6}" fill="#b45309" stroke="#fff" stroke-width="${u*0.3}"/><text x="${st[1][0]}" y="${st[1][1]-u*2.4}" font-size="${u*3}" text-anchor="middle" fill="#b45309" stroke="#fff" stroke-width="${u*0.6}" paint-order="stroke" font-weight="800">🎯 ${esc(townShort(A.t)||A.t)}</text></g>`;
 }
 $("#bizAim").onclick=e=>{ e.stopPropagation(); aimSheet(); };
+function mapStick(){ if($("#v-map").hidden) return; const hd=document.querySelector("header"), avail=innerHeight-(hd?hd.offsetHeight:96);
+  ["#mapWrap","#anaFrame"].forEach(q=>{ const m=$(q); if(m) m.classList.toggle("stk", !!m.offsetParent && m.offsetHeight>0 && m.offsetHeight<=avail*0.72); }); }
+every(1500,mapStick); window.addEventListener("resize",mapStick);
 /* ---------- 🎤 音声：声で操作・文字や文章の入力／🔊 読み上げ ----------
    ・ヘッダーの🎤を押して話す（もう一度押すか、下の帯をタップでやめる）
    ・入力欄にカーソルがあるとき（またはポップアップに入力欄があるとき）は、話した言葉をそこへ文字で入れる（「改行」「全部消して」も使える）
