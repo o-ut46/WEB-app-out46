@@ -343,8 +343,9 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 .aggnav button.on{background:#0f6e5c;color:#fff;border-color:#0b5a4b;text-shadow:-1px -1px 0 #063a30,1px -1px 0 #063a30,-1px 1px 0 #063a30,1px 1px 0 #063a30,0 0 3px #063a30}
 .aggnav .dots{display:flex;gap:2px}.aggnav .dots i{width:6px;height:6px;border-radius:2px;display:inline-block}
 .tsn{color:#b45309;font-weight:800}
+.aggnow .extax{margin-left:auto;display:flex;align-items:center;gap:4px;font-weight:800;color:var(--ink);flex:none;cursor:pointer}.aggnow .extax input{width:18px;height:18px;margin:0}
 .aggnow .dots{display:flex;gap:2px;flex:none}.aggnow .dots i{width:8px;height:8px;border-radius:2px;display:inline-block}
-.aggnow{width:100%;display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);margin:0 2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aggnow i{width:9px;height:9px;border-radius:3px;flex:none}.aggnow .flt{margin-left:auto}
+.aggnow{width:100%;display:flex;align-items:center;gap:6px;font-size:calc(12px*var(--fs,1));color:var(--sub);margin:0 2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.aggnow i{width:9px;height:9px;border-radius:3px;flex:none}.aggnow .flt{margin-left:auto}.aggnow .flt+.extax{margin-left:8px}
 .aggpick{display:flex;align-items:center;gap:6px;width:100%;margin:2px 0 8px;padding:8px 10px;border:1px solid var(--line2);border-left:5px solid var(--c);border-radius:10px;background:var(--field);color:var(--ink);font-size:calc(14px*min(var(--fs,1),1.15));text-align:left}
 .aggpick .dots{display:flex;gap:3px;flex:none}.aggpick .dots i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .aggpick b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.aggpick .flt{font-size:calc(12px*var(--fs,1));color:var(--sub);white-space:nowrap}
@@ -504,6 +505,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="thumbs" id="thumbs"></div>
       <div class="row">
         <button class="btn" id="btnRead" disabled>読み取る</button>
+        <button class="btn sub" id="btnTax">税率 10% ▾</button>
         <button class="btn ghost" id="btnStop" hidden>中止</button>
         <button class="btn ghost" id="btnClear" hidden>選び直す</button>
       </div>
@@ -709,7 +711,7 @@ $("#tab-ev").onclick = () => { show("ev"); evOpen(); };
 document.addEventListener("click",e=>{ const d=e.target.closest("details.tlife[open],details.mhelp[open]"); if(!d||e.target.closest("summary,a,button,input,select,textarea,label")) return; d.open=false; });
 $("#tab-hnd").onclick = () => { show("hnd"); hndOpen(); };
 $("#tab-trn").onclick = () => { show("trn"); trnOpen(); };
-// 画面を左右にスワイプして「読み取り・一覧・地図・イベント」を行き来する
+// 画面を左右にスワイプして「設定・読み込み／集計一覧／地図／イベント／羽田／電車」を行き来する（端から反対側へ周回）
 // （地図の中・乗車の情報・イベントの日付めくり・スライダー・横にずらせる所は、それぞれの操作を優先）
 (()=>{ const ORDER=["read","list","map","ev","hnd","trn"]; let x0=null,y0=0,t0=0;
   const cur=()=>!$("#v-review").hidden ? "read" : ORDER.find(v=>!$("#v-"+v).hidden);
@@ -722,7 +724,7 @@ $("#tab-trn").onclick = () => { show("trn"); trnOpen(); };
     const t=e.touches[0]; x0=t.clientX; y0=t.clientY; t0=Date.now(); },{passive:true});
   document.addEventListener("touchend",e=>{ if(x0==null) return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0, dt=Date.now()-t0; x0=null;
     if(Math.abs(dx)<70 || Math.abs(dx)<Math.abs(dy)*1.6 || dt>700) return;
-    const v=cur(), i=ORDER.indexOf(v), j=i+(dx<0?1:-1); if(j<0||j>=ORDER.length) return;
+    const v=cur(), i=ORDER.indexOf(v), j=(i+(dx<0?1:-1)+ORDER.length)%ORDER.length;   // 端まで行ったら反対側へ周回
     $("#tab-"+ORDER[j]).click();
     const el=$("#v-"+(ORDER[j]==="read"&&draft?"review":ORDER[j])); el.classList.remove("tabInL","tabInR"); void el.offsetWidth; el.classList.add(dx<0?"tabInL":"tabInR");
   },{passive:true});
@@ -1055,6 +1057,7 @@ async function runQueue(ids){
     `完了：成功 ${ok}枚${ng?` ／ 失敗 ${ng}枚（写真は残しています。「再試行」で読み直せます）`:""}${ocr&&ok?"。アプリの中の読み取りは読み違いがあります。集計一覧で日付を開き「修正する」で確かめてください。":""}`, ng>0);
   renderQueue();
 }
+$("#btnTax").onclick=taxSheet; setTimeout(taxBtn,0);
 $("#btnRead").onclick = ()=>runQueue(null);
 $("#btnStop").onclick = ()=>{ ctl?.abort(); };
 
@@ -1585,21 +1588,35 @@ function wxLine(r){
 
 function weekStart(date){ const [y,m,d]=date.split("-").map(Number); const t=new Date(y,m-1,d); t.setDate(t.getDate()-t.getDay()); return iso(t); }
 function jpDate(date,withW){ const [y,m,d]=date.split("-").map(Number); return `${m}月${d}日${withW?`(${WD[new Date(y,m-1,d).getDay()]})`:""}`; }
+// 税率（%）。設定に保存し、日報と一緒に保存データ・同期に入る。集計の「税抜」がオンなら金額を税抜で数える
+const taxRate=()=>{ const v=+((typeof settings!=="undefined"&&settings.taxRate)??10); return isFinite(v)&&v>=0&&v<100?v:10; };
+const exTax=v=>Math.round((+v||0)/(1+taxRate()/100));
+function taxSheet(){
+  const r=taxRate();
+  openSheet("税率",`<div class="muted" style="line-height:1.6;margin-bottom:8px">今の税率：<b>${r}%</b>。集計一覧の「税抜」に✓を入れると、金額を税抜（税込 ÷ ${(1+r/100).toFixed(2)}）で出します。例：税込11,000円 → 税抜${yen(Math.round(11000/(1+r/100)))}円。入れた税率は保存され、変えるまでそのままです。</div>
+    <label class="f">税率（%）<input type="number" id="taxIn" inputmode="decimal" step="0.1" min="0" max="99" value="${r}"></label>`,
+    [...[8,10].map(v=>({label:`${v}%`,cls:r===v?"":"sub",fn:()=>taxSet(v)})),
+     {label:"入れた税率にする",cls:"wide",keep:true,fn:()=>{ const v=parseFloat(($("#taxIn")||{}).value); if(!(v>=0&&v<100)){ toast("0〜99の数で入れてください"); return; } closeSheet(); taxSet(v); }},
+     {label:"閉じる",cls:"ghost"}]);
+}
+function taxSet(v){ settings.taxRate=Math.round(v*10)/10; saveSettings(); taxBtn(); toast(`税率を${settings.taxRate}%にしました`); try{ renderSummary(); }catch(e){} }
+function taxBtn(){ const b=document.getElementById("btnTax"); if(b) b.textContent=`税率 ${taxRate()}% ▾`; }
 function stats(dates){
+  const F=ag.exTax?exTax:(v=>+v||0);   // 集計の「税抜」：金額は税抜で数える
   const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0, hi:FARE_HI.map(()=>0),
     band:BAND_DEF.map(()=>({fare:0,count:0,hi:[0,0,0,0]})), hr:Array.from({length:24},()=>({fare:0,count:0,hi:[0,0,0,0]})), wd:Array.from({length:9},()=>({fare:0,days:0,count:0,dist:0,dd:0,hi:[0,0,0,0]})),
     hrR:Array.from({length:24},()=>({fare:0,count:0})), wdR:Array.from({length:9},()=>({fare:0,count:0}))};
   for(const d of dates){
     const r=reports[d], s=summarize(r);
-    st.fare+=s.fare; st.count+=s.count; st.km+=s.km; st.pick+=s.pickups; st.work+=Math.max(0,s.work||0); st.bind+=s.bind||0; st.brk+=s.breakMin||0; st.rideMin+=s.rideMin||0;
+    st.fare+=F(s.fare); st.count+=s.count; st.km+=s.km; st.pick+=s.pickups; st.work+=Math.max(0,s.work||0); st.bind+=s.bind||0; st.brk+=s.breakMin||0; st.rideMin+=s.rideMin||0;
     const w=dayWeather(r); if(w.rainH) st.rainDays++;
-    const wi = catOf(d); st.wd[wi].fare+=s.fare; st.wd[wi].days++; st.wd[wi].count+=s.count;
-    if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=s.fare; st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
+    const wi = catOf(d); st.wd[wi].fare+=F(s.fare); st.wd[wi].days++; st.wd[wi].count+=s.count;
+    if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=F(s.fare); st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
     for(const x of r.rides||[]){
-      const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
-      { const fv=+x.fare||0, h0=m0!=null?Math.floor(m0/60)%24:-1; FARE_HI.forEach((t,i)=>{ if(fv>=t){ st.hi[i]++; if(b>=0) st.band[b].hi[i]++; if(h0>=0) st.hr[h0].hi[i]++; st.wd[wi].hi[i]++; } }); }
-      if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=x.fare||0; st.hr[h].count++; }
-      if((c=>c&&wxAt(c.date,c.h))(calHour(r,x.on))){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; st.wdR[wi].fare+=x.fare||0; st.wdR[wi].count++; if(m0!=null){ const h=Math.floor(m0/60)%24; st.hrR[h].fare+=x.fare||0; st.hrR[h].count++; } } else { st.dryRides++; st.dryFare+=x.fare||0; } }
+      const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=F(x.fare); st.band[b].count++; }
+      { const fv=F(x.fare), h0=m0!=null?Math.floor(m0/60)%24:-1; FARE_HI.forEach((t,i)=>{ if(fv>=t){ st.hi[i]++; if(b>=0) st.band[b].hi[i]++; if(h0>=0) st.hr[h0].hi[i]++; st.wd[wi].hi[i]++; } }); }
+      if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=F(x.fare); st.hr[h].count++; }
+      if((c=>c&&wxAt(c.date,c.h))(calHour(r,x.on))){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=F(x.fare); st.wdR[wi].fare+=F(x.fare); st.wdR[wi].count++; if(m0!=null){ const h=Math.floor(m0/60)%24; st.hrR[h].fare+=F(x.fare); st.hrR[h].count++; } } else { st.dryRides++; st.dryFare+=F(x.fare); } }
     }
   }
   st.km=Math.round(st.km*10)/10; st.dist=Math.round(st.dist*10)/10;
@@ -2035,7 +2052,7 @@ function renderSummary(){
   const barHtml=()=>`${ag.tabs.map((tb,k)=>`<button class="t3 ag ${ag.view==="agg"&&k===ag.active?"on":""} ${tb.on?"":"off"}" data-tab="${k}" style="--c:${SLOT_COLORS[k]}" title="${esc(agName(k))}"><b class="ck" data-on="${k}" role="checkbox" aria-checked="${tb.on}" aria-label="集計${k+1}を比較に使う">${tb.on?"✓":""}</b>${tb.auto?`${k+1} ${esc(tb.auto==="month"?"今月":autoTitle(tb))}`:`<span class="agw">集計</span>${k+1}`}</button>`).join("")}<button class="t3 ${ag.view==="nippo"?"on":""}" data-tab="n" style="--c:var(--ink)">📄 日報</button><button class="t3 nm ${nameSel!=="all"?"on":""}" id="nameBtn" style="--c:var(--ink)" title="名前で切り替え">👤 ${esc(nameLabel())} ▾</button><button class="t3 nm rn ${rainSel!=="all"?"on":""}" id="rainBtn" style="--c:#1f6fe0" title="雨で切り替え">☔ ${rainSel==="all"?"全て":rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"} ▾</button>`;
   const curLbl = ag.view==="nippo" ? "📄 日報" : `集計${ag.active+1}${ag.tabs[ag.active].auto?" "+esc(ag.tabs[ag.active].auto==="month"?"今月":autoTitle(ag.tabs[ag.active])):ag.tabs[ag.active].title?" "+esc(ag.tabs[ag.active].title):""}`;
   const flt=[nameSel!=="all"?"👤 "+esc(nameLabel()):"", rainSel!=="all"?"☔ "+(rainSel==="rain"?"雨":rainSel==="rain3"?"雨3h+":rainSel==="dry"?"晴曇":"記録なし"):""].filter(Boolean).join("・");
-  bot.innerHTML=`<div class="aggnav"><button type="button" data-av="agg" class="${ag.view==="agg"?"on":""}">📊 集計を見る</button><button type="button" data-av="pick">☑ 集計を選ぶ</button><button type="button" data-av="nippo" class="${ag.view==="nippo"?"on":""}">📄 日報</button><button type="button" data-av="save">💾 保存</button></div><div class="aggnow"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span>${ag.view==="agg"?`見ている：${curLbl}`:"📄 日報の一覧"}${flt?`<span class="flt">${flt}</span>`:""}</div>`;
+  bot.innerHTML=`<div class="aggnav"><button type="button" data-av="agg" class="${ag.view==="agg"?"on":""}">📊 集計を見る</button><button type="button" data-av="pick">☑ 集計を選ぶ</button><button type="button" data-av="nippo" class="${ag.view==="nippo"?"on":""}">📄 日報</button><button type="button" data-av="save">💾 保存</button></div><div class="aggnow"><span class="dots">${ag.tabs.map((tb,k)=>tb.on?`<i style="background:${SLOT_COLORS[k]}"></i>`:"").join("")}</span>${ag.view==="agg"?`見ている：${curLbl}`:"📄 日報の一覧"}${flt?`<span class="flt">${flt}</span>`:""}<label class="extax"><input type="checkbox" id="agExTax" ${ag.exTax?"checked":""}>税抜（${taxRate()}%）</label></div>`;
   const aggSheet=()=>{
     openSheet("集計の切り替え・比較に使うもの",`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin-bottom:6px;line-height:1.5">□で比較に使うかを切り替え、名前を押すとその集計を開きます。</div><div class="aggbar aggpop">${barHtml()}</div>`,[{label:"閉じる",cls:"ghost"}]);
     const sh=$("#sheet");
@@ -2046,6 +2063,7 @@ function renderSummary(){
   const saveSheet=()=>openSheet("💾 保存・読み込み・同期",`<div class="muted" style="line-height:1.6">${esc($("#listNote").textContent||"")}</div>`,
     [{label:"📤 書き出し（バックアップ・CSV）",fn:()=>setTimeout(()=>$("#btnExport").click(),60)},{label:"📥 読み込み",cls:"sub",fn:()=>setTimeout(()=>$("#btnImport").click(),60)},
      {label:"🔄 今すぐ同期（GitHub版 ⇄ マッキー版）",cls:"sub",keep:true,fn:()=>syncNow()},{label:"閉じる",cls:"ghost"}]);
+  { const c=bot.querySelector("#agExTax"); if(c) c.onchange=()=>{ ag.exTax=c.checked; saveAg(); renderSummary(); }; }
   bot.querySelectorAll("[data-av]").forEach(b=>b.onclick=()=>{ const v=b.dataset.av;
     if(v==="pick") return aggSheet(); if(v==="save") return saveSheet();
     if(ag.view===v){ $("#lvMid").scrollTop=0; return; } ag.view=v; saveAg(); renderSummary(); $("#lvMid").scrollTop=0; });
