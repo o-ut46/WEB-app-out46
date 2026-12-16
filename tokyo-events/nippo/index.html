@@ -277,6 +277,7 @@ table.cmp td,table.cmp th{padding:6px 2px}
 table.cmp td:first-child,table.cmp th:first-child{color:var(--sub);white-space:nowrap;padding-right:8px}
 table.cmp th{white-space:normal;text-align:right;font-size:calc(12px*var(--fs,1));line-height:1.3;word-break:keep-all}
 table.cmp td.n{white-space:nowrap;padding-left:10px}
+.dno{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:#7c3aed;color:#fff;font-size:11px;font-weight:800;text-align:center;margin-right:5px}
 .frow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .frow3.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .frow3 label.f{margin:0;min-width:0}
@@ -3536,7 +3537,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all",layers:mp.layers,band:mp.band,speed:mp.speed})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all",bizDest:mp.bizDest||[],layers:mp.layers,band:mp.band,speed:mp.speed})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -4196,6 +4197,10 @@ function bizPickups(T){
 function drawBiz(g,u){
   const all=bizHits(); mp.bizHit=all;
   const pk=bizPickups(); mp.bizPk=pk;
+  mp.bizDestHit=destHits();
+  mp.bizDestHit.slice(0,8).forEach((s,i)=>{ const R=u*(i?3.4:4.4), sel=mp.bizDestSel===s.a;
+    g+=`<g data-dspot="${esc(s.a)}"><circle cx="${s.p[0]}" cy="${s.p[1]}" r="${R}" fill="#7c3aed" fill-opacity="${sel?.28:.14}" stroke="#7c3aed" stroke-width="${u*(sel?0.8:0.5)}" stroke-dasharray="${u*1.2} ${u*0.7}" pointer-events="none"/>
+      <circle cx="${s.p[0]+R*0.78}" cy="${s.p[1]-R*0.78}" r="${u*1.5}" fill="#7c3aed" pointer-events="none"/><text x="${s.p[0]+R*0.78}" y="${s.p[1]-R*0.78+u*0.55}" font-size="${u*1.6}" font-weight="800" text-anchor="middle" fill="#fff" pointer-events="none">${i+1}</text></g>`; });
   for(const s of all) if(!s.h.length) g+=`<circle cx="${s.p[0]}" cy="${s.p[1]}" r="${u*0.55}" fill="var(--mapward)" opacity=".7" pointer-events="none"/>`;
   const on=all.filter(s=>s.h.length).sort((a,b)=>a.r-b.r||a.h.length-b.h.length);
   for(const s of on){
@@ -4241,6 +4246,54 @@ function bizPopLayout(){
   n.style.setProperty("bottom",nb+"px","important"); a.style.setProperty("bottom",ab+"px","important");
 }
 every(1000,bizPopLayout); window.addEventListener("resize",bizPopLayout);
+/* ---------- 🧭 行きたい方面：選んだ方面（区・市）へ向かうお客様を、この時間帯に乗せたことのある場所を、現在地から近い順に探す ----------
+   全ての日報から。見ている時刻の前後90分に乗せた乗車を使う（時刻が近いほど重く数える）。点数＝方面への回数×(0.5＋方面への割合)÷(1＋距離km÷2) */
+const destWard = a => { const s=normAddr(a); if(!s) return ""; if(/羽田空港|羽田(第[1-3１-３]|国際)/.test(s)) return "羽田空港"; if(/成田空港/.test(s)) return "成田空港";
+  const m=s.replace(/^東京都/,"").match(/^(?:.{2,3}?[道府県])?(.+?[区市町村])/); return m?m[1]:""; };
+function destList(){ const c={}; for(const d of Object.keys(reports)) for(const x of reports[d].rides||[]){ const w=destWard(x.to); if(w) c[w]=(c[w]||0)+1; } return Object.entries(c).sort((a,b)=>b[1]-a[1]); }
+function destHits(T){
+  const D=mp.bizDest||[]; if(!D.length) return [];
+  T = T ?? bizT(); const by={};
+  for(const d of Object.keys(reports)) for(const x of reports[d].rides||[]){
+    const a=normAddr(x.from), m=tmin(x.on); if(!a || m==null || !geo[a]) continue;
+    const dl=Math.min(bizDelta(m,T), bizDelta(T,m)); if(dl>90) continue;
+    const w=1-dl/120, o=by[a] ||= {a, n:0, wn:0, all:0, f:0, fn:0, to:{}, ex:[]};
+    o.all+=w; const dw=destWard(x.to);
+    if(D.includes(dw)){ o.n++; o.wn+=w; o.to[dw]=(o.to[dw]||0)+1; if(+x.fare){ o.f+=+x.fare; o.fn++; } if(o.ex.length<6) o.ex.push({d,x}); }
+  }
+  return Object.values(by).filter(o=>o.n).map(o=>{ const v=geo[o.a], p=prj(v[0],v[1]), km=gpsKm(p), rate=o.wn/o.all;
+    return {...o, p, km, rate, avg:o.fn?Math.round(o.f/o.fn):null, sc:o.wn*(0.5+rate)/(1+(km==null?0:km)/2)}; }).sort((a,b)=>b.sc-a.sc);
+}
+const destName = () => { const D=mp.bizDest||[]; return !D.length ? "" : D.length<=3 ? D.join("・") : D.slice(0,3).join("・")+`ほか${D.length-3}`; };
+function destSheet(){
+  const L=destList(), cur=new Set(mp.bizDest||[]);
+  const draw=()=>{ const q=($("#dsQ")||{}).value||""; $("#dsL").innerHTML=L.filter(([w])=>!q||w.includes(q)).slice(0,60).map(([w,n])=>`<button class="btn ${cur.has(w)?"":"sub"}" data-dw="${esc(w)}" style="padding:8px 6px">${cur.has(w)?"✓ ":""}${esc(w)}<small style="opacity:.7">（${n}）</small></button>`).join("")||`<div class="muted">見つかりません</div>`;
+    $("#dsL").querySelectorAll("[data-dw]").forEach(b=>b.onclick=()=>{ const w=b.dataset.dw; cur.has(w)?cur.delete(w):cur.add(w); draw(); }); };
+  openSheet("🧭 行きたい方面",`<div class="muted" style="line-height:1.6;margin-bottom:8px">向かいたい区・市を選んでください（いくつでも。もう一度タップで外せます）。その方面へ行くお客様を、今の時間帯に乗せたことのある場所を、<b>現在地から近い順</b>に探します。（ ）は今までにその方面へ送った回数。</div>
+    <input type="search" id="dsQ" placeholder="区・市の名前でしぼる" style="width:100%;margin-bottom:8px">
+    <div id="dsL" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:46vh;overflow:auto"></div>`,
+    [{label:"この方面で探す",cls:"wide",fn:()=>{ mp.bizDest=[...cur]; saveAna(); mp.bizDestSel=null; drawMap(); bizInfo(); if(cur.size&&!(gps&&gps.pos)) toast("現在地が分かると、近い順に出せます"); }},
+     ...(cur.size?[{label:"方面を外す",cls:"ghost",fn:()=>{ mp.bizDest=[]; saveAna(); drawMap(); bizInfo(); }}]:[]),
+     {label:"やめる",cls:"ghost"}]);
+  $("#dsQ").oninput=draw; draw();
+}
+function destInfoHtml(){
+  const D=mp.bizDest||[];
+  let h=`<div class="row" style="margin:6px 0"><button class="btn ${D.length?"":"sub"}" id="bizDestBtn" style="padding:8px 12px">🧭 行きたい方面：${D.length?esc(destName()):"選ぶ"} ▾</button></div>`;
+  if(!D.length) return h;
+  const L=(mp.bizDestHit||destHits()).slice(0,8), G=gps||{};
+  if(!L.length) return h+`<div class="muted" style="margin-bottom:6px">この時間帯（前後90分）に${esc(destName())}方面へ送った記録がありません。スライダーで時刻を変えると見つかるかもしれません。</div>`;
+  const b=L[0], kmT=s=>s.km==null?"":s.km<1?`約${Math.round(s.km*10)*100}m`:`約${s.km.toFixed(1)}km`;
+  h+=`<div class="card" style="margin:4px 0 8px;padding:8px 10px;background:var(--chip);line-height:1.6">👉 <b>${esc(destName())}方面なら：まず ${esc(b.a)}</b>${b.km!=null?`（現在地から${kmT(b)}）`:""}<br><small>この時間帯にここで乗せた${Math.round(b.all)}回くらいのうち、${b.n}回が${esc(destName())}方面（${Math.round(b.rate*100)}%）${b.avg?`・平均${yen(b.avg)}円`:""}${G.pos?"":"。現在地が分からないので距離は考えていません"}</small></div>
+   <table class="cmp" style="margin-bottom:8px"><tr><th style="text-align:left">🧭 乗せた場所</th><th>方面へ</th><th>割合</th>${G.pos?"<th>距離</th>":""}<th>平均</th></tr>
+   ${L.map((s,i)=>`<tr data-dspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizDestSel?";font-weight:700":""}"><td><span class="dno">${i+1}</span>${esc(s.a)}</td><td class="n">${s.n}回</td><td class="n">${Math.round(s.rate*100)}%</td>${G.pos?`<td class="n">${kmT(s)}</td>`:""}<td class="n">${s.avg?yen(s.avg)+"円":"—"}</td></tr>
+     ${s.a===mp.bizDestSel?`<tr><td colspan="5" style="white-space:normal;font-size:calc(12px*var(--fs,1));line-height:1.6;color:var(--ink)">${s.ex.map(({d,x})=>`${md(d)}(${WD[wday(d)]}) ${esc(x.on)} → ${esc(x.to||"")}　${x.fare!=null?yen(x.fare)+"円":""}`).join("<br>")}</td></tr>`:""}`).join("")}</table>`;
+  return h;
+}
+function destBind(box){
+  const b=box.querySelector("#bizDestBtn"); if(b) b.onclick=destSheet;
+  box.querySelectorAll("[data-dspot]").forEach(tr=>tr.onclick=()=>{ const a=tr.dataset.dspot; mp.bizDestSel=mp.bizDestSel===a?null:a; const s=(mp.bizDestHit||[]).find(o=>o.a===a); if(s&&mp.vb&&mp.bizDestSel) mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; drawMap(); bizInfo(); });
+}
 function bizInfo(){
   const box=$("#mapInfo"); if(!box) return;
   const T=bizT(), ds=bizDates();
@@ -4249,6 +4302,7 @@ function bizInfo(){
   const total=hits.reduce((t,s)=>t+s.h.length,0);
   const pl=G.pos?gpsPlace():null;
   let h=(G.on&&GPS_OK)?`<div class="gpsnow">🚕 <b>いま：</b>${G.pos?(pl?esc(pl.name)+`<small class="muted">（記録の住所から約${Math.round(pl.d*1000)}m）</small>`:"近くに記録の住所がありません"):"現在地をさがしています…"}${G.pos&&G.acc?`<small class="muted">・精度約${Math.round(G.acc)}m</small>`:""}</div>`:GPS_OK?`<div class="gpsnow muted">🚕 地図の「📍」を押すと、今いる場所に車のマークが出ます。</div>`:"";
+  h+=destInfoHtml();
   h+=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>
    <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:calc(12px*var(--fs,1));margin:0 0 6px">${BIZ_FARE.map((t,i)=>`<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgb(${t[1].join(",")});vertical-align:-1px;margin-right:3px"></span>${["〜5千円","〜1万円","〜2万円未満","2万円以上"][i]}</span>`).join("")}<span class="muted">平均単価（今日の曜日・${NAV_WX[navNowWx()]||"天気"}を重く）・回数が多いほど明るい</span></div>`;
@@ -4275,7 +4329,7 @@ function bizInfo(){
     h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
      ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizFareCol(s.avg,s.h.length)};margin-right:5px"></span>${esc(s.a)}${s.avg?`<small class="muted"> 平均${yen(s.avg)}円</small>`:""}${toshinWard(s.a)?"":(r=>r&&r.n?`<small class="tsn"> 🏙都心${r.p}%</small>`:"")(toshinRate(townOf(s.a)))}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
   }
-  box.innerHTML=h;
+  box.innerHTML=h; destBind(box);
   const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順","",[
     {label:"回数の多い順",cls:mp.bizSort!=="near"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort","count");}catch(e){} bizInfo(); }},
     {label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort","near");}catch(e){} bizInfo(); }},
@@ -5173,7 +5227,7 @@ async function navAi(C){
   if(!sample){ box.innerHTML=navPlanHtml(); box.scrollIntoView({behavior:"smooth",block:"nearest"}); return; }
   box.innerHTML=`<div class="card" style="margin-top:10px;padding:10px;background:var(--chip)">🤖 考えています…（10〜30秒）</div>`;
   box.scrollIntoView({behavior:"smooth",block:"nearest"});
-  const S={いま:`${hm(C.T).padStart(5,"0")}`,曜日の種類:C.dtNow==="hol"?"土日祝":"平日",天気:C.wxNow?NAV_WX[C.wxNow]:"不明",現在地:C.here?(C.here.town||"GPSのみ"):"不明",
+  const S={いま:`${hm(C.T).padStart(5,"0")}`,曜日の種類:C.dtNow==="hol"?"土日祝":"平日",天気:C.wxNow?NAV_WX[C.wxNow]:"不明",現在地:C.here?(C.here.town||"GPSのみ"):"不明",...((mp.bizDest||[]).length?{行きたい方面:{方面:mp.bizDest,"方面へ送ったことのある乗せた場所（近い順のおすすめ）":destHits().slice(0,6).map(s=>({場所:s.a,方面へ:s.n+"回",割合:Math.round(s.rate*100)+"%",距離km:s.km==null?null:+s.km.toFixed(1),平均料金:s.avg}))}}:{}),
     行くと良いエリア:C.areas.slice(0,8).map(a=>({町:a.t,都心送り:(toshinWard(a.t)?"都心の中":(r=>r?`${r.p}%（${r.n}回・平均${r.avg}円）`:"不明")(toshinRate(a.t))),移動込み時間単価:(a.min!=null&&a.ev?Math.round(a.ev*60/(a.min+25)):null),この時間帯の回数:a.n,乗せられる見込み:Math.round(a.rate*100)+"%",平均料金:a.avg,期待値:a.ev,移動分:a.min,"5千円以上":a.long,空港行き:a.hnd,イベント:(a.evs||[]).map(s=>s.x+"終演 "+s.e.t)})),
     降ろした後:C.after?{回数:C.after.n,次の乗車まで中央値分:C.after.med,"1.5km以内で乗せた割合":C.after.nearShare,迎車の割合:C.after.pickShare,次に乗せた場所:C.after.next}:null,
     これからの時間ごとの1乗務あたり売上:C.hours.map(o=>({時:o.h,円:o.yen,回:o.n,乗務数:o.sh})),
@@ -5186,6 +5240,7 @@ async function navAi(C){
 ・続けて箇条書きで4〜6行：行く順番と時刻の目安、そこを選ぶ理由（数字を使う）、降ろした後の動き方、売上を伸ばすコツ。
 ・「都心送り」は、その町で乗せたお客様のうち都心（千代田区・港区・渋谷区・中央区）へ送った割合（全ての日報から）。都心へ戻るお客様は単価が上がりやすいので、高単価を狙う手がかりとして使い、勧めるときは理由に入れる。
 ・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
+・データに「行きたい方面」があるときは、運転手がその方面へ向かいたいということ。その方面へ行くお客様を乗せたことのある場所（近い順のおすすめ）を最優先で勧め、現在地から近く、寄り道せずに行ける所を選ぶ。
 ・データにないことは推測だと分かるように書く。回数が少ない数字は「参考程度」と書く。安全運転と法令順守に反することは勧めない。
 ・運転の合間に読むので、全体で300字以内。見出しや記号の装飾は使わない（「・」の箇条書きだけ）。
 
@@ -5228,7 +5283,7 @@ async function navPlanMake(force){
         "3時間以内に終わるイベント":(C.pk||[]).slice(0,4).map(s=>({区:s.w,終了:s.x,名前:s.e.t})),
         羽田の到着便:C.hs?C.hs.slice(0,2).map(o=>({時間帯:hsHM(o.a)+"〜"+hsHM(o.b),国内線:o.D,国際線:o.I})):null}); }
     const here=C0.here?(C0.here.town||"GPSの位置"):"";
-    const data={作った時刻:`${pad(h0)}:${pad(now.getMinutes())}`,曜日の種類:C0.dtNow==="hol"?"土日祝":"平日",天気:C0.wxNow?NAV_WX[C0.wxNow]:"不明",現在地:here||"不明",
+    const data={作った時刻:`${pad(h0)}:${pad(now.getMinutes())}`,曜日の種類:C0.dtNow==="hol"?"土日祝":"平日",天気:C0.wxNow?NAV_WX[C0.wxNow]:"不明",現在地:here||"不明",...((mp.bizDest||[]).length?{行きたい方面:{方面:mp.bizDest,"方面へ送ったことのある乗せた場所（近い順のおすすめ）":destHits().slice(0,6).map(s=>({場所:s.a,方面へ:s.n+"回",割合:Math.round(s.rate*100)+"%",距離km:s.km==null?null:+s.km.toFixed(1),平均料金:s.avg}))}}:{}),
       時間ごとの1乗務あたり売上:C0.hours.map(o=>({時:o.h,円:o.yen,回:o.n})),時間ごと:H,データ:`日報${Object.keys(reports).filter(byName).length}乗務・${C0.total}乗車`};
     const r=await sample(`あなたは東京のタクシー乗務員の営業アドバイザーです。下のデータは、この乗務員自身の過去の日報から計算した数字と、今日のイベント・羽田空港の到着便です。
 これから6時間について、1時間ごとの動き方を作ってください。乗務員は運転の合間に、その時間になったら別のアプリで読みます（現在地は作った時点のもの）。
@@ -5236,6 +5291,7 @@ async function navPlanMake(force){
 {"summary":"今日のこれからの方針を一言（40字以内）","hours":[{"h":${h0},"text":"その1時間の動き方（「・」の箇条書き2〜3行、合わせて110字以内。どこへ行くか・理由の数字・次の動き）"}, …全部で6個、h は ${H.map(x=>x.時).join("・")}]}
 ・「都心送り」は、その町で乗せたお客様のうち都心（千代田区・港区・渋谷区・中央区）へ送った割合（全ての日報から）。都心へ戻るお客様は単価が上がりやすいので、高単価を狙う手がかりとして使い、勧めるときは理由に入れる。
 ・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
+・データに「行きたい方面」があるときは、運転手がその方面へ向かいたいということ。その方面へ行くお客様を乗せたことのある場所（近い順のおすすめ）を最優先で勧め、現在地から近く、寄り道せずに行ける所を選ぶ。
 ・データにないことは推測と分かるように。回数が少ない数字は「参考程度」。安全運転と法令順守に反することは勧めない。
 
 データ：
@@ -5406,6 +5462,7 @@ async function omkAi(){
 【これからの動き】時間ごとに、どこを狙うか・単価をどう上げるか（3〜5行の「・」）
 【休憩】いつ・どのくらい取ると売上への影響が小さいか、休憩の長さで売上がどう変わっているか（2〜3行）
 ・目指すのは営業収入をより多く積み上げる効率。都心へ戻るお客様（都心送り）も狙いに入れるが、判断の物差しは「時間単価」（1時間あたりの売上）。「移動込み時間単価」は、期待値を、向かう時間＋乗せて送る時間の目安25分で割った1時間あたりの目安。遠回りや寄り道で時間単価が下がるなら勧めず、決めた所へ寄り道せずまっすぐ向かうことを優先する。単価が高くても、向かう時間が長くて時間単価が下がる所は理由と一緒に注意する。
+・データに「行きたい方面」があるときは、運転手がその方面へ向かいたいということ。その方面へ行くお客様を乗せたことのある場所（近い順のおすすめ）を最優先で勧め、現在地から近く、寄り道せずに行ける所を選ぶ。
 ・データにないことは推測と分かるように。回数が少ない数字は参考程度と書く。安全運転と法令（拘束時間・休憩のルール）を守る範囲で。全体で450字以内。
 
 データ：${JSON.stringify(data)}`,{modelTier:"default"});
