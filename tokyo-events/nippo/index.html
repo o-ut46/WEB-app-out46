@@ -2678,32 +2678,9 @@ function openSettings(){
     .map(([k,v])=>`<button class="btn block ${cur===k?"":"sub"}" data-store="${k}" ${k==="account"&&!accOk?"disabled":""}>${cur===k?"✓ ":""}${v}</button>`).join("");
   const box=$("#setBody"); if(!box) return;
   box.innerHTML = `
-    ${/\.github\.io$/.test(location.hostname)?"":`<h3 style="margin-top:0">読み取りの精度（Claude）</h3>
+    ${/\.github\.io$/.test(location.hostname)?"":`<h3>読み取りの精度（Claude）</h3>
     <div class="setrow">${tierBtns}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
-    <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
-    <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。<b>どちらも自動</b>です：GitHub版は開いている間（どのタブでも）GPSがオンなら3分ごと・150m動いたときに送り、マッキー版は開いている間1分ごと・画面に戻ったときに読み取ります（GitHub版を閉じたり画面を消したりすると、携帯の仕組みでGPSは止まります）。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
-    ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
-    ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div>`:""}
-    <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
-    ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
-    <h3>🔄 日報の自動同期（GitHub版 ⇄ マッキー版）</h3>
-    <div class="muted" style="line-height:1.6">日報と設定を、中継（Cloudflare）に上の共有コードで預け、もう一方の版が開いたときに自動で取り込みます。日報を保存・削除すると15秒後に預けます。両方の版で共有コードが同じである必要があります。</div>
-    <div class="setrow" style="margin-top:6px"><button class="btn block ${asOn()?"":"sub"}" id="asOnB">${asOn()?"✓ ":""}自動で同期する</button><button class="btn block ${asOn()?"sub":""}" id="asOffB">${asOn()?"":"✓ "}しない</button></div>
-    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">状態：${asState.at?`${new Date(asState.at).toTimeString().slice(0,5)} ${asState.ok?"✅ ":"❌ "}${esc(asState.msg)}`:"まだ動いていません"}</div>
-    <button class="btn sub" id="asNow" style="margin-top:4px;padding:6px 10px">🔄 今すぐ同期</button>
-    <h3>⚡ 速報（羽田・電車のお知らせ）</h3>
-    <div class="muted" style="line-height:1.6">羽田の遅れ便・欠航、電車の遅れ・見合わせ、終電30分前を、画面の上にポップアップで知らせます。種類ごとに止められます。</div>
-    <button class="btn sub block" id="ktOpen" style="margin-top:6px">⚡ 速報の設定を開く</button>
-    <h3>👥 かいタク役立ち情報（招待コード）</h3>
-    <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
-    ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
-    <h3>📚 タクライフまとめ</h3>
-    <div class="muted" style="margin-bottom:6px;line-height:1.6">売上を上げることにつながる話だけを、ウェブの記事・公的資料からまとめました。押すと開きます。</div>
-    ${takuLifeHtml()}
-    <h3>保存先</h3>
-    <div class="setrow">${storeBtns}</div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
     ${(/\.github\.io$/.test(location.hostname)||(sample&&!sample.api))?"":`<h3>写真の読み取り方</h3>
     <div class="setrow">${[["ocr","アプリの中で（無料）"],["api","Claude（APIキー）"]].map(([k,l])=>{ const on=(k==="api")===!useOcr(); return `<button class="btn ${on?"":"sub"}" data-readway="${k}">${on?"✓ ":""}${l}</button>`; }).join("")}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">アプリの中で：無料。写真は端末の中だけで読み、どこにも送りません。初回だけ文字データ（数MB）をダウンロードします。表の読み違いが多いので、読んだあとに集計一覧の「修正する」で確かめてください。<br>Claude：下のAPIキーが要ります（使った分だけ料金）。とても正確です。</div>
@@ -2712,16 +2689,20 @@ function openSettings(){
     <input type="password" id="setApiKey" placeholder="${apiKey()?"保存済み（変えるときだけ入力）":"sk-ant-…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setApiSave" style="flex:1">このキーを使う</button>${apiKey()?`<button class="btn ghost" id="setApiDel">キーを消す</button>`:""}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">${apiKey()?"✓ キーが保存されています。読み取りの精度の「速さ優先・標準・高精度」は、それぞれ Haiku・Sonnet・Opus を使います。":"まだキーがありません。"}</div>`}
-    <h3>羽田・電車をその場で取る中継（Cloudflare Workers）</h3>
-    <div class="muted" style="line-height:1.6;margin-bottom:6px">中継のアドレス（https://〜.workers.dev）を入れると、羽田・電車のタブを開いたときと「↻ 更新」を押したときに、その場で最新の情報を取ります（1〜2秒）。つながらないときは、これまでどおりGitHubの1時間ごとの結果を使います。</div>
-    <input type="url" id="setRelay" placeholder="https://kaitaku-relay.〜.workers.dev" value="${esc(relayUrl())}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div class="row" style="margin-top:6px"><button class="btn sub" id="setRelaySave" style="flex:1">保存して試す</button>${relayUrl()?`<button class="btn ghost" id="setRelayDel">使わない</button>`:""}</div>
-    <div class="muted" id="setRelayMsg" style="margin-top:6px">${relayUrl()?"✓ 中継を使っています。":"まだ中継のアドレスがありません。"}</div>
-    <h3>更新ボタン用のGitHubトークン（羽田・電車）</h3>
-    <div class="muted" style="line-height:1.6;margin-bottom:6px">羽田・電車の情報は1時間に1回、自動で検索します。タブの「↻ 更新」を押したときにその場で検索させるには、GitHubのトークンが要ります（無料）。<br>作り方：GitHub（github.com）にログイン → 右上のアイコン → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token。Repository access で「Only select repositories」→ <b>WEB-app-out46</b>、Permissions の <b>Actions</b> を「Read and write」にして作成し、出てきた github_pat_… をここに貼ります。トークンはこの端末にだけ保存し、GitHub以外には送りません。</div>
-    <input type="password" id="setGhTok" placeholder="${ghToken()?"保存済み（変えるときだけ入力）":"github_pat_…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div class="row" style="margin-top:6px"><button class="btn sub" id="setGhSave" style="flex:1">このトークンを使う</button>${ghToken()?`<button class="btn ghost" id="setGhDel">消す</button>`:""}</div>
-    <div class="muted" style="margin-top:6px">${ghToken()?"✓ トークンが保存されています。「↻ 更新」でその場で検索します。":"まだトークンがありません（「↻ 更新」は1時間ごとの最新を読み直すだけです）。"}</div>
+    <h3>🔄 日報の自動同期（GitHub版 ⇄ マッキー版）</h3>
+    <div class="muted" style="line-height:1.6">日報と設定を、中継（Cloudflare）に上の共有コードで預け、もう一方の版が開いたときに自動で取り込みます。日報を保存・削除すると15秒後に預けます。両方の版で共有コードが同じである必要があります。</div>
+    <div class="setrow" style="margin-top:6px"><button class="btn block ${asOn()?"":"sub"}" id="asOnB">${asOn()?"✓ ":""}自動で同期する</button><button class="btn block ${asOn()?"sub":""}" id="asOffB">${asOn()?"":"✓ "}しない</button></div>
+    <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">状態：${asState.at?`${new Date(asState.at).toTimeString().slice(0,5)} ${asState.ok?"✅ ":"❌ "}${esc(asState.msg)}`:"まだ動いていません"}</div>
+    <button class="btn sub" id="asNow" style="margin-top:4px;padding:6px 10px">🔄 今すぐ同期</button>
+    <h3>📡 GitHub版の現在地をマッキー版で使う</h3>
+    <div class="muted" style="line-height:1.6">GitHub版のGPSの現在地を、中継（Cloudflare）に「共有コード」つきで預け、マッキー版が「かいタク中継」コネクタで読み取ります。マッキー版の🤖お任せ・🎯狙う・地図の車マークが、GitHub版の現在地で動きます。<b>どちらも自動</b>です：GitHub版は開いている間（どのタブでも）GPSがオンなら3分ごと・150m動いたときに送り、マッキー版は開いている間1分ごと・画面に戻ったときに読み取ります（GitHub版を閉じたり画面を消したりすると、携帯の仕組みでGPSは止まります）。位置は6時間で自動的に消えます。共有コードは同期で両方の版に入ります。</div>
+    ${/\.github\.io$/.test(location.hostname)?`<div class="setrow" style="margin-top:6px"><button class="btn block ${locShareOn()?"":"sub"}" id="locOn">${locShareOn()?"✓ ":""}送る（GPSがオンのとき）</button><button class="btn block ${locShareOn()?"sub":""}" id="locOff">${locShareOn()?"":"✓ "}送らない</button></div>`:""}
+    ${/\.github\.io$/.test(location.hostname)?`<div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">送った状態：${locSent.at?`${new Date(locSent.at).toTimeString().slice(0,5)} ${locSent.ok?"✅ 届きました":"❌ "+esc(locSent.err||"失敗")}`:(gps.pos?"まだ送っていません":"GPSがオフか、まだ現在地が取れていません")}</div>`:""}
+    <div class="muted" style="margin-top:4px;font-size:calc(12px*var(--fs,1))">この版の共有コード：<code style="user-select:all;font-size:calc(14px*var(--fs,1));color:var(--ink)">${esc(locCode())}</code>　<button class="btn ghost" id="locNew" style="padding:2px 8px;font-size:calc(11px*var(--fs,1))">作り直す</button></div>
+    ${/\.github\.io$/.test(location.hostname)?"":`<div style="display:flex;gap:6px;margin-top:6px"><input id="locIn" placeholder="GitHub版の共有コードを入れる" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="locSet" style="padding:6px 12px">そろえる</button></div><div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:2px">GitHub版の設定に出ている共有コードを入れると、そろいます（同期でも自動でそろいます）。</div>`}
+    <h3>保存先</h3>
+    <div class="setrow">${storeBtns}</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">切り替えるとき、今の日報は切り替え先にコピーされます。${accOk?"":"<br>この画面ではアカウント保存は使えません。"}</div>
     <h3>📅 シフト（月の区切り・出番）</h3>
     <div style="font-weight:800;margin:2px 0 6px">月の区切り（締め日）</div>
     ${shiftHtml()}
@@ -2734,6 +2715,25 @@ function openSettings(){
     <div class="muted" style="margin-top:6px;line-height:1.6">ここの設定は、GitHub版とマッキー版で共有し、日報と一緒に保存データ（アカウント・書き出し）にも入ります。最後に変えた方が残り、古い設定で戻ることはありません。</div>
     <h3>連休（GW・お盆・シルバーウィークなど）</h3>
     ${rkHtml()}
+    <h3>👥 かいタク役立ち情報（招待コード）</h3>
+    <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
+    ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
+    <h3>📚 タクライフまとめ</h3>
+    <div class="muted" style="margin-bottom:6px;line-height:1.6">売上を上げることにつながる話だけを、ウェブの記事・公的資料からまとめました。押すと開きます。</div>
+    ${takuLifeHtml()}
+    <h3>羽田・電車をその場で取る中継（Cloudflare Workers）</h3>
+    <div class="muted" style="line-height:1.6;margin-bottom:6px">中継のアドレス（https://〜.workers.dev）を入れると、羽田・電車のタブを開いたときと「↻ 更新」を押したときに、その場で最新の情報を取ります（1〜2秒）。つながらないときは、これまでどおりGitHubの1時間ごとの結果を使います。</div>
+    <input type="url" id="setRelay" placeholder="https://kaitaku-relay.〜.workers.dev" value="${esc(relayUrl())}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:6px"><button class="btn sub" id="setRelaySave" style="flex:1">保存して試す</button>${relayUrl()?`<button class="btn ghost" id="setRelayDel">使わない</button>`:""}</div>
+    <div class="muted" id="setRelayMsg" style="margin-top:6px">${relayUrl()?"✓ 中継を使っています。":"まだ中継のアドレスがありません。"}</div>
+    <h3>⚡ 速報（羽田・電車のお知らせ）</h3>
+    <div class="muted" style="line-height:1.6">羽田の遅れ便・欠航、電車の遅れ・見合わせ、終電30分前を、画面の上にポップアップで知らせます。種類ごとに止められます。</div>
+    <button class="btn sub block" id="ktOpen" style="margin-top:6px">⚡ 速報の設定を開く</button>
+    <h3>更新ボタン用のGitHubトークン（羽田・電車）</h3>
+    <div class="muted" style="line-height:1.6;margin-bottom:6px">羽田・電車の情報は1時間に1回、自動で検索します。タブの「↻ 更新」を押したときにその場で検索させるには、GitHubのトークンが要ります（無料）。<br>作り方：GitHub（github.com）にログイン → 右上のアイコン → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token。Repository access で「Only select repositories」→ <b>WEB-app-out46</b>、Permissions の <b>Actions</b> を「Read and write」にして作成し、出てきた github_pat_… をここに貼ります。トークンはこの端末にだけ保存し、GitHub以外には送りません。</div>
+    <input type="password" id="setGhTok" placeholder="${ghToken()?"保存済み（変えるときだけ入力）":"github_pat_…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row" style="margin-top:6px"><button class="btn sub" id="setGhSave" style="flex:1">このトークンを使う</button>${ghToken()?`<button class="btn ghost" id="setGhDel">消す</button>`:""}</div>
+    <div class="muted" style="margin-top:6px">${ghToken()?"✓ トークンが保存されています。「↻ 更新」でその場で検索します。":"まだトークンがありません（「↻ 更新」は1時間ごとの最新を読み直すだけです）。"}</div>
     <h3>詳しい地図のページ</h3>
     <input type="text" id="setMapUrl" value="${esc(mapUrl())}" style="width:100%;font-size:calc(13px*var(--fs,1))" inputmode="url" autocapitalize="off" autocorrect="off">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setMapSave" style="flex:1">このURLにする</button><button class="btn ghost" id="setMapReset">元に戻す</button></div>
