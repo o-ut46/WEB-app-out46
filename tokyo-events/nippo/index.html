@@ -1583,7 +1583,7 @@ function weekStart(date){ const [y,m,d]=date.split("-").map(Number); const t=new
 function jpDate(date,withW){ const [y,m,d]=date.split("-").map(Number); return `${m}月${d}日${withW?`(${WD[new Date(y,m-1,d).getDay()]})`:""}`; }
 function stats(dates){
   const st={days:dates.length, dist:0, distDays:0, distKm:0, distFare:0, fare:0, count:0, km:0, pick:0, work:0, bind:0, brk:0, rideMin:0, rainDays:0, rainRides:0, rainFare:0, dryRides:0, dryFare:0, hi:FARE_HI.map(()=>0),
-    band:BAND_DEF.map(()=>({fare:0,count:0})), hr:Array.from({length:24},()=>({fare:0,count:0})), wd:Array.from({length:9},()=>({fare:0,days:0,count:0,dist:0,dd:0})),
+    band:BAND_DEF.map(()=>({fare:0,count:0,hi:[0,0,0,0]})), hr:Array.from({length:24},()=>({fare:0,count:0,hi:[0,0,0,0]})), wd:Array.from({length:9},()=>({fare:0,days:0,count:0,dist:0,dd:0,hi:[0,0,0,0]})),
     hrR:Array.from({length:24},()=>({fare:0,count:0})), wdR:Array.from({length:9},()=>({fare:0,count:0}))};
   for(const d of dates){
     const r=reports[d], s=summarize(r);
@@ -1593,7 +1593,7 @@ function stats(dates){
     if(r.distKm!=null && r.distKm>0){ st.dist+=r.distKm; st.distDays++; st.distKm+=s.km; st.distFare+=s.fare; st.wd[wi].dist+=r.distKm; st.wd[wi].dd++; }
     for(const x of r.rides||[]){
       const m0=tmin(x.on); const b=bandOf(m0??0); if(b>=0){ st.band[b].fare+=x.fare||0; st.band[b].count++; }
-      { const fv=+x.fare||0; FARE_HI.forEach((t,i)=>{ if(fv>=t) st.hi[i]++; }); }
+      { const fv=+x.fare||0, h0=m0!=null?Math.floor(m0/60)%24:-1; FARE_HI.forEach((t,i)=>{ if(fv>=t){ st.hi[i]++; if(b>=0) st.band[b].hi[i]++; if(h0>=0) st.hr[h0].hi[i]++; st.wd[wi].hi[i]++; } }); }
       if(m0!=null){ const h=Math.floor(m0/60)%24; st.hr[h].fare+=x.fare||0; st.hr[h].count++; }
       if((c=>c&&wxAt(c.date,c.h))(calHour(r,x.on))){ if(rideRain(r,x)){ st.rainRides++; st.rainFare+=x.fare||0; st.wdR[wi].fare+=x.fare||0; st.wdR[wi].count++; if(m0!=null){ const h=Math.floor(m0/60)%24; st.hrR[h].fare+=x.fare||0; st.hrR[h].count++; } } else { st.dryRides++; st.dryFare+=x.fare||0; } }
     }
@@ -1607,10 +1607,11 @@ function metricVal(o, metric, days){
   if(metric==="avg") return o.count? Math.round(o.fare/o.count):0;
   if(metric==="perShift") return days? Math.round(o.fare/days):0;
   if(metric==="dist") return o.dd? Math.round(o.dist/o.dd*10)/10 : null;
+  if(/^hi\d$/.test(metric)){ const i=+metric[2]; return o.hi&&o.count? Math.round(o.hi[i]/o.count*1000)/10 : null; }   // 高額の確率（%）
   return o.fare;
 }
 const man=v=> v>=100000 ? `${(Math.round(v/1000)/10).toLocaleString("ja-JP")}万円` : `${yen(v)}円`;
-const fmtV=(v,metric)=> metric==="count" ? `${v}回` : metric==="dist" ? `${v}km` : `${yen(v)}円`;
+const fmtV=(v,metric)=> metric==="count" ? `${v}回` : metric==="dist" ? `${v}km` : /^hi\d$/.test(metric) ? `${v}%` : `${yen(v)}円`;
 
 function chartSVG(groups, series, metric, wide, line){
   // groups: [label], series: [{label,color,vals:[]}], line: {vals:[],label}（乗車回数の折れ線・右の目盛り）
@@ -1711,7 +1712,7 @@ addEventListener("resize",()=>{ const w=chartFit.w; chartMeasure(); if(Math.abs(
 const SLOT_COLORS=["#2a78d6","#eb6834","#1baf7a","#8b5cf6","#d4a017","#e0457b","#0891b2","#65a30d"];
 const AGN=8;   // 集計の数（1〜5は自動、6〜8は任意）
 const UNITS={year:"年",month:"月",week:"週",day:"日"};
-const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価",dist:"走行距離（1乗務平均）"};
+const METRICS={fare:"売上合計",perShift:"1乗務あたり売上",count:"営業回数",avg:"平均単価",dist:"走行距離（1乗務平均）",hi0:"5,000円以上の確率",hi1:"10,000円以上の確率",hi2:"15,000円以上の確率",hi3:"20,000円以上の確率"};
 const AXES={band:"1時間ごと",wday:"曜日別"};
 const WD8=["日","月","火","水","木","金","土","祝から","祝まで"];   // 祝から＝祝日に出庫、祝まで＝翌日が祝日（祝前日に出庫）
 const DPRE={"3d":["直近3日",3],"7d":["直近1週間",7],"1mo":["直近ひと月",0]};
