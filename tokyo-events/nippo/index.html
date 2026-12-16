@@ -218,6 +218,7 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 .chip.on{background:var(--solid);color:#fff;border-color:var(--ink)}
 .ln{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}.ln.b{background:#1f6fe0}.ln.r{background:repeating-linear-gradient(90deg,#1f6fe0 0 4px,transparent 4px 7px)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}.dot.g{background:#0f6e5c}.dot.o{background:#d9480f;border-radius:2px}
+#v-map>.card,#v-map>details{position:relative;z-index:31}
 #v-map .mapwrap.stk,#v-map #anaFrame.stk{position:sticky;top:calc(var(--hdr,96px) + 4px);z-index:30}
 .mapwrap{position:relative;border-radius:14px;overflow:hidden;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #mapSvg{display:block;width:100%;height:58vh;min-height:300px;touch-action:none;user-select:none}
@@ -249,6 +250,7 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
 /* 🧭行きたい・🎯狙う・🤖お任せ を決めたときの地図のバナー（向かう地域。追加の情報は横に流して繰り返す。タップで大きく↔元に戻す） */
 .destpop{background:#7c3aed!important}
+.mepop{background:#1f6fe0!important}.mepop.on{box-shadow:0 0 0 3px rgba(31,111,224,.35),0 1px 4px rgba(0,0,0,.3)}
 details.mfold{margin:4px 0}
 details.mfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:800;font-size:calc(15px*var(--fs,1));padding:8px 2px;-webkit-user-select:none;user-select:none}
 details.mfold>summary::-webkit-details-marker{display:none}
@@ -647,6 +649,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <button class="hndpop navpop biz-only" id="bizNav" type="button">🤖 お任せ</button>
       <button class="hndpop navpop aimpop biz-only" id="bizAim" type="button">🎯 狙う</button>
       <button class="hndpop navpop destpop biz-only" id="bizDest" type="button">🧭 行きたい</button>
+      <button class="hndpop navpop mepop biz-only" id="bizMe" type="button">📍 現在地</button>
       <div class="mbanner biz-only noswipe" id="mapBanner" hidden></div>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
@@ -4328,6 +4331,7 @@ function bizPopLayout(){
   const h=$("#bizHnd"), n=$("#bizNav"), a=$("#bizAim"), w=$("#bizDest"); if(!h||!n||!a||$("#v-map").hidden||!h.offsetParent) return;
   const base=parseFloat(getComputedStyle(h).bottom)||8, gap=6, nb=base+h.offsetHeight+gap, ab=nb+n.offsetHeight+gap, wb=ab+a.offsetHeight+gap;
   n.style.setProperty("bottom",nb+"px","important"); a.style.setProperty("bottom",ab+"px","important"); if(w) w.style.setProperty("bottom",wb+"px","important");
+  const me=$("#bizMe"); if(me&&w){ me.style.setProperty("bottom",(wb+w.offsetHeight+gap)+"px","important"); me.classList.toggle("on",!!(gps&&gps.pos)); me.textContent=gps&&gps.pos?"📍 現在地へ":"📍 現在地"; }
 }
 every(1000,bizPopLayout); window.addEventListener("resize",bizPopLayout);
 /* ---------- 🧭 行きたい方面：選んだ方面（区・市）へ向かうお客様を、この時間帯に乗せたことのある場所を、現在地から近い順に探す ----------
@@ -4364,7 +4368,11 @@ function destSheet(){
 const foldGet=k=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}").fold||{}; return !!o[k]; }catch(e){ return false; } };
 const foldSet=(k,v)=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}"); o.fold=o.fold||{}; if(!!o.fold[k]===!!v) return; o.fold[k]=!!v; localStorage.setItem("out-nippo-ui",JSON.stringify(o)); }catch(e){} };
 const foldHtml=(k,sum,body)=>`<details class="mfold" data-fold="${k}"${foldGet(k)?" open":""}><summary>${sum}</summary><div class="mfb">${body}</div></details>`;
-function foldBind(root){ (root||document).querySelectorAll("details[data-fold]").forEach(d=>{ if(d._fb) return; d._fb=1; d.addEventListener("toggle",()=>foldSet(d.dataset.fold,d.open)); }); }
+function foldBind(root){ (root||document).querySelectorAll("details[data-fold]").forEach(d=>{ if(d._fb) return; d._fb=1; d.addEventListener("toggle",()=>{ foldSet(d.dataset.fold,d.open); if(d.open&&d._user) foldShow(d); d._user=0; });
+  const sm=d.querySelector(":scope>summary"); if(sm) sm.addEventListener("click",()=>{ d._user=1; }); }); }
+// 開いた中身が画面の下に隠れないよう、見出しを画面の上（タブのすぐ下）まで持ち上げる。地図に重なってもよい
+function foldShow(d){ requestAnimationFrame(()=>{ const r=d.getBoundingClientRect(), hd=document.querySelector("header"), top=(hd?hd.offsetHeight:96)+8;
+  if(r.bottom<=innerHeight-8) return; const need=Math.min(r.top-top, r.bottom-(innerHeight-8)); if(need>4) window.scrollBy({top:need,behavior:"smooth"}); }); }
 function destInfoHtml(){
   const D=mp.bizDest||[];
   let h=`<div class="row" style="margin:6px 0"><button class="btn ${D.length?"":"sub"}" id="bizDestBtn" style="padding:8px 12px">🧭 行きたい方面：${D.length?esc(destName()):"選ぶ"} ▾</button></div>`;
@@ -5819,6 +5827,13 @@ function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-
   el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return; bnBig=!bnBig; el._k=""; bannerRender(); }); }
 every(2000,bannerRender); window.addEventListener("resize",bannerLayout);
 $("#bizDest").onclick=e=>{ e.stopPropagation(); destSheet(); };
+// 📍 現在地：GitHub版は端末のGPS、マッキー版はGitHub版が送った現在地を取り直して、地図をそこへ
+$("#bizMe").onclick=async e=>{ e.stopPropagation();
+  if(GPS_OK){ gpsMeTap(); return; }
+  toast("GitHub版の現在地を取りに行きます…"); let ok=false; try{ ok=await locPull(true); }catch(x){}
+  if(gps&&gps.pos){ if(mp.vb && mp.vb.w>60) mp.vb={...mp.vb, w:mp.vb.w*0.5, h:mp.vb.h*0.5}; gps.show=gps.pos; try{ gpsCenter(); }catch(x){} drawMap(); bizInfo(); bizPopLayout(); }
+  else openSheet("📍 現在地が分かりません",`<div class="muted" style="line-height:1.7">マッキー版は、GitHub版（ホーム画面のアプリ）が送った現在地を使います。GitHub版で地図を開いて📍をONにし、⚙ 設定の「📡 GitHub版の現在地をマッキー版で使う」で送るようにしてください。</div>`); };
+["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizMe").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 document.querySelectorAll('details[data-fold="biztime"],details[data-fold^="help-"]').forEach(d=>{ d.open=foldGet(d.dataset.fold); foldBind(d.parentElement); });
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizDest").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 
