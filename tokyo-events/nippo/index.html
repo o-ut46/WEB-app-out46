@@ -2553,18 +2553,25 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-ev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-trn-kind"];
+const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui"];
 const PREF_AT="out-nippo-prefs-at";
+let prefsQuiet=false;
+try{ const _set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){ let old=null; try{ old=this.getItem(k); }catch(e){}
+    _set.call(this,k,v);
+    if(!prefsQuiet && this===window.localStorage && old!==String(v) && (k===SET_KEY||PREF_LS.includes(k))) try{ prefsTouch(); }catch(e){} };
+}catch(e){}
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
   return {settings:st, ls, at:at||""}; }   // 変えた記録がなければ空（ほかの端末の新しい設定を上書きしない）
 let prefsT=null, prefsLive=false;   // 起動直後の自動の保存では「変更した」扱いにしない（新しい端末で保存済みの設定を上書きしないため）
 setTimeout(()=>{ if(typeof store==="undefined"||store!=="db") prefsLive=true; },4000);
-function prefsTouch(){ if(!prefsLive) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); }
+function prefsTouch(){ if(!prefsLive) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); try{ if(typeof autoSyncSoon==="function") autoSyncSoon(); }catch(e){} }
 async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==="undefined"||store!=="db") return;
   try{ await col().doc("_prefs").set({...prefsObj(), updatedAt:new Date().toISOString()}); }catch(e){} }
 // 保存してあった設定を戻す（保存先の変更だけは戻さない）
-function prefsApply(P){ if(!P||typeof P!=="object") return false;
+function prefsApply(P){ if(!P||typeof P!=="object") return false; prefsQuiet=true; try{ return prefsApply0(P); }finally{ prefsQuiet=false; } }
+function prefsApply0(P){
   if(P.settings&&typeof P.settings==="object"){ const keep=settings.store, myShift=settings.shift; Object.assign(settings,P.settings); settings.store=keep;
     if(myShift&&(myShift.at||"")>((P.settings.shift||{}).at||"")) settings.shift=myShift; /* シフト月は新しい方 */
     try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
@@ -2821,7 +2828,8 @@ function shiftHtml(){
     <button class="btn block sub" id="setShiftAdd" style="margin-top:8px">＋ 変則月を追加</button>
     <div class="muted" style="margin-top:6px;line-height:1.6">今の区切り：${[0,1,2].map(i=>{ const ym=ymAdd(now,i); return `${ymJp(ym)}＝${shiftRangeJp(ym)}`; }).join("、")}</div>`;
 }
-let rkYear=new Date().getFullYear();
+let rkYear=new Date().getFullYear(); try{ const y=+JSON.parse(localStorage.getItem("out-nippo-ui")||"{}").rkYear; if(y>2000) rkYear=y; }catch(e){}
+const uiSave=(k,v)=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}"); o[k]=v; localStorage.setItem("out-nippo-ui",JSON.stringify(o)); }catch(e){} };
 function rkHtml(){
   const L=renkyuList([rkYear]), c=rkCfg();
   return `<button class="btn block sub" id="rkYearBtn">${rkYear}年 ▼</button>
@@ -2843,7 +2851,7 @@ function rkEditSheet(x){
         const c=rkCfg();
         if(isNew || !x.auto){ const add=(c.add||[]).filter(a=>a.id!==x.id); add.push({id:x.id,name,from,to}); rkSave({add}); }
         else rkSave({edit:{...(c.edit||{}),[x.id]:{name,from,to}}});
-        rkYear=+from.slice(0,4); closeSheet(); toast(`${name}（${mdS(from)}〜${mdS(to)}）にしました`); openSettings(); }},
+        rkYear=+from.slice(0,4); uiSave("rkYear",rkYear); closeSheet(); toast(`${name}（${mdS(from)}〜${mdS(to)}）にしました`); openSettings(); }},
      {label:"やめる",cls:"ghost",fn:openSettings}]);
 }
 function shiftSave(o){ settings.shift={end:shiftEnd(), ex:shiftEx(), ...o, at:new Date().toISOString()}; saveSettings();
@@ -2887,7 +2895,7 @@ document.addEventListener("click",e=>{
     try{ localStorage.setItem(API_KEY_LS,v); }catch(err){ toast("保存できませんでした"); return; } $("#setApiKey").value=""; useApiKey(); settings.readWay="api"; saveSettings(); setStatus(""); renderQueue(); toast("APIキーを保存しました。Claudeで読み取ります"); openSettings(); }
   if(e.target.id==="setApiDel"){ try{ localStorage.removeItem(API_KEY_LS); }catch(err){} if(sample&&sample.api){ sample=null; setStatus("APIキーを消しました。これからはアプリの中で読み取ります（無料・読み違いが多め）。"); renderQueue(); } toast("キーを消しました"); openSettings(); }
   if(e.target.id==="rkYearBtn"){ const ys=renkyuYears(); for(let y=ys[0]-1;y<=ys[ys.length-1]+1;y++) if(!ys.includes(y)) ys.push(y); ys.sort();
-    pickSheet("年を選んでください",ys.map(y=>[String(y),`${y}年`]),String(rkYear),k=>{ rkYear=+k; openSettings(); }); }
+    pickSheet("年を選んでください",ys.map(y=>[String(y),`${y}年`]),String(rkYear),k=>{ rkYear=+k; uiSave("rkYear",rkYear); openSettings(); }); }
   if(e.target.id==="rkAdd") rkEditSheet(null);
   if(e.target.id==="rkReset"){ rkSave({edit:{},del:[]}); toast("自動で作った連休に戻しました（自分で足した連休は残ります）"); openSettings(); }
   if(e.target.dataset && e.target.dataset.rkedit){ const x=rkFind(e.target.dataset.rkedit); if(x) rkEditSheet(x); }
@@ -3203,7 +3211,7 @@ async function openMap(date){
 $("#mapPlay").onclick=()=> mp.playing ? stopPlay() : startPlay();
 $("#mapSlider").addEventListener("input", e=>{ stopPlay(); setT(+e.target.value); });
 $("#mapAll").onclick=()=>{ stopPlay(); setT(mp.end); };
-document.querySelectorAll("[data-layer]").forEach(b=>b.onclick=()=>{ mp.layers[b.dataset.layer]=!mp.layers[b.dataset.layer]; mapButtons(); drawMap(); });
+document.querySelectorAll("[data-layer]").forEach(b=>b.onclick=()=>{ mp.layers[b.dataset.layer]=!mp.layers[b.dataset.layer]; saveAna(); mapButtons(); drawMap(); });
 // 乗務日報ごとに最初から再生する
 async function playDay(d){ stopPlay(); mp.T=0; mp.sel=null; await openMap(d); if(mp.mode==="ana") return; mp.T=0; drawMap(); startPlay(); }
 function stepDay(k){ const ds=fDates(); let i=ds.indexOf(mp.date); let n;
@@ -3216,8 +3224,8 @@ $("#mapDate").onclick=()=>{
   if(!ds.length){ toast(Object.keys(reports).length?"この条件の日報がありません（年・月・曜日・祝日を変えてください）":"まだ日報がありません"); return; }
   openSheet("どの日を表示しますか？",`<div class="muted" style="margin-bottom:8px">${esc(fLabel())}</div>`,[...ds.slice(0,40).map(d=>({label:`${md(d)}(${WD[wday(d)]})　${yen(summarize(reports[d]).fare)}円`, cls:d===mp.date?"":"sub", fn:()=>playDay(d)})),{label:"やめる",cls:"ghost"}]);
 };
-$("#mapBand").onclick=()=>openSheet("時間帯を選んでください","",[...Object.entries(BANDS).map(([k,v])=>({label:v[0],cls:k===mp.band?"":"sub",fn:()=>{ mp.band=k; mapButtons(); drawMap(); }})),{label:"やめる",cls:"ghost"}]);
-$("#mapSpeed").onclick=()=>openSheet("再生の速さ","",[...Object.entries(SPEEDS).map(([k,v])=>({label:v[0],cls:k===mp.speed?"":"sub",fn:()=>{ mp.speed=k; mapButtons(); }})),{label:"やめる",cls:"ghost"}]);
+$("#mapBand").onclick=()=>openSheet("時間帯を選んでください","",[...Object.entries(BANDS).map(([k,v])=>({label:v[0],cls:k===mp.band?"":"sub",fn:()=>{ mp.band=k; saveAna(); mapButtons(); drawMap(); }})),{label:"やめる",cls:"ghost"}]);
+$("#mapSpeed").onclick=()=>openSheet("再生の速さ","",[...Object.entries(SPEEDS).map(([k,v])=>({label:v[0],cls:k===mp.speed?"":"sub",fn:()=>{ mp.speed=k; saveAna(); mapButtons(); }})),{label:"やめる",cls:"ghost"}]);
 $("#mapFit").onclick=()=>{ fitView(); drawMap(); };
 function zoom(f,cx,cy){ const v=mp.vb; if(!v) return; cx??=v.x+v.w/2; cy??=v.y+v.h/2; mp.vb={x:cx-(cx-v.x)*f, y:cy-(cy-v.y)*f, w:v.w*f, h:v.h*f}; drawMap(); }
 $("#mapIn").onclick=()=>zoom(0.7); $("#mapOut").onclick=()=>zoom(1/0.7);
@@ -3524,7 +3532,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all"})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all",layers:mp.layers,band:mp.band,speed:mp.speed})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -4725,6 +4733,29 @@ async function asMake(){
   const at=new Date().toISOString();
   return {at, payload:SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:true, reports, dels:delMap(), geo:g, prefs:prefsObj(), plan:navPlanGet()}))};
 }
+/* もう一方から届いた日報・設定を取り込む（日ごとに新しい方、設定も新しい方） */
+async function syncApply(text){
+  const i=text.indexOf(SY_TAG); if(i<0) throw "同期コードが見つかりません。もう一方の「🔄 同期 → 送る」でコピーしたものを貼り付けてください。";
+  let o; try{ o=JSON.parse(await ungz(text.slice(i+SY_TAG.length).trim())); }catch(e){ throw "同期コードが途中で切れているか、壊れています。もう一度コピーしてください。"; }
+  let myAt=""; try{ myAt=localStorage.getItem(PREF_AT)||""; }catch(e){}   // 取り込む前の「設定を変えた時刻」で比べる
+  let add=0, upd=0, old=0, del=0;
+  for(const [d,r] of Object.entries(o.reports||{}).sort()){
+    if(!r||typeof r!=="object") continue; const cur=reports[d], dt=delMap()[d];
+    if(dt && (r.updatedAt||"")<=dt){ old++; continue; }                 // こちらで後から消した日
+    if(cur && (cur.updatedAt||"")>=(r.updatedAt||"")){ old++; continue; } // こちらの方が新しい（同じ）
+    cur?upd++:add++; await saveReport({...r, date:d}, true);
+  }
+  for(const [d,t] of Object.entries(o.dels||{})){ const cur=reports[d]; if(cur && (cur.updatedAt||"")<t){ await deleteReport(d); del++; } else if(!cur){ const m=delMap(); if(!m[d]||m[d]<t){ m[d]=t; try{ localStorage.setItem("out-nippo-del",JSON.stringify(m)); }catch(e){} } } }
+  if(!geoLoaded) await loadGeo();
+  let gn=0; for(const [k,v] of Object.entries(o.geo||{})) if(!(k in geo) || (geo[k]==null && v!=null)){ geo[k]=v; gn++; }
+  if(gn) await saveGeo();
+  let pf=false;
+  if(o.prefs && (o.prefs.at||"")>myAt){ pf=prefsApply(o.prefs); if(pf){ try{ prefsPush(); }catch(e){} } }
+  try{ const P=navPlanGet(); if(o.plan&&o.plan.at&&Array.isArray(o.plan.hours)&&(!P||(o.plan.at>(P.at||"")))) navPlanSet(o.plan); }catch(e){}
+  // 現在地の共有コードは、GitHub版のものに必ずそろえる（マッキー版が受け取ったとき）
+  try{ const lc=o.prefs&&o.prefs.ls&&o.prefs.ls[LOC_CODE]; if(!IS_PAGES && lc && /^[A-Za-z0-9_-]{16,64}$/.test(lc) && lc!==locCode()){ locSetCode(lc); pf=true; } }catch(e){}
+  return {add,upd,old,del,gn,pf,from:o.from||"もう一方",at:o.at};
+}
 async function asCall(op, args){
   if(IS_PAGES){ const u=relayUrl(); if(!u) throw new Error("中継のアドレスがありません");
     const r= op==="get" ? await fetch(`${u}/sync?code=${encodeURIComponent(args.code)}&since=${encodeURIComponent(args.since||"")}`,{cache:"no-store"})
@@ -4810,7 +4841,7 @@ const hd = { data:null, err:"", loading:false, at:0,
   range: (()=>{ try{ return localStorage.getItem("out-hnd-range")||"3"; }catch(e){ return "3"; } })(),
   term:  (()=>{ try{ return localStorage.getItem("out-hnd-term")||"all"; }catch(e){ return "all"; } })(),
   sort:  (()=>{ try{ return localStorage.getItem("out-hnd-sort")||"late"; }catch(e){ return "late"; } })(),
-  showArr: false };
+  showArr: (()=>{ try{ return localStorage.getItem("out-hnd-arr")==="1"; }catch(e){ return false; } })() };
 const HD_RANGE={"1":"1時間以内","3":"3時間以内","6":"6時間以内","all":"すべて"};
 const HD_TERM={all:"全ターミナル","1":"第1（T1）","2":"第2（T2）","3":"第3（T3）"};
 const HD_SORT={late:"遅い順",early:"早い順"};
@@ -5484,7 +5515,7 @@ function hndOpen(){ hndRender(); hndLoad(false); }
 $("#hdReload").onclick=()=>liveRefresh("hnd", ()=>hndLoad(true), $("#hdReload"));
 $("#hdRange").onclick=()=>pickSheet("どこまで先の便を出すか",Object.entries(HD_RANGE),hd.range,k=>{ hd.range=k; hdSave("range",k); hndRender(); });
 $("#hdSort").onclick=()=>pickSheet("並び順（遅延便はいつも上）",Object.entries(HD_SORT).map(([k,v])=>[k,v==="遅い順"?"到着の遅い順":"到着の早い順"]),hd.sort,k=>{ hd.sort=k; hdSave("sort",k); hndRender(); });
-$("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries(HD_TERM),["arr", hd.showArr?"✓ 到着済みの便も出す（直近90分）":"到着済みの便も出す（直近90分）"]],hd.term,k=>{ if(k==="arr"){ hd.showArr=!hd.showArr; } else { hd.term=k; hdSave("term",k); } hndRender(); });
+$("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries(HD_TERM),["arr", hd.showArr?"✓ 到着済みの便も出す（直近90分）":"到着済みの便も出す（直近90分）"]],hd.term,k=>{ if(k==="arr"){ hd.showArr=!hd.showArr; hdSave("arr",hd.showArr?"1":"0"); } else { hd.term=k; hdSave("term",k); } hndRender(); });
 every(60000,()=>{ if(!$("#v-hnd").hidden){ hndLoad(false); hndRender(); } });
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && !$("#v-hnd").hidden) hndLoad(false); });
 
