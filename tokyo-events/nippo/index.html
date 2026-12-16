@@ -1951,19 +1951,8 @@ function copyItemsSheet(i, st){
   $("#ckAll").onclick=()=>document.querySelectorAll("[data-ck]").forEach(c=>c.checked=true);
   $("#ckNone").onclick=()=>document.querySelectorAll("[data-ck]").forEach(c=>c.checked=false);
 }
-// 月のシフトで入れた出番（予定）を、その集計の期間で数える。期間の決まらない集計（今日の曜日・任意）は数えない
-function tabPlan(tb){
-  if(typeof shiftDays!=="function") return null; const D=Object.keys(shiftDays()); if(!D.length) return null;
-  const td=iso(new Date()); let a=null,b=null;
-  if(tb.auto==="7d"){ const t=new Date(); t.setDate(t.getDate()-1); b=iso(t); t.setDate(t.getDate()-6); a=iso(t); }
-  else if(tb.auto==="month"||tb.auto==="prev"){ const m=tb.auto==="month"?sm(td):ymAdd(sm(td),-1); [a,b]=shiftRange(m); }
-  else if(tb.auto==="year"){ const y=smY(td); a=shiftRange(y+"-01")[0]; b=shiftRange(y+"-12")[1]; }
-  else return null;
-  return D.filter(d=>d>=a&&d<=b).length;
-}
 function statRows(){
   return [
-    ["出番数",s=>`${s.days}出番${s.plan!=null?`／予定${s.plan}`:""}`],
     ["乗務日数",s=>`${s.days}日`],["売上合計",s=>man(s.fare)],["1乗務あたり",s=>man(s.days?Math.round(s.fare/s.days):0)],
     ["営業回数",s=>`${s.count}回`],["平均単価",s=>`${yen(s.count?Math.round(s.fare/s.count):0)}円`],
     ...FARE_HI.map((t,i)=>[`${yen(t)}円以上の確率`,s=>s.count&&s.hi?`${Math.round(s.hi[i]/s.count*1000)/10}%（${s.hi[i]}回）`:"—"]),
@@ -2062,7 +2051,7 @@ function renderSummary(){
   $("#aggMid").hidden = ag.view!=="agg"; $("#nippoBox").hidden = ag.view!=="nippo";
   if(!Object.keys(reports).length){ $("#aggTop").innerHTML=""; $("#aggTop").appendChild(bot); $("#aggMid").innerHTML=""; $("#nippoBox").hidden=false; return; }
   const i=ag.active, t=ag.tabs[i];
-  const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:Object.assign(stats(tabDates(tb)),{plan:tabPlan(tb)})}:null).filter(Boolean);
+  const sel=ag.tabs.map((tb,k)=>tb.on?{k,label:tabLabel(k),color:SLOT_COLORS[k],st:stats(tabDates(tb))}:null).filter(Boolean);
   const metric=ag.metric, axis = ag.metric==="dist" ? "wday" : ag.axis;
   // 比較に使う集計の全データ（同じ日が複数の集計に入っていても1回だけ数える）
   const uni=[...new Set(ag.tabs.flatMap(tb=>tb.on?tabDates(tb):[]))], ust=stats(uni);
