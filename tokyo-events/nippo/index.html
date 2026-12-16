@@ -661,6 +661,9 @@ let ctl = null;
 const WD = ["日","月","火","水","木","金","土"];
 // 高い料金の乗車：営業回数のうち、この金額以上だった割合（集計）
 const FARE_HI=[5000,10000,15000,20000];
+// シフト（出番）：設定の画面より先に使うので、ここで決めておく
+const ymCal=()=>iso(new Date()).slice(0,7);
+const SH_TYPE={day:"日勤",night:"夜勤",kaku:"隔日勤務"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen = n => (Number(n)||0).toLocaleString("ja-JP");
@@ -1763,8 +1766,15 @@ if(ag.autoV<4){ ag.tabs.forEach(t=>{ t.dp=null; if(t.rk&&t.rk.length){ t.rkp=t.r
 if(ag.autoV<5){ ["3d","7d","month","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.on=true; t.title=""; }); ag.tabs.slice(4).forEach(t=>{ if(t.auto) delete t.auto; }); ag.autoV=5; }
 // 並びを変更：集計1＝今日の曜日、2＝直近7日、3＝当月、4＝先月（1つ前のシフト月）、5＝本年度、6＝任意（自分で選ぶ）。直近3日はやめる
 if(ag.autoV<6){ ["today","7d","month","prev","year"].forEach((a,k)=>{ const t=ag.tabs[k]; t.auto=a; t.title=""; }); { const t=ag.tabs[5]; if(t&&t.auto) delete t.auto; } ag.autoV=6; try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} }
-// 集計1を「当日」に（過去の同じ曜日・祝日は含まない）。集計6〜8は任意
-if(ag.autoV<7){ while(ag.tabs.length<AGN) ag.tabs.push(defTab(ag.tabs.length)); const t=ag.tabs[0]; t.auto="today"; t.title=""; ag.autoV=7; try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} }
+// 集計の並び：1当日・2直近7日・3当月・4先月・5本年度（自動）、6〜8は任意。古い並びの設定が届いても必ずこの形に直す
+function agFix(){ if(!ag||!Array.isArray(ag.tabs)) return; while(ag.tabs.length<AGN) ag.tabs.push(defTab(ag.tabs.length)); if(ag.tabs.length>AGN) ag.tabs.length=AGN;
+  const A=["today","7d","month","prev","year"]; let ch=false;
+  A.forEach((a,k)=>{ const t=ag.tabs[k]; if(t.auto!==a){ t.auto=a; t.title=""; ch=true; } });
+  ag.tabs.slice(5).forEach(t=>{ if(t.auto){ delete t.auto; ch=true; } });
+  if(ag.active>=AGN) ag.active=0;
+  if((ag.autoV||0)<7){ ag.autoV=7; ch=true; }
+  if(ch){ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} } }
+agFix();
 const AUTO={today:"当日", "3d":"直近3日", "7d":"直近7日", month:"当月", prev:"先月", year:"本年度"};
 const WJ="日月火水木金土";
 function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return `当日（${WJ[wday(d)]}曜）`; }
@@ -1774,7 +1784,7 @@ function autoTitle(t){ if(t.auto==="today"){ const d=iso(new Date()); return `�
   return t.auto==="3d"?"直近3日":t.auto==="7d"?"直近7日":""; }
 // 集計の名前：タイトルがあればそれ、自動の集計はその中身、なければ「集計N」
 const agName=k=>{ const t=ag.tabs[k]; return (t&&t.title)||(t&&t.auto&&autoTitle(t))||`集計${k+1}`; };
-const saveAg=()=>{ try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} try{ prefsTouch(); }catch(e){} };
+const saveAg=()=>{ ag.at=new Date().toISOString(); try{ localStorage.setItem("out-nippo-agg2", JSON.stringify(ag)); }catch(e){} try{ prefsTouch(); }catch(e){} };
 const catOf=d=> holiday(d) ? 7 : holiday(addDays(d,1)) ? 8 : wday(d);
 const wdOn=(t,k)=>t.wd[k]??true;
 // 祝日を含む（祝日も曜日どおりに数える）。前の版の「祝から」の設定を引き継ぐ
@@ -2591,7 +2601,7 @@ const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-n
 const PREF_AT="out-nippo-prefs-at";
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
   const st={...settings}; delete st.store; let at=""; try{ at=localStorage.getItem(PREF_AT)||""; }catch(e){}
-  return {settings:st, ls, at:at||new Date().toISOString()}; }
+  return {settings:st, ls, at:at||""}; }   // 変えた記録がなければ空（ほかの端末の新しい設定を上書きしない）
 let prefsT=null, prefsLive=false;   // 起動直後の自動の保存では「変更した」扱いにしない（新しい端末で保存済みの設定を上書きしないため）
 setTimeout(()=>{ if(typeof store==="undefined"||store!=="db") prefsLive=true; },4000);
 function prefsTouch(){ if(!prefsLive) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); }
@@ -2604,9 +2614,10 @@ function prefsApply(P){ if(!P||typeof P!=="object") return false;
     try{ localStorage.setItem(SET_KEY, JSON.stringify(settings)); }catch(e){} }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)) if(PREF_LS.includes(k)&&typeof v==="string") try{
     if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
+    else if(k==="out-nippo-agg2"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(n&&(!m||(n.at||"")>(m.at||"")||(!n.at&&!m.at))) localStorage.setItem(k,v); }
     else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); const na=(n&&n.at)||"", ma=(m&&m.at)||"", nd=Object.keys((n&&n.days)||{}).length, md=Object.keys((m&&m.days)||{}).length; if(!m||na>ma||(!na&&!ma&&nd>=md)) localStorage.setItem(k,v); } /* 出番も新しい方 */
     else localStorage.setItem(k,v); }catch(e){}
-  try{ const v=JSON.parse((P.ls||{})["out-nippo-agg2"]||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"){ while(v.tabs.length<AGN) v.tabs.push(defTab(v.tabs.length)); ag=v; } }catch(e){}
+  try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"&&(v.at||"")>=(ag.at||"")){ ag=v; agFix(); } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
   try{ applyFont(); }catch(e){}
   return true; }
@@ -2687,12 +2698,6 @@ function openSettings(){
     <h3>👥 かいタク役立ち情報（招待コード）</h3>
     <div class="muted" style="line-height:1.6">イベント・羽田・電車だけを見られる別アプリ「かいタク役立ち情報」を、招待した人だけに使ってもらうための招待コードを出します。コードは最初に入れた1台だけで使えます。${/\.github\.io$/.test(location.hostname)?"":"<b>発行・停止はGitHub版の設定でできます。</b>"}</div>
     ${/\.github\.io$/.test(location.hostname)?`<button class="btn sub block" id="invOpen" style="margin-top:6px">👥 招待コードの管理を開く</button>`:""}
-    <h3>📅 シフト（出番）</h3>
-    <button class="btn sub block" id="shType">勤務の形：${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button>
-    <button class="btn sub block" id="shDep" style="margin-top:6px">基本の出庫：${esc(shiftGet().dep)} ▾</button>
-    <button class="btn sub block" id="shRet" style="margin-top:6px">基本の帰庫：${esc(shiftGet().ret)} ▾</button>
-    <button class="btn sub block" id="shCal" style="margin-top:6px">📅 月のシフトを入れる（${esc(shiftMonthStat(ymCal()))}）</button>
-    <div class="muted" style="margin-top:4px;line-height:1.6">カレンダーで出番の日をタップして入れます。時間はふだん「基本」を使い、出番ごとに直せます。隔日勤務は2日で1出番（出番の翌日は「明け」）。「🎯 狙う」の「🤖 お任せ」は、今日の出番の時間で残りの営業時間を計算します。GitHub版とマッキー版で同期します。</div>
     <h3>📚 タクライフまとめ</h3>
     <div class="muted" style="margin-bottom:6px;line-height:1.6">売上を上げることにつながる話だけを、ウェブの記事・公的資料からまとめました。押すと開きます。</div>
     ${takuLifeHtml()}
@@ -2717,8 +2722,16 @@ function openSettings(){
     <input type="password" id="setGhTok" placeholder="${ghToken()?"保存済み（変えるときだけ入力）":"github_pat_…"}" style="width:100%" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="row" style="margin-top:6px"><button class="btn sub" id="setGhSave" style="flex:1">このトークンを使う</button>${ghToken()?`<button class="btn ghost" id="setGhDel">消す</button>`:""}</div>
     <div class="muted" style="margin-top:6px">${ghToken()?"✓ トークンが保存されています。「↻ 更新」でその場で検索します。":"まだトークンがありません（「↻ 更新」は1時間ごとの最新を読み直すだけです）。"}</div>
-    <h3>月の区切り（シフト月）</h3>
+    <h3>📅 シフト（月の区切り・出番）</h3>
+    <div style="font-weight:800;margin:2px 0 6px">月の区切り（締め日）</div>
     ${shiftHtml()}
+    <div style="font-weight:800;margin:12px 0 6px">出番（勤務の形・時間・月のシフト）</div>
+    <button class="btn sub block" id="shType">勤務の形：${esc(SH_TYPE[shiftGet().type]||"選ぶ")} ▾</button>
+    <button class="btn sub block" id="shDep" style="margin-top:6px">基本の出庫：${esc(shiftGet().dep)} ▾</button>
+    <button class="btn sub block" id="shRet" style="margin-top:6px">基本の帰庫：${esc(shiftGet().ret)} ▾</button>
+    <button class="btn sub block" id="shCal" style="margin-top:6px">📅 月のシフトを入れる（${esc(shiftMonthStat(ymCal()))}）</button>
+    <div class="muted" style="margin-top:4px;line-height:1.6">カレンダーで出番の日をタップして入れます。時間はふだん「基本」を使い、出番ごとに直せます。隔日勤務は2日で1出番（出番の翌日は「明け」）。「🎯 狙う」の「🤖 お任せ」は、今日の出番の時間で残りの営業時間を計算します。GitHub版とマッキー版で同期します。</div>
+    <div class="muted" style="margin-top:6px;line-height:1.6">ここの設定は、GitHub版とマッキー版で共有し、日報と一緒に保存データ（アカウント・書き出し）にも入ります。最後に変えた方が残り、古い設定で戻ることはありません。</div>
     <h3>連休（GW・お盆・シルバーウィークなど）</h3>
     ${rkHtml()}
     <h3>詳しい地図のページ</h3>
@@ -2811,14 +2824,13 @@ function setStat(t){
     if(/現在地をマッキー版/.test(t)) return !/\.github\.io$/.test(location.hostname)?"共有コードあり":!locShareOn()?"送らない":locSent.at?(locSent.ok?`✅ ${hm(locSent.at)}に送信`:"❌ 送れていません"):"送る（GPSオンで）";
     if(/自動同期/.test(t)) return !asOn()?"しない":asState.at?(asState.ok?`✅ ${hm(asState.at)}`:"❌ エラー"):"オン";
     if(/招待コード/.test(t)) return !/\.github\.io$/.test(location.hostname)?"GitHub版で":invList?`${invList.length}件`:adminKey()?"管理中":"まだ";
-    if(/シフト（出番）/.test(t)){ const g=shiftGet(); return `${SH_TYPE[g.type]||"勤務の形 未設定"}・${shiftMonthStat(ymCal())}`; }
     if(/タクライフ/.test(t)) return "12項目";
     if(/^保存先/.test(t)) return store==="db"?"アカウント":"この端末";
     if(/読み取り方/.test(t)) return useOcr()?"アプリの中":"Claude";
     if(/APIキー/.test(t)) return apiKey()?"✓ 保存済み":"なし";
     if(/中継/.test(t)) return relayUrl()?"✓ 使用中":"なし";
     if(/トークン/.test(t)) return ghToken()?"✓ 保存済み":"なし";
-    if(/月の区切り/.test(t)) return shiftEnd()?`${shiftEnd()}日締め`:"月末";
+    if(/月の区切り/.test(t)){ const g=shiftGet(); return `${shiftEnd()?shiftEnd()+"日締め":"月末締め"}・${SH_TYPE[g.type]||"勤務の形 未設定"}・${shiftMonthStat(ymCal())}`; }
     if(/連休/.test(t)) return `${rkYear}年`;
     if(/詳しい地図/.test(t)) return mapUrl()===MAP_URL_DEFAULT?"標準":"変更あり";
     if(/文字の大きさ/.test(t)) return (FONTS[settings.font||"m"]||FONTS.m)[0];
@@ -5248,8 +5260,6 @@ function omkBreakStats(){
   return B.filter(x=>x.n).map(x=>({label:x.b[2],n:x.n,avg:Math.round(x.s/x.n),perH:Math.round(x.s/x.w*60)}));
 }
 /* ---------- 📅 月のシフト：勤務の形（日勤・夜勤・隔日勤務）、基本の時間、出番の日（日ごとに時間を直せる） ---------- */
-const ymCal=()=>iso(new Date()).slice(0,7);
-const SH_TYPE={day:"日勤",night:"夜勤",kaku:"隔日勤務"};
 const SH_DEF={day:["08:00","17:00"],night:["18:00","04:00"],kaku:["07:00","02:00"]};
 function shiftDays(){ const g=shiftGet(); return (g.days&&typeof g.days==="object")?g.days:{}; }
 function shiftDay(d){ d=d||bizToday(); const g=shiftGet(), x=shiftDays()[d]; return x?{...g,...x,on:true,date:d}:{...g,on:false,date:d}; }
