@@ -1183,7 +1183,7 @@ function mergePages(results){
           fare: row.fare==null||row.fare===""?null:Number(String(row.fare).replace(/[^\d]/g,""))});
       } else if(t==="break"){
         const b={start:normTime(row.on), end:normTime(row.off), place:row.from||""};
-        if(!d.breaks.some(x=>x.start===b.start && x.end===b.end)) d.breaks.push(b);
+        addBreak(d.breaks, b);
       } else if(t==="out" && !d.departTime){ d.departTime=normTime(row.on||row.off);
       } else if(t==="in" && !d.returnTime){ d.returnTime=normTime(row.off||row.on); }
     }
@@ -1382,19 +1382,23 @@ async function onSave(){
   }
   doSave(d);
 }
-// 同じ乗車かどうか（番号が同じ、または乗車・降車の時刻が同じ）
-const sameRide=(a,b)=> (a.no!=null && a.no===b.no) || (!!a.on && a.on===b.on && (a.off||"")===(b.off||""));
-// 重なった乗車は1つにまとめ、空いている項目だけ新しい方で埋める
-function addRide(list, r){ const o=list.find(x=>sameRide(x,r)); if(!o){ list.push(r); return; }
-  for(const k of ["no","on","off","from","to","via","km","fare"]) if((o[k]==null||o[k]==="") && r[k]!=null && r[k]!=="") o[k]=r[k];
-  if(r.pickup) o.pickup=true; }
+/* 重なりの決まり：
+   ・全く同じ情報（番号・乗車/降車の時刻・迎車・乗車地・降車地・経由・km・料金がすべて同じ）→ どちらか一方だけ採用
+   ・1つでも違うところがあれば、別のデータとして両方採用（勝手にまとめたり、空欄を埋めたりしない）
+   休憩も同じ（開始・終了・場所がすべて同じときだけ1つに） */
+const nzV=v=>{ if(v==null) return ""; if(typeof v==="number") return isFinite(v)?String(v):""; return String(v).normalize("NFKC").replace(/\s+/g," ").trim(); };
+const RIDE_F=["no","on","off","from","to","via","km","fare"];
+const sameRide=(a,b)=> RIDE_F.every(k=>nzV(a[k])===nzV(b[k])) && !!a.pickup===!!b.pickup;
+const sameBreak=(a,b)=> nzV(a.start)===nzV(b.start) && nzV(a.end)===nzV(b.end) && nzV(a.place)===nzV(b.place);
+function addRide(list, r){ if(!list.some(x=>sameRide(x,r))) list.push(r); }
+function addBreak(list, b){ if(!list.some(x=>sameBreak(x,b))) list.push(b); }
 function dedupeReport(m){ const rs=m.rides||[]; m.rides=[]; rs.forEach(r=>addRide(m.rides,r));
-  const bs=m.breaks||[]; m.breaks=[]; bs.forEach(b=>{ if(!m.breaks.some(x=>x.start===b.start&&x.end===b.end)) m.breaks.push(b); }); return m; }
+  const bs=m.breaks||[]; m.breaks=[]; bs.forEach(b=>addBreak(m.breaks,b)); return m; }
 function mergeInto(old, d){
   const m=JSON.parse(JSON.stringify(old));
   for(const k of ["departTime","returnDate","returnTime","printedCount","printedTotal","driver","salesInc","salesEx","distKm"]) if(m[k]==null||m[k]==="") m[k]=d[k];
   for(const r of d.rides) addRide(m.rides, r);
-  for(const b of d.breaks){ if(!m.breaks.some(x=>x.start===b.start&&x.end===b.end)) m.breaks.push(b); }
+  for(const b of d.breaks) addBreak(m.breaks, b);
   dedupeReport(m); m._orig=d._orig; sortDraft(m); return m;
 }
 async function doSave(d){
@@ -4369,7 +4373,7 @@ read:["設定・読み込み",`
 <li>乗務日報の写真を読み取って、日付ごとの乗車記録（時刻・乗車地・降車地・料金など）にします。</li>
 <li>「日報の写真を選ぶ」で写真・ファイル・カメラから選び、「読み取る」を押します。何枚でもまとめて選べます。コピーした写真を貼り付け欄に長押し→ペーストでも入れられます。</li>
 <li>読み取りは<b>Claude版（マッキー版）だけ</b>で行います（1枚30〜90秒）。GitHub版のこのタブでは「📷 Claude版へ移動して読み込む」を押して移ります。読み取って保存した日報は、自動でGitHub版にも入ります（すぐ揃えたいときは「🔄 GitHub版と同期する」。同期のしかたは「集計一覧」の使い方）。</li>
-<li>同じ日付の2ページ目は1日分にまとめ、同じ乗車が重なって読めたときは1つにまとめます。</li>
+<li>同じ日付の2ページ目は1日分にまとめます。乗車・休憩は、<b>全く同じ情報</b>（番号・時刻・場所・km・料金などすべて同じ）が重なったときだけ1つにし、<b>1つでも違うところがあれば両方残します</b>。</li>
 <li>読み違いは「集計一覧」で日付を開いて「修正する」で直せます。</li></ul>
 <h3>設定</h3><ul><li>文字の大きさ、写真の読み取り方、更新ボタン用のGitHubトークンなどを変えられます。</li></ul>
 <h3>保存と更新</h3><div class="upd">読み取った日報は、この端末のこのアプリの中に保存されます（GitHub版とClaude版は別々の保存場所です）。機種変更などの前は「集計一覧」の「書き出し」で保存してください。</div>`],
