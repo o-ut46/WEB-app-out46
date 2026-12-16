@@ -236,6 +236,22 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .hlp h3{font-size:calc(14px*var(--fs,1));margin:12px 0 4px}.hlp{line-height:1.7;font-size:calc(13px*var(--fs,1))}.hlp ul{margin:0;padding-left:1.2em}.hlp .upd{background:var(--chip);border-radius:8px;padding:6px 10px;margin-top:4px}
 .hndpop{position:absolute;left:10px;bottom:12px;z-index:550;border:0;border-radius:12px;background:rgba(27,30,36,.9);color:#fff;padding:6px 10px;font-size:calc(12px*var(--fs,1));line-height:1.3;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
+/* 🧭行きたい・🎯狙う・🤖お任せ を決めたときの地図のバナー（向かう地域。追加の情報は横に流して繰り返す。タップで大きく↔元に戻す） */
+.destpop{background:#7c3aed!important}
+.mbanner{position:absolute;left:10px;right:58px;top:10px;z-index:560;display:flex;flex-direction:column;gap:4px;font-size:calc(14px*var(--fs,1));line-height:1.35;cursor:pointer;-webkit-user-select:none;user-select:none}
+.mbanner[hidden]{display:none}
+.mbanner .bl{background:rgba(27,30,36,.92);color:#fff;border-radius:10px;padding:6px 10px;box-shadow:0 1px 4px rgba(0,0,0,.35);border-left:5px solid var(--c);overflow:hidden}
+.mbanner .bm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbanner .bx{overflow:hidden;white-space:nowrap;font-size:.82em;opacity:.92;margin-top:1px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.mbanner .bx span{display:inline-block;padding-left:100%;animation:bscroll var(--d,14s) linear infinite}
+@keyframes bscroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+.mbanner .bfull{display:none;white-space:normal;font-size:.86em;line-height:1.6;margin-top:4px}
+.mbanner.big .bm{white-space:normal}
+.mbanner.big .bx{display:none}.mbanner.big .bfull{display:block}
+.mbanner.big .bl{max-height:none}
+.mbanner .bclr{margin-top:6px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;padding:5px 10px;font-size:.9em}
+.mbanner.big{bottom:auto;max-height:calc(100% - 20px);overflow:auto}
+
 .mapzoom #mapMe{font-size:calc(20px*var(--fs,1));color:#1f6fe0;font-weight:900}
 .mapzoom #mapMe.on{background:#1f6fe0;color:#fff}
 .gpsnow{background:var(--chip);border-radius:8px;padding:5px 8px;margin:0 0 6px;font-size:calc(13px*var(--fs,1));line-height:1.5}
@@ -599,6 +615,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="mapclock biz-only"><div id="bizCDate">--/--</div><b id="bizClock">--:--:--</b><div id="bizLook"></div></div>
       <button class="hndpop navpop biz-only" id="bizNav" type="button">🤖 お任せ</button>
       <button class="hndpop navpop aimpop biz-only" id="bizAim" type="button">🎯 狙う</button>
+      <button class="hndpop navpop destpop biz-only" id="bizDest" type="button">🧭 行きたい</button>
+      <div class="mbanner biz-only noswipe" id="mapBanner" hidden></div>
       <button class="hndpop biz-only" id="bizHnd" type="button">✈ 羽田<br><span id="bizHndS">読み込み中…</span></button>
       <div class="vs biz-only" id="bizVs" aria-label="何分先を見るか"></div>
       <div class="mapzoom"><button id="mapIn">＋</button><button id="mapOut">－</button><button id="mapFit" style="font-size:calc(12px*var(--fs,1))">全体</button><button id="mapMe" hidden aria-label="現在地" title="現在地">◎</button></div>
@@ -3537,7 +3555,7 @@ mp.bizS=0; mp.bizSel=null; mp.bizEvSel=null;
 mp.bizEvOn = localStorage.getItem("out-nippo-bizev")!=="off";
 // 前に詳しい地図を表示できなかった画面では、最初から簡易地図にする（上のボタンで詳しい地図を選び直せる）
 mp.anaFrameFail = localStorage.getItem("out-nippo-framefail")==="1";
-const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all",bizDest:mp.bizDest||[],layers:mp.layers,band:mp.band,speed:mp.speed})); }catch(e){} };
+const saveAna=()=>{ try{ localStorage.setItem("out-nippo-ana", JSON.stringify({mode:mp.mode,anaKind:mp.anaKind,toshinW:mp.toshinW||"all",anaDetail:mp.anaDetail!==false,anaMet:mp.anaMet||"n",odU:mp.odU||"w",odT:mp.odT||"all",aimT:mp.aimT||"all",aimF:mp.aimF||"all",bizDest:mp.bizDest||[],aim:mp.aim||null,omkB:mp.omkB||null,layers:mp.layers,band:mp.band,speed:mp.speed})); }catch(e){} };
 const MUKAE='<span class="mukae">迎</span>';
 /* ---------- 地図の絞り込み（年・月・曜日・祝日）：再生・解析・営業モードそれぞれで覚える ---------- */
 const F_DEF={play:{y:"all",m:"all",w:"all",h:"all"},ana:{y:"all",m:"all",w:"all",h:"all"},biz:{y:"all",m:"all",w:"auto",h:"auto"}};
@@ -4241,9 +4259,9 @@ function bizEvPop(w, fi){
 }
 /* 🎯狙う・🤖お任せを、✈羽田の表示の高さに合わせて上に積む（羽田が2行になっても重ならない） */
 function bizPopLayout(){
-  const h=$("#bizHnd"), n=$("#bizNav"), a=$("#bizAim"); if(!h||!n||!a||$("#v-map").hidden||!h.offsetParent) return;
-  const base=parseFloat(getComputedStyle(h).bottom)||8, gap=6, nb=base+h.offsetHeight+gap, ab=nb+n.offsetHeight+gap;
-  n.style.setProperty("bottom",nb+"px","important"); a.style.setProperty("bottom",ab+"px","important");
+  const h=$("#bizHnd"), n=$("#bizNav"), a=$("#bizAim"), w=$("#bizDest"); if(!h||!n||!a||$("#v-map").hidden||!h.offsetParent) return;
+  const base=parseFloat(getComputedStyle(h).bottom)||8, gap=6, nb=base+h.offsetHeight+gap, ab=nb+n.offsetHeight+gap, wb=ab+a.offsetHeight+gap;
+  n.style.setProperty("bottom",nb+"px","important"); a.style.setProperty("bottom",ab+"px","important"); if(w) w.style.setProperty("bottom",wb+"px","important");
 }
 every(1000,bizPopLayout); window.addEventListener("resize",bizPopLayout);
 /* ---------- 🧭 行きたい方面：選んだ方面（区・市）へ向かうお客様を、この時間帯に乗せたことのある場所を、現在地から近い順に探す ----------
@@ -4272,7 +4290,7 @@ function destSheet(){
   openSheet("🧭 行きたい方面",`<div class="muted" style="line-height:1.6;margin-bottom:8px">向かいたい区・市を選んでください（いくつでも。もう一度タップで外せます）。その方面へ行くお客様を、今の時間帯に乗せたことのある場所を、<b>現在地から近い順</b>に探します。（ ）は今までにその方面へ送った回数。</div>
     <input type="search" id="dsQ" placeholder="区・市の名前でしぼる" style="width:100%;margin-bottom:8px">
     <div id="dsL" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:46vh;overflow:auto"></div>`,
-    [{label:"この方面で探す",cls:"wide",fn:()=>{ mp.bizDest=[...cur]; saveAna(); mp.bizDestSel=null; drawMap(); bizInfo(); if(cur.size&&!(gps&&gps.pos)) toast("現在地が分かると、近い順に出せます"); }},
+    [{label:"この方面で探す",cls:"wide",fn:()=>{ mp.bizDest=[...cur]; saveAna(); mp.bizDestSel=null; drawMap(); bizInfo(); bannerRender(); if(cur.size&&!(gps&&gps.pos)) toast("現在地が分かると、近い順に出せます"); }},
      ...(cur.size?[{label:"方面を外す",cls:"ghost",fn:()=>{ mp.bizDest=[]; saveAna(); drawMap(); bizInfo(); }}]:[]),
      {label:"やめる",cls:"ghost"}]);
   $("#dsQ").oninput=draw; draw();
@@ -5448,6 +5466,7 @@ async function omkRun(ai){
     <div id="omAi"></div>`;
   out.querySelectorAll("[data-omaim]").forEach(b=>b.onclick=()=>{ const C2=aimCalc(); aimDetail(C2,b.dataset.omaim); });
   omkAi.ctx={C,cur,goal,brk,top,BS};
+  mp.omkB={top:top.map(a=>({t:a.t,min:a.min,rate:a.rate,avg:a.avg})), need:C.need, perH:C.perH, at:hm(new Date().getHours()*60+new Date().getMinutes()).padStart(5,"0"), ai:""}; if(!top.length) mp.omkB=null; saveAna(); bannerRender();
   if(ai) omkAi();
 }
 async function omkAi(){
@@ -5466,7 +5485,7 @@ async function omkAi(){
 ・データにないことは推測と分かるように。回数が少ない数字は参考程度と書く。安全運転と法令（拘束時間・休憩のルール）を守る範囲で。全体で450字以内。
 
 データ：${JSON.stringify(data)}`,{modelTier:"default"});
-    const t=String((r&&r.text)||"").trim(); const b=$("#omAi"); if(b) b.innerHTML=`<div class="card" style="margin-top:10px;padding:10px 12px;background:var(--chip);white-space:pre-wrap;line-height:1.75">${esc(t).replace(/【(.+?)】/g,'<b style="color:var(--acc)">【$1】</b>')}</div>`;
+    const t=String((r&&r.text)||"").trim(); if(mp.omkB){ mp.omkB.ai=t; saveAna(); bannerRender(); } const b=$("#omAi"); if(b) b.innerHTML=`<div class="card" style="margin-top:10px;padding:10px 12px;background:var(--chip);white-space:pre-wrap;line-height:1.75">${esc(t).replace(/【(.+?)】/g,'<b style="color:var(--acc)">【$1】</b>')}</div>`;
   }catch(e){ const b=$("#omAi"); if(b) b.innerHTML=`<div class="muted">AIに聞けませんでした。少し待ってからもう一度押してください。</div>`; }
 }
 /* ---------- 🎯 狙う：今いる場所から「何分で行けて・どの単価のお客を」乗せやすい地域を出し、選んだ地域までの道と途中の町を出す ---------- */
@@ -5530,7 +5549,7 @@ function aimDetail(C,t){
   const ll=p=>p[0].toFixed(5)+","+p[1].toFixed(5);
   const g1=`https://www.google.com/maps/dir/?api=1&origin=${ll(H)}&destination=${ll(a.p)}&travelmode=driving`;
   const g2=g1+(via.length?`&waypoints=${encodeURIComponent(via.map(v=>ll(v.p)).join("|"))}`:"");
-  mp.aim={t, p:a.p, via:via.map(v=>({t:v.t,p:v.p}))};
+  mp.aim={t, p:a.p, via:via.map(v=>({t:v.t,p:v.p})), min:a.min, km:a.km, rate:a.rate, avg:a.avg, at:hm(new Date().getHours()*60+new Date().getMinutes()).padStart(5,"0")}; saveAna(); bannerRender();
   openSheet(`🎯 ${townShort(t)||t} へ`,`<div class="navc" style="--c:#b45309"><div class="navh"><b>${esc(t)}</b></div>
     <div class="navm">到着まで <b>約${a.min}分</b>（${a.km}km）</div>
     <div class="muted navr">着いた頃に乗せられる見込み ${Math.round(a.rate*100)}%・平均${yen(a.avg)}円（${a.n}回）</div></div>
@@ -5542,7 +5561,7 @@ function aimDetail(C,t){
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">寄り道は少なめ（合計 約${viaMin}分）。どこかで乗せられる見込みは <b>${Math.round((1-pNone)*100)}%</b>（まっすぐだと${Math.round(Math.min(0.9,a.rate)*100)}%）。</div>
       <a class="btn sub" href="${g2}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:6px">🗺 途中の町を通るルート ↗</a>`
      :`<div class="muted">道の途中に、この時間帯に乗せた記録のある町は見つかりませんでした。</div>`}`,
-    [{label:"🗺 この画面の地図に線を出す",fn:()=>{ drawMap(); }},{label:"↩ 一覧へ戻る",cls:"sub",fn:aimSheet},{label:"線を消す",cls:"ghost",fn:()=>{ mp.aim=null; drawMap(); }}]);
+    [{label:"🗺 この画面の地図に線を出す",fn:()=>{ drawMap(); }},{label:"↩ 一覧へ戻る",cls:"sub",fn:aimSheet},{label:"線を消す",cls:"ghost",fn:()=>{ mp.aim=null; saveAna(); drawMap(); bannerRender(); }}]);
 }
 function aimSvg(u){
   const A=mp.aim; if(!A||!A.p||!gps) return "";
@@ -5555,6 +5574,48 @@ function aimSvg(u){
     <circle cx="${st[1][0]}" cy="${st[1][1]}" r="${u*1.6}" fill="#b45309" stroke="#fff" stroke-width="${u*0.3}"/><text x="${st[1][0]}" y="${st[1][1]-u*2.4}" font-size="${u*3}" text-anchor="middle" fill="#b45309" stroke="#fff" stroke-width="${u*0.6}" paint-order="stroke" font-weight="800">🎯 ${esc(townShort(A.t)||A.t)}</text></g>`;
 }
 $("#bizAim").onclick=e=>{ e.stopPropagation(); aimSheet(); };
+/* ---------- 地図のバナー：🧭行きたい・🎯狙う・🤖お任せ で決めた「向かう地域」を出す ----------
+   1行目に向かう地域、2行目に追加の情報を横に流して表示（繰り返す）。文字の大きさの設定に合わせる。タップで大きく展開、もう一度タップで元に戻す */
+let bnBig=false;
+const bnKm=km=>km==null?"":km<1?`約${Math.round(km*10)*100}m`:`約${km.toFixed(1)}km`;
+const bnShort=a=>{ const s=normAddr(a).replace(/^東京都/,""); return s; };
+function bannerItems(){
+  const L=[];
+  if((mp.bizDest||[]).length){ const H=(mp.bizDestHit||destHits()); const b=H[0];
+    if(b) L.push({k:"dest",c:"#7c3aed",m:`🧭 ${destName()}方面へ → まず ${bnShort(b.a)}${b.km!=null?`（${bnKm(b.km)}）`:""}`,
+      x:[`${destName()}方面へ送った ${b.n}回（この時間帯の${Math.round(b.rate*100)}%）`, b.avg?`平均${yen(b.avg)}円`:"", ...H.slice(1,5).map((s,i)=>`${i+2}位 ${bnShort(s.a)}${s.km!=null?` ${bnKm(s.km)}`:""}（${s.n}回・${Math.round(s.rate*100)}%）`)].filter(Boolean),
+      full:H.slice(0,6).map((s,i)=>`${i+1}. ${esc(bnShort(s.a))}${s.km!=null?`　${bnKm(s.km)}`:""}　${s.n}回・${Math.round(s.rate*100)}%${s.avg?`・平均${yen(s.avg)}円`:""}`).join("<br>")});
+    else L.push({k:"dest",c:"#7c3aed",m:`🧭 ${destName()}方面へ`,x:["この時間帯にこの方面へ送った記録がありません。時刻を先に動かすと見つかるかもしれません"],full:"この時間帯（前後90分）に、この方面へ送った記録がありません。"}); }
+  const A=mp.aim; if(A&&A.t){ const km=A.p?gpsKm(prj(A.p[0],A.p[1])):null;
+    L.push({k:"aim",c:"#b45309",m:`🎯 ${townShort(A.t)||A.t} へ${A.min!=null?` 約${A.min}分`:""}${km!=null?`（今 ${bnKm(km)}）`:""}`,
+      x:[A.rate!=null?`着いた頃に乗せられる見込み ${Math.round(A.rate*100)}%`:"", A.avg?`平均${yen(A.avg)}円`:"", ...(A.via||[]).map((v,i)=>`途中${i+1}：${townShort(v.t)||v.t}`), A.at?`${A.at}に決めた狙い`:""].filter(Boolean),
+      full:`${esc(A.t)}${A.min!=null?`　到着まで約${A.min}分`:""}${A.km!=null?`（${A.km}km）`:""}<br>${A.rate!=null?`見込み ${Math.round(A.rate*100)}%`:""}${A.avg?`・平均${yen(A.avg)}円`:""}${(A.via||[]).length?`<br>途中で乗せられそうな町：${A.via.map(v=>esc(townShort(v.t)||v.t)).join("→")}`:""}`}); }
+  const O=mp.omkB; if(O&&O.top&&O.top.length){ const t=O.top[0];
+    L.push({k:"omk",c:"#0f6e5c",m:`🤖 お任せ：${townShort(t.t)||t.t} へ${t.min!=null?` 約${t.min}分`:""}`,
+      x:[O.need!=null?`目標まであと${yen(O.need)}円`:"", O.perH?`必要なペース 1時間${yen(O.perH)}円`:"", ...O.top.slice(1).map((a,i)=>`候補${i+2}：${townShort(a.t)||a.t} 約${a.min}分（見込み${Math.round(a.rate*100)}%）`), ...(O.ai?String(O.ai).split(/\n+/).map(s=>s.trim()).filter(Boolean):[]), O.at?`${O.at}の作戦`:""].filter(Boolean),
+      full:`${O.top.map((a,i)=>`${i+1}. ${esc(townShort(a.t)||a.t)}　約${a.min}分・見込み${Math.round(a.rate*100)}%${a.avg?`・平均${yen(a.avg)}円`:""}`).join("<br>")}${O.need!=null?`<br>目標まであと${yen(O.need)}円${O.perH?`（1時間${yen(O.perH)}円のペース）`:""}`:""}${O.ai?`<div style="margin-top:6px;white-space:pre-wrap">${esc(O.ai)}</div>`:""}${O.at?`<div style="opacity:.75">${O.at}の作戦</div>`:""}`}); }
+  return L;
+}
+function bannerRender(){
+  const el=$("#mapBanner"); if(!el) return;
+  const L=(mp.mode==="biz"&&!$("#v-map").hidden)?bannerItems():[];
+  if(!L.length){ el.hidden=true; el.innerHTML=""; el._k=""; return; }
+  const key=JSON.stringify(L)+bnBig; if(el._k===key&&!el.hidden) return; el._k=key;
+  el.hidden=false; el.classList.toggle("big",bnBig);
+  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl" style="--c:${o.c}"><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div></div></div>`; }).join("");
+  el.querySelectorAll("[data-bclr]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.bclr;
+    if(k==="dest") mp.bizDest=[]; else if(k==="aim") mp.aim=null; else mp.omkB=null; saveAna(); drawMap(); bizInfo(); bannerRender(); });
+  bannerLayout();
+}
+function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-map .mapclock.biz-only"); if(!el||el.hidden) return;
+  if(bnBig){ el.style.top="10px"; return; } el.style.top=((c&&c.offsetParent?c.offsetTop+c.offsetHeight:0)+8)+"px"; }
+{ const el=$("#mapBanner");
+  ["pointerdown","touchstart","mousedown","pointerup","click"].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+  el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return; bnBig=!bnBig; el._k=""; bannerRender(); }); }
+every(2000,bannerRender); window.addEventListener("resize",bannerLayout);
+$("#bizDest").onclick=e=>{ e.stopPropagation(); destSheet(); };
+["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizDest").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizAim").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizNav").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
