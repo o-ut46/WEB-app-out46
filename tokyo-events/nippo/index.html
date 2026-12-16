@@ -2721,10 +2721,10 @@ function openSettings(){
     .map(([k,v])=>`<button class="btn block ${cur===k?"":"sub"}" data-store="${k}" ${k==="account"&&!accOk?"disabled":""}>${cur===k?"✓ ":""}${v}</button>`).join("");
   const box=$("#setBody"); if(!box) return;
   box.innerHTML = `
-    ${/\.github\.io$/.test(location.hostname)?"":`<h3>読み取りの精度（Claude）</h3>
+    <h3>読み取りの精度（Claude）</h3>
     <div class="setrow">${tierBtns}</div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。</div>`}
-    ${(/\.github\.io$/.test(location.hostname)||(sample&&!sample.api))?"":`<h3>写真の読み取り方</h3>
+    <div class="muted" style="margin-top:6px;line-height:1.6">失敗が続くときは「標準」か「速さ優先」に。読み違いが多いときは「高精度」を試してください。${IS_PAGES?"<br>読み取りはマッキー版で行います。ここで選んだ精度は同期され、マッキー版でも同じになります。":""}</div>
+    ${((/\.github\.io$/.test(location.hostname)&&!apiKey())||(sample&&!sample.api))?"":`<h3>写真の読み取り方</h3>
     <div class="setrow">${[["ocr","アプリの中で（無料）"],["api","Claude（APIキー）"]].map(([k,l])=>{ const on=(k==="api")===!useOcr(); return `<button class="btn ${on?"":"sub"}" data-readway="${k}">${on?"✓ ":""}${l}</button>`; }).join("")}</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">アプリの中で：無料。写真は端末の中だけで読み、どこにも送りません。初回だけ文字データ（数MB）をダウンロードします。表の読み違いが多いので、読んだあとに集計一覧の「修正する」で確かめてください。<br>Claude：下のAPIキーが要ります（使った分だけ料金）。とても正確です。</div>
     <h3>GitHub版での読み取り（AnthropicのAPIキー）</h3>
@@ -4074,7 +4074,7 @@ async function anaBuild(){
   const towns=mp.anaList.map(o=>o.town).filter(t=>!(("T|"+t) in geo));
   const addrs=[...new Set(mp.anaList.flatMap(o=>o.rides.map(r=>normAddr(mp.anaKind!=="drop"?r.x.from:r.x.to))))].filter(a=>!(a in geo));
   if(!towns.length && !addrs.length){ $("#mapNote").textContent=""; return; }
-  if(!sample){ $("#mapNote").textContent="この画面では町の範囲を調べられません（Claudeが使える画面で開いてください）"; return; }
+  if(!sample){ $("#mapNote").textContent=`${towns.length}町の範囲がまだありません。マッキー版で解析モードを一度開くと調べられ、同期でこちらにも届きます`; return; }
   $("#mapNote").textContent=`${towns.length}町の丁目の位置を調べています…（Claude）`;
   try{ if(addrs.length) await geocode(addrs); await geocodeTowns(towns); $("#mapNote").textContent=""; }
   catch(e){ $("#mapNote").textContent="町の範囲を調べられませんでした。少し待って開き直してください。"; }
@@ -4101,9 +4101,9 @@ function applyMapMode(){
   $("#mapBand").hidden = ana;
 }
 $("#mapMode").onclick=()=>openSheet("地図の表示",
-  `<div class="muted" style="line-height:1.6;margin-bottom:8px">再生モード・解析モードは<b>マッキー版（Claude）</b>、営業モードはGPSが使える<b>GitHub版</b>向けです。選ぶと、向いている版へ移動するか聞きます。<br>解析モードでは、乗せた（降ろした）町を色分けし、送り先も分析します。営業モードでは、これからの1時間に過去よく乗せた場所と現在地を表示します。</div>`,
-  [{label:"▶ 再生モード（Claude）",cls:mp.mode==="play"?"":"sub",fn:()=>{ mp.mode="play"; saveAna(); applyMapMode(); openMap(mp.date); if(IS_PAGES) verMove("cl","再生モード"); }},
-   {label:"📊 解析モード（Claude）",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); if(IS_PAGES) verMove("cl","解析モード"); }},
+  `<div class="muted" style="line-height:1.6;margin-bottom:8px">どのモードも、GitHub版・マッキー版のどちらでも同じように使えます（町の範囲や住所の位置は同期で共有）。営業モードの現在地は、GitHub版のGPS（マッキー版はGitHub版が送った現在地）を使います。<br>解析モードでは、乗せた（降ろした）町を色分けし、送り先も分析します。営業モードでは、これからの1時間に過去よく乗せた場所と現在地を表示します。</div>`,
+  [{label:"▶ 再生モード",cls:mp.mode==="play"?"":"sub",fn:()=>{ mp.mode="play"; saveAna(); applyMapMode(); openMap(mp.date); }},
+   {label:"📊 解析モード",cls:mp.mode==="ana"?"":"sub",fn:()=>{ stopPlay(); mp.mode="ana"; saveAna(); applyMapMode(); anaBuild(); }},
    {label:"🚕 営業モード GPS（GitHub）",cls:mp.mode==="biz"?"":"sub",fn:()=>{ stopPlay(); mp.mode="biz"; saveAna(); applyMapMode(); bizBuild(); if(!IS_PAGES) verMove("gh","営業モード","map-biz"); }},
    {label:"やめる",cls:"ghost"}]);
 // 向いている版へ移動する案内。日報・設定は中継で自動同期。「今すぐ同期」でその場で揃えてから移れる
@@ -4122,7 +4122,7 @@ function verMove(to, what, hash){
 /* ---------- 地図の種類：簡易地図（アプリ内の図）／詳しい地図（地理院の地図。アプリの中に出す） ---------- */
 let mapKind="simple"; try{ mapKind=localStorage.getItem("out-nippo-mapkind")||"simple"; }catch(e){}
 const IS_PAGES=/\.github\.io$/.test(location.hostname);
-const mapKindDet=()=>mapKind==="det" && IS_PAGES;
+const mapKindDet=()=>mapKind==="det" && IS_PAGES && !(typeof mp!=="undefined" && mp.mode==="ana");
 $("#mapKind").onclick=()=>{
   const dl=dlList();
   openSheet("地図の種類",`<div class="muted" style="line-height:1.6;margin-bottom:8px">簡易地図は区市町村・鉄道・駅の図で、通信なしでも動きます。詳しい地図は国土地理院の地図（道路・町名入り）で、ふだんは通信が必要です。地方ごとにダウンロードしておくと、通信がなくても見られます${IS_PAGES?"":"（詳しい地図とダウンロードはGitHub版で使えます）"}。</div>`,
@@ -4883,7 +4883,7 @@ let asT=null, asApplying=false, asBusy=false, asState={at:0,msg:"",ok:null};
 function autoSyncSoon(){ if(asApplying||!asOn()) return; clearTimeout(asT); asT=setTimeout(()=>autoSync(true),15000); }
 async function asMake(){
   if(!geoLoaded) await loadGeo();
-  const g={}; for(const r of Object.values(reports)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo && geo[k]) g[k]=geo[k]; }
+  const g={}; for(const r of Object.values(reports)) for(const x of r.rides||[]) for(const a of [x.from,x.to]){ const k=normAddr(a); if(k in geo && geo[k]) g[k]=geo[k]; const t="T|"+townOf(a); if(t in geo && geo[t]) g[t]=geo[t]; }
   const at=new Date().toISOString();
   return {at, payload:SY_TAG+await gz(JSON.stringify({v:1, from:myName(), at, all:true, reports, dels:delMap(), geo:g, prefs:prefsObj(), plan:navPlanGet()}))};
 }
