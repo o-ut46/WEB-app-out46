@@ -238,15 +238,23 @@ header h1{white-space:nowrap;min-width:0;overflow:hidden;flex:1 1 auto;margin-ri
 .hndpop b{font-size:calc(14px*var(--fs,1))}.hndpop.hot{background:#c0392b}
 /* 🧭行きたい・🎯狙う・🤖お任せ を決めたときの地図のバナー（向かう地域。追加の情報は横に流して繰り返す。タップで大きく↔元に戻す） */
 .destpop{background:#7c3aed!important}
+details.mfold{margin:4px 0}
+details.mfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:800;font-size:calc(15px*var(--fs,1));padding:8px 2px;-webkit-user-select:none;user-select:none}
+details.mfold>summary::-webkit-details-marker{display:none}
+details.mfold>summary .muted{font-weight:600;font-size:.8em;margin-left:auto}
+details.mfold>summary::after{content:"▼";font-size:.75em;opacity:.6;margin-left:6px}
+details.mfold>summary:not(:has(.muted))::after{margin-left:auto}
+details.mfold[open]>summary::after{content:"▲"}
+details.mfold>.mfb{padding-bottom:4px}
 .mbanner{position:absolute;left:10px;right:58px;top:10px;z-index:560;display:flex;flex-direction:column;gap:4px;font-size:calc(14px*var(--fs,1));line-height:1.35;cursor:pointer;-webkit-user-select:none;user-select:none}
 .mbanner[hidden]{display:none}
 .mbanner .bl{background:rgba(27,30,36,.92);color:#fff;border-radius:10px;padding:6px 10px;box-shadow:0 1px 4px rgba(0,0,0,.35);border-left:5px solid var(--c);overflow:hidden}
-.mbanner .bm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mbanner .bm{font-weight:800;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .mbanner .bx{overflow:hidden;white-space:nowrap;font-size:.82em;opacity:.92;margin-top:1px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .mbanner .bx span{display:inline-block;padding-left:100%;animation:bscroll var(--d,14s) linear infinite}
 @keyframes bscroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 .mbanner .bfull{display:none;white-space:normal;font-size:.86em;line-height:1.6;margin-top:4px}
-.mbanner.big .bm{white-space:normal}
+.mbanner.big .bm{-webkit-line-clamp:unset;display:block}
 .mbanner.big .bx{display:none}.mbanner.big .bfull{display:block}
 .mbanner.big .bl{max-height:none}
 .mbanner .bclr{margin-top:6px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;padding:5px 10px;font-size:.9em}
@@ -634,18 +642,17 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <input type="range" id="mapSlider" min="0" max="100" value="0" step="1" style="width:100%;margin-top:6px">
       <div class="row muted" style="justify-content:space-between;font-size:calc(12px*var(--fs,1))"><span id="mapStart"></span><span id="mapEnd"></span></div>
     </div>
-    <div class="card biz-only" style="padding:10px 12px">
-      <div class="row" style="align-items:center;justify-content:space-between">
-        <div><div class="muted" style="font-size:calc(12px*var(--fs,1))">見ている時刻</div><b id="bizSee" style="font-size:calc(18px*var(--fs,1))">--:--</b></div>
+    <div class="card biz-only" style="padding:10px 12px"><details class="mfold" data-fold="biztime"><summary>見ている時刻 <b id="bizSee" style="font-size:calc(18px*var(--fs,1))">--:--</b></summary><div class="mfb">
+      <div class="row" style="align-items:center;justify-content:flex-end">
         <div class="row" style="gap:6px"><button class="btn ghost" id="bizEv"></button><button class="btn ghost" id="bizNow">今に戻す</button></div>
       </div>
       <input type="range" id="bizSlider" class="sl" min="0" max="360" step="5" value="0" style="width:100%;margin-top:10px">
       <div class="row muted" style="justify-content:space-between;font-size:calc(12px*var(--fs,1))"><span>今</span><span>+6時間先</span></div>
       <div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:4px">右の縦のバーか、上のスライダーを左右にずらすと、6時間先まで見られます。</div>
-    </div>
+    </div></details></div>
     <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
-    <div class="muted biz-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。丸の色は平均単価です（今日と同じ曜日の種類・同じ天気の日を重く数える）：〜5千円は青、〜1万円は緑、〜2万円未満は赤、2万円以上は黄。乗せた回数が多いほど明るくなります。乗せた時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。吹き出しをタップすると大きく出て、もう一度タップで閉じます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</div>
-    <div class="muted ana-only" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px">色の付いた範囲は、乗せた（降ろした）住所の町です。丁目の位置から「いちばん近い町」で区切っているので重なりません。色は「色：回数／単価 ▾」で、回数か平均料金で分けます（濃い青→青→水色→緑→黄色の順に多い・高い）。拡大すると町の名前が出ます。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</div>
+    <details class="muted biz-only mhelp mfold" data-fold="help-biz" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px"><summary>ℹ️ 地図の見かた</summary>端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。丸の色は平均単価です（今日と同じ曜日の種類・同じ天気の日を重く数える）：〜5千円は青、〜1万円は緑、〜2万円未満は赤、2万円以上は黄。乗せた回数が多いほど明るくなります。乗せた時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。吹き出しをタップすると大きく出て、もう一度タップで閉じます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</details>
+    <details class="muted ana-only mhelp mfold" data-fold="help-ana" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px"><summary>ℹ️ 地図の見かた</summary>色の付いた範囲は、乗せた（降ろした）住所の町です。丁目の位置から「いちばん近い町」で区切っているので重なりません。色は「色：回数／単価 ▾」で、回数か平均料金で分けます（濃い青→青→水色→緑→黄色の順に多い・高い）。拡大すると町の名前が出ます。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</details>
     <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
   </section>
   <!-- 一覧 -->
@@ -4295,6 +4302,10 @@ function destSheet(){
      {label:"やめる",cls:"ghost"}]);
   $("#dsQ").oninput=draw; draw();
 }
+const foldGet=k=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}").fold||{}; return !!o[k]; }catch(e){ return false; } };
+const foldSet=(k,v)=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}"); o.fold=o.fold||{}; if(!!o.fold[k]===!!v) return; o.fold[k]=!!v; localStorage.setItem("out-nippo-ui",JSON.stringify(o)); }catch(e){} };
+const foldHtml=(k,sum,body)=>`<details class="mfold" data-fold="${k}"${foldGet(k)?" open":""}><summary>${sum}</summary><div class="mfb">${body}</div></details>`;
+function foldBind(root){ (root||document).querySelectorAll("details[data-fold]").forEach(d=>{ if(d._fb) return; d._fb=1; d.addEventListener("toggle",()=>foldSet(d.dataset.fold,d.open)); }); }
 function destInfoHtml(){
   const D=mp.bizDest||[];
   let h=`<div class="row" style="margin:6px 0"><button class="btn ${D.length?"":"sub"}" id="bizDestBtn" style="padding:8px 12px">🧭 行きたい方面：${D.length?esc(destName()):"選ぶ"} ▾</button></div>`;
@@ -4302,18 +4313,18 @@ function destInfoHtml(){
   const L=(mp.bizDestHit||destHits()).slice(0,8), G=gps||{};
   if(!L.length) return h+`<div class="muted" style="margin-bottom:6px">この時間帯（前後90分）に${esc(destName())}方面へ送った記録がありません。スライダーで時刻を変えると見つかるかもしれません。</div>`;
   const b=L[0], kmT=s=>s.km==null?"":s.km<1?`約${Math.round(s.km*10)*100}m`:`約${s.km.toFixed(1)}km`;
-  h+=`<div class="card" style="margin:4px 0 8px;padding:8px 10px;background:var(--chip);line-height:1.6">👉 <b>${esc(destName())}方面なら：まず ${esc(b.a)}</b>${b.km!=null?`（現在地から${kmT(b)}）`:""}<br><small>この時間帯にここで乗せた${Math.round(b.all)}回くらいのうち、${b.n}回が${esc(destName())}方面（${Math.round(b.rate*100)}%）${b.avg?`・平均${yen(b.avg)}円`:""}${G.pos?"":"。現在地が分からないので距離は考えていません"}</small></div>
+  let body=`<div class="card" style="margin:4px 0 8px;padding:8px 10px;background:var(--chip);line-height:1.6">👉 <b>${esc(destName())}方面なら：まず ${esc(b.a)}</b>${b.km!=null?`（現在地から${kmT(b)}）`:""}<br><small>この時間帯にここで乗せた${Math.round(b.all)}回くらいのうち、${b.n}回が${esc(destName())}方面（${Math.round(b.rate*100)}%）${b.avg?`・平均${yen(b.avg)}円`:""}${G.pos?"":"。現在地が分からないので距離は考えていません"}</small></div>
    <table class="cmp" style="margin-bottom:8px"><tr><th style="text-align:left">🧭 乗せた場所</th><th>方面へ</th><th>割合</th>${G.pos?"<th>距離</th>":""}<th>平均</th></tr>
    ${L.map((s,i)=>`<tr data-dspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizDestSel?";font-weight:700":""}"><td><span class="dno">${i+1}</span>${esc(s.a)}</td><td class="n">${s.n}回</td><td class="n">${Math.round(s.rate*100)}%</td>${G.pos?`<td class="n">${kmT(s)}</td>`:""}<td class="n">${s.avg?yen(s.avg)+"円":"—"}</td></tr>
      ${s.a===mp.bizDestSel?`<tr><td colspan="5" style="white-space:normal;font-size:calc(12px*var(--fs,1));line-height:1.6;color:var(--ink)">${s.ex.map(({d,x})=>`${md(d)}(${WD[wday(d)]}) ${esc(x.on)} → ${esc(x.to||"")}　${x.fare!=null?yen(x.fare)+"円":""}`).join("<br>")}</td></tr>`:""}`).join("")}</table>`;
-  return h;
+  return h+foldHtml("dest",`🧭 ${esc(destName())}方面のおすすめ<span class="muted">${L.length}か所</span>`,body);
 }
 function destBind(box){
   const b=box.querySelector("#bizDestBtn"); if(b) b.onclick=destSheet;
   box.querySelectorAll("[data-dspot]").forEach(tr=>tr.onclick=()=>{ const a=tr.dataset.dspot; mp.bizDestSel=mp.bizDestSel===a?null:a; const s=(mp.bizDestHit||[]).find(o=>o.a===a); if(s&&mp.vb&&mp.bizDestSel) mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; drawMap(); bizInfo(); });
 }
 function bizInfo(){
-  const box=$("#mapInfo"); if(!box) return;
+  const box=$("#mapInfo"); if(!box) return; try{ bannerRender(); }catch(e){}
   const T=bizT(), ds=bizDates();
   const G=gps||{}; const near = mp.bizSort==="near" && G.pos;
   const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).map(s=>({...s, km:gpsKm(s.p)})).sort(near ? (a,b)=>a.km-b.km||b.h.length-a.h.length : (a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
@@ -4321,8 +4332,7 @@ function bizInfo(){
   const pl=G.pos?gpsPlace():null;
   let h=(G.on&&GPS_OK)?`<div class="gpsnow">🚕 <b>いま：</b>${G.pos?(pl?esc(pl.name)+`<small class="muted">（記録の住所から約${Math.round(pl.d*1000)}m）</small>`:"近くに記録の住所がありません"):"現在地をさがしています…"}${G.pos&&G.acc?`<small class="muted">・精度約${Math.round(G.acc)}m</small>`:""}</div>`:GPS_OK?`<div class="gpsnow muted">🚕 地図の「📍」を押すと、今いる場所に車のマークが出ます。</div>`:"";
   h+=destInfoHtml();
-  h+=`<div class="d1"><b>${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所</b><span class="muted">${ds.length}乗務・${total}回</span></div>
-   <div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>
+  const h0=h; h=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:2px 0 6px">${esc(fLabel(mp.F.biz))}</div>
    <div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:calc(12px*var(--fs,1));margin:0 0 6px">${BIZ_FARE.map((t,i)=>`<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:rgb(${t[1].join(",")});vertical-align:-1px;margin-right:3px"></span>${["〜5千円","〜1万円","〜2万円未満","2万円以上"][i]}</span>`).join("")}<span class="muted">平均単価（今日の曜日・${NAV_WX[navNowWx()]||"天気"}を重く）・回数が多いほど明るい</span></div>`;
   if(!ds.length) h+=`<div class="muted">この期間・曜日の日報がありません。上のボタンで年・月・曜日・祝日を変えてください。</div>`;
   else if(!hits.length) h+=`<div class="muted">この時間帯に乗せた記録はありません。下のスライダーでも先の時刻が見られます。</div>`;
@@ -4347,7 +4357,8 @@ function bizInfo(){
     h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
      ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizFareCol(s.avg,s.h.length)};margin-right:5px"></span>${esc(s.a)}${s.avg?`<small class="muted"> 平均${yen(s.avg)}円</small>`:""}${toshinWard(s.a)?"":(r=>r&&r.n?`<small class="tsn"> 🏙都心${r.p}%</small>`:"")(toshinRate(townOf(s.a)))}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
   }
-  box.innerHTML=h; destBind(box);
+  h=h0+foldHtml("spots",`${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所<span class="muted">${ds.length}乗務・${total}回</span>`,h);
+  box.innerHTML=h; destBind(box); foldBind(box);
   const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順","",[
     {label:"回数の多い順",cls:mp.bizSort!=="near"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort","count");}catch(e){} bizInfo(); }},
     {label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort","near");}catch(e){} bizInfo(); }},
@@ -5594,17 +5605,29 @@ function bannerItems(){
     L.push({k:"omk",c:"#0f6e5c",m:`🤖 お任せ：${townShort(t.t)||t.t} へ${t.min!=null?` 約${t.min}分`:""}`,
       x:[O.need!=null?`目標まであと${yen(O.need)}円`:"", O.perH?`必要なペース 1時間${yen(O.perH)}円`:"", ...O.top.slice(1).map((a,i)=>`候補${i+2}：${townShort(a.t)||a.t} 約${a.min}分（見込み${Math.round(a.rate*100)}%）`), ...(O.ai?String(O.ai).split(/\n+/).map(s=>s.trim()).filter(Boolean):[]), O.at?`${O.at}の作戦`:""].filter(Boolean),
       full:`${O.top.map((a,i)=>`${i+1}. ${esc(townShort(a.t)||a.t)}　約${a.min}分・見込み${Math.round(a.rate*100)}%${a.avg?`・平均${yen(a.avg)}円`:""}`).join("<br>")}${O.need!=null?`<br>目標まであと${yen(O.need)}円${O.perH?`（1時間${yen(O.perH)}円のペース）`:""}`:""}${O.ai?`<div style="margin-top:6px;white-space:pre-wrap">${esc(O.ai)}</div>`:""}${O.at?`<div style="opacity:.75">${O.at}の作戦</div>`:""}`}); }
+  if(!L.length){ const H=bnHigh();
+    if(H===null) L.push({k:"",c:"#ca8a04",m:"💰 現在地が分かると、15分以内で高単価を狙えそうな地域を出します",x:[],full:"右上の📍で現在地をONにするか、🎯 狙う で今いる町を選んでください。"});
+    else if(!H.length) L.push({k:"",c:"#ca8a04",m:"💰 15分以内に高単価（5,000円以上）を狙える地域は見つかりません",x:["🧭 行きたい・🎯 狙う・🤖 お任せ で行き先を決めると、ここに出ます"],full:"今の時刻・曜日の種類に、15分以内で行ける町で5,000円以上を乗せた記録がありません。"});
+    else { const b=H[0];
+      L.push({k:"",c:"#ca8a04",m:`💰 15分以内で高単価：${townShort(b.t)||b.t} 約${b.min}分・平均${yen(b.avg)}円`,
+        x:[`見込み ${Math.round(b.rate*100)}%（${b.n}回）`, `最高${yen(b.max)}円`, ...H.slice(1).map((a,i)=>`${i+2}位 ${townShort(a.t)||a.t} 約${a.min}分・平均${yen(a.avg)}円`), "🧭 行きたい・🎯 狙う・🤖 お任せ で行き先を決めると切り替わります"],
+        full:H.map((a,i)=>`${i+1}. ${esc(a.t)}　約${a.min}分・平均${yen(a.avg)}円・見込み${Math.round(a.rate*100)}%（${a.n}回）`).join("<br>")+`<div style="opacity:.75;margin-top:4px">今の時刻・曜日の種類・天気が近い日報から、5,000円以上の乗車だけで計算（15分以内で行ける町）</div>`}); } }
   return L;
 }
+let bnHC={at:0,v:null};
+function bnHigh(){ if(Date.now()-bnHC.at<(bnHC.v===null?3000:60000)) return bnHC.v;
+  let v=null; const pf=mp.aimF; try{ mp.aimF="high"; const C=aimCalc(); v=C.here?(C.areas||[]).filter(a=>a.min<=15).slice(0,5):null; }catch(e){ v=null; } finally{ mp.aimF=pf; }
+  bnHC={at:Date.now(),v}; return v; }
 function bannerRender(){
   const el=$("#mapBanner"); if(!el) return;
-  const L=(mp.mode==="biz"&&!$("#v-map").hidden)?bannerItems():[];
+  if(mp.mode!=="biz"||$("#v-map").hidden){ el.hidden=true; el._k=""; return; }
+  let L=[]; try{ L=bannerItems(); }catch(e){ L=[{k:"",c:"#ca8a04",m:"💰 バナーを作れませんでした",x:[String(e&&e.message||e)],full:""}]; }
   if(!L.length){ el.hidden=true; el.innerHTML=""; el._k=""; return; }
   const key=JSON.stringify(L)+bnBig; if(el._k===key&&!el.hidden) return; el._k=key;
   el.hidden=false; el.classList.toggle("big",bnBig);
-  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl" style="--c:${o.c}"><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div></div></div>`; }).join("");
+  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl" style="--c:${o.c}"><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}${o.k?`<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div>`:""}</div></div>`; }).join("");
   el.querySelectorAll("[data-bclr]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.bclr;
-    if(k==="dest") mp.bizDest=[]; else if(k==="aim") mp.aim=null; else mp.omkB=null; saveAna(); drawMap(); bizInfo(); bannerRender(); });
+    if(k==="dest") mp.bizDest=[]; else if(k==="aim") mp.aim=null; else mp.omkB=null; saveAna(); bnHC.at=0; drawMap(); bizInfo(); bannerRender(); });
   bannerLayout();
 }
 function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-map .mapclock.biz-only"); if(!el||el.hidden) return;
@@ -5614,6 +5637,7 @@ function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-
   el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return; bnBig=!bnBig; el._k=""; bannerRender(); }); }
 every(2000,bannerRender); window.addEventListener("resize",bannerLayout);
 $("#bizDest").onclick=e=>{ e.stopPropagation(); destSheet(); };
+document.querySelectorAll('details[data-fold="biztime"],details[data-fold^="help-"]').forEach(d=>{ d.open=foldGet(d.dataset.fold); foldBind(d.parentElement); });
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizDest").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizAim").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
