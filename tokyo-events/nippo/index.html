@@ -219,6 +219,14 @@ textarea.csv{width:100%;height:160px;font-size:calc(12px*var(--fs,1));font-famil
 .ln{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}.ln.b{background:#1f6fe0}.ln.r{background:repeating-linear-gradient(90deg,#1f6fe0 0 4px,transparent 4px 7px)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}.dot.g{background:#0f6e5c}.dot.o{background:#d9480f;border-radius:2px}
 #v-map>.card,#v-map>details{position:relative;z-index:31}
+/* 地図のタブ：赤線（地図と下の一言）までは固定で画面は動かない。下の情報は画面の下にまとめ、開いたときは地図に重ねて上へ広げる */
+html.mapfix #mapDock{position:fixed;bottom:0;z-index:40;max-height:34vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:6px 0 max(6px,env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--pagebg) 10px);border-radius:16px 16px 0 0}
+html.mapfix #mapDock.big{max-height:calc(100vh - var(--hdr,96px) - 12px);max-height:calc(100dvh - var(--hdr,96px) - 12px);box-shadow:0 -6px 18px rgba(0,0,0,.28);background:var(--pagebg)}
+html.mapfix #mapDock>.card{margin:0 0 6px}
+html.mapfix #mapWrap{isolation:isolate;z-index:0}
+html.mapfix #mapDock>details{margin:0 2px 4px!important}
+html.mapfix #mapDock details.mfold>summary{padding:6px 2px}
 #v-map .mapwrap.stk,#v-map #anaFrame.stk{position:sticky;top:calc(var(--hdr,96px) + 4px);z-index:30}
 .mapwrap{position:relative;border-radius:14px;overflow:hidden;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #mapSvg{display:block;width:100%;height:58vh;min-height:300px;touch-action:none;user-select:none}
@@ -661,6 +669,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <iframe id="detFrame" class="keepdet" title="詳しい地図" allow="geolocation" hidden></iframe>
     <div id="dlBar" class="keepdet" hidden></div>
     <div class="muted" id="mapNote" style="margin:6px 2px"></div>
+    <div id="mapDock" class="noswipe0">
     <div class="card play-only" style="padding:7px 10px;margin-bottom:8px">
       <div class="row mctl" style="align-items:center;margin-bottom:0">
         <button class="btn" id="mapPlay" style="min-width:78px">▶ 再生</button>
@@ -681,7 +690,8 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
     <div class="card day" id="mapInfo" style="touch-action:pan-y"></div>
     <details class="muted biz-only mhelp mfold" data-fold="help-biz" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px"><summary>ℹ️ 地図の見かた</summary>端末（携帯・iPad）の時計に合わせて動きます。丸の数字は、選んだ年・月・曜日・祝日に当たる日報で、見ている時刻から1時間以内の時刻に乗せた回数です。丸の色は平均単価です（今日と同じ曜日の種類・同じ天気の日を重く数える）：〜5千円は青、〜1万円は緑、〜2万円未満は赤、2万円以上は黄。乗せた回数が多いほど明るくなります。乗せた時刻を過ぎると消えます。右の縦のバーか下のスライダーをずらすと6時間先まで見られます。曜日は乗務日（出庫した日）で分け、祝日に当たる日を含めるかは「祝日」で選べます。朝5時までは前日の乗務として扱います。迎車の乗車は住所の後ろに青い「迎」が付きます。見ている時刻から3時間以内に終わる今日のイベントは、会場のある区の位置に緑の吹き出し（🎫）でイベント名が出ます。吹き出しをタップすると大きく出て、もう一度タップで閉じます。吹き出しは「🎫」ボタンで隠せます。位置はClaudeが住所から推定した概算です。丸をタップすると詳しい内容が出ます。</details>
     <details class="muted ana-only mhelp mfold" data-fold="help-ana" style="font-size:calc(12px*var(--fs,1));line-height:1.6;margin:0 2px 20px"><summary>ℹ️ 地図の見かた</summary>色の付いた範囲は、乗せた（降ろした）住所の町です。丁目の位置から「いちばん近い町」で区切っているので重なりません。色は「色：回数／単価 ▾」で、回数か平均料金で分けます（濃い青→青→水色→緑→黄色の順に多い・高い）。拡大すると町の名前が出ます。丁目の位置はClaudeが推定した概算で、実際の町の境界線ではありません。範囲をタップすると詳しい内容が出ます。地図そのものは道路・町名つきの詳しい地図で表示しています（上のボタンで簡易地図にも戻せます）。</details>
-    <details class="muted play-only mhelp"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
+    <details class="muted play-only mhelp mfold" data-fold="help-play"><summary>ℹ️ 地図の見かた</summary>● 乗車地　■ 降車地　（番号は乗車No）。青い実線は実車（乗車→降車）、青い点線は空車（降車→次の乗車）で、走り終えた線は少し濃い色の半透明になります。空車の線は道順が分からないため直線です。位置はClaudeが住所から推定した概算で、背景は全国の区市町村（離島を含む）の境界と名前、鉄道と駅の簡易図です。線の色は 紫＝新幹線、濃い灰＝JR、薄い灰＝私鉄など、橙の点線＝地下鉄。緑の太い線は高速道路（濃い緑＝高速自動車国道、緑＝都市高速、黄緑＝自動車専用道路）で、緑の四角＝IC・出入口、緑の丸＝JCT、小さい点＝SA・PA。駅・IC は近づくと出て、さらに近づくと名前が出ます。引いて見ると全国の簡略図になります（出典：国土交通省 国土数値情報「行政区域」「鉄道」「高速道路時系列」。行政区域はスマートニュース メディア研究所が加工したデータを、鉄道は antfu/mlit-json が整えたデータを、さらに簡略化）。点をタップするとその乗車を表示します。正確な場所はGoogleマップのボタンで確認できます。</details>
+    </div>
   </section>
   <!-- 一覧 -->
   <section id="v-list" hidden>
@@ -751,7 +761,8 @@ function show(view){
   $("#tab-list").classList.toggle("on", view==="list");
   $("#tab-map").classList.toggle("on", view==="map");
   if(view!=="map" && typeof stopPlay==="function" && mp.playing) stopPlay();
-  const lk=view==="list"||view==="ev"||view==="hnd"||view==="trn";
+  const lk=view==="list"||view==="ev"||view==="hnd"||view==="trn"||view==="map";
+  document.documentElement.classList.toggle("mapfix", view==="map"); if(view==="map") setTimeout(mapLayout,0);
   // 一覧・イベントは画面の中だけが動く。前のタブで下までずらしていても、上のタイトルが隠れないよう一番上に戻す
   if(lk) window.scrollTo(0,0);
   document.body.classList.toggle("lock", lk); document.documentElement.classList.toggle("lock", lk); setHdr();
@@ -4379,10 +4390,11 @@ function destSheet(){
 const foldGet=k=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}").fold||{}; return !!o[k]; }catch(e){ return false; } };
 const foldSet=(k,v)=>{ try{ const o=JSON.parse(localStorage.getItem("out-nippo-ui")||"{}"); o.fold=o.fold||{}; if(!!o.fold[k]===!!v) return; o.fold[k]=!!v; localStorage.setItem("out-nippo-ui",JSON.stringify(o)); }catch(e){} };
 const foldHtml=(k,sum,body)=>`<details class="mfold" data-fold="${k}"${foldGet(k)?" open":""}><summary>${sum}</summary><div class="mfb">${body}</div></details>`;
-function foldBind(root){ (root||document).querySelectorAll("details[data-fold]").forEach(d=>{ if(d._fb) return; d._fb=1; d.addEventListener("toggle",()=>{ foldSet(d.dataset.fold,d.open); if(d.open&&d._user) foldShow(d); d._user=0; });
+function foldBind(root){ (root||document).querySelectorAll("details[data-fold]").forEach(d=>{ if(d._fb) return; d._fb=1; d.addEventListener("toggle",()=>{ foldSet(d.dataset.fold,d.open); if(d.open&&d._user) foldShow(d); d._user=0; try{ mapLayout(); }catch(e){} });
   const sm=d.querySelector(":scope>summary"); if(sm) sm.addEventListener("click",()=>{ d._user=1; }); }); }
 // 開いた中身が画面の下に隠れないよう、見出しを画面の上（タブのすぐ下）まで持ち上げる。地図に重なってもよい
-function foldShow(d){ requestAnimationFrame(()=>{ const r=d.getBoundingClientRect(), hd=document.querySelector("header"), top=(hd?hd.offsetHeight:96)+8;
+function foldShow(d){ const dk=d.closest("#mapDock"); if(dk){ mapLayout(); requestAnimationFrame(()=>{ try{ d.scrollIntoView({block:"nearest",behavior:"smooth"}); }catch(e){} }); return; }
+  requestAnimationFrame(()=>{ const r=d.getBoundingClientRect(), hd=document.querySelector("header"), top=(hd?hd.offsetHeight:96)+8;
   if(r.bottom<=innerHeight-8) return; const need=Math.min(r.top-top, r.bottom-(innerHeight-8)); if(need>4) window.scrollBy({top:need,behavior:"smooth"}); }); }
 function destInfoHtml(){
   const D=mp.bizDest||[];
@@ -5666,7 +5678,19 @@ function aimSvg(u){
     <circle cx="${st[1][0]}" cy="${st[1][1]}" r="${u*1.6}" fill="#b45309" stroke="#fff" stroke-width="${u*0.3}"/><text x="${st[1][0]}" y="${st[1][1]-u*2.4}" font-size="${u*3}" text-anchor="middle" fill="#b45309" stroke="#fff" stroke-width="${u*0.6}" paint-order="stroke" font-weight="800">🎯 ${esc(townShort(A.t)||A.t)}</text></g>`;
 }
 $("#bizAim").onclick=e=>{ e.stopPropagation(); aimSheet(); };
-function mapStick(){ if($("#v-map").hidden) return; const hd=document.querySelector("header"), avail=innerHeight-(hd?hd.offsetHeight:96);
+function mapLayout(){
+  const v=$("#v-map"), dock=$("#mapDock"); if(!v||v.hidden||!dock||!document.documentElement.classList.contains("mapfix")) return;
+  const vr=v.getBoundingClientRect(); dock.style.left=vr.left+"px"; dock.style.width=vr.width+"px";
+  const big=!!dock.querySelector("details[open]"); dock.classList.toggle("big",big);
+  if(v.classList.contains("det")) return;
+  const af=$("#anaFrame"), mw=$("#mapWrap"), el=af&&af.offsetParent?af:(mw&&mw.offsetParent?$("#mapSvg"):null); if(!el) return;
+  if(!big) mapLayout.dh=dock.offsetHeight; const dh=Math.min(mapLayout.dh||0, innerHeight*0.34);
+  const note=$("#mapNote"), nh=note&&note.textContent.trim()?note.offsetHeight+12:6;
+  const top=el.getBoundingClientRect().top, h=Math.round(Math.max(200, innerHeight-top-nh-dh-6));
+  if(Math.abs((parseFloat(el.style.height)||0)-h)>3){ el.style.height=h+"px"; el.style.minHeight="0"; if(el.id==="mapSvg"){ try{ drawMap(); }catch(e){} } }
+}
+every(800,mapLayout); window.addEventListener("resize",()=>setTimeout(mapLayout,50));
+function mapStick(){ if(document.documentElement.classList.contains("mapfix")){ ["#mapWrap","#anaFrame"].forEach(q=>{ const m=$(q); if(m) m.classList.remove("stk"); }); return; } if($("#v-map").hidden) return; const hd=document.querySelector("header"), avail=innerHeight-(hd?hd.offsetHeight:96);
   ["#mapWrap","#anaFrame"].forEach(q=>{ const m=$(q); if(m) m.classList.toggle("stk", !!m.offsetParent && m.offsetHeight>0 && m.offsetHeight<=avail*0.72); }); }
 every(1500,mapStick); window.addEventListener("resize",mapStick);
 /* ---------- 🎤 音声：声で操作・文字や文章の入力／🔊 読み上げ ----------
@@ -5848,7 +5872,7 @@ $("#bizMe").onclick=async e=>{ e.stopPropagation();
   if(gps&&gps.pos){ if(mp.vb && mp.vb.w>60) mp.vb={...mp.vb, w:mp.vb.w*0.5, h:mp.vb.h*0.5}; gps.show=gps.pos; try{ gpsCenter(); }catch(x){} drawMap(); bizInfo(); bizPopLayout(); }
   else openSheet("📍 現在地が分かりません",`<div class="muted" style="line-height:1.7">マッキー版は、GitHub版（ホーム画面のアプリ）が送った現在地を使います。GitHub版で地図を開いて📍をONにし、⚙ 設定の「📡 GitHub版の現在地をマッキー版で使う」で送るようにしてください。</div>`); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizMe").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
-document.querySelectorAll('details[data-fold="biztime"],details[data-fold^="help-"]').forEach(d=>{ d.open=foldGet(d.dataset.fold); foldBind(d.parentElement); });
+document.querySelectorAll('details[data-fold="biztime"],details[data-fold^="help-"]').forEach(d=>{ if(d.dataset.fold==="help-play") d.classList.remove("mhelp"); d.open=foldGet(d.dataset.fold); foldBind(d.parentElement); });
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizDest").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizAim").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
