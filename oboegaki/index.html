@@ -137,6 +137,9 @@ main{padding:14px 0}
 .sg-how{margin-top:8px;font-size:.86rem}.sg-how summary{cursor:pointer;font-weight:800;color:var(--accent)}.sg-how p{margin:8px 0}.sg-how ol{margin:4px 0;padding-left:1.3em}.sg-how li{margin:3px 0}
 .sg-tb{width:100%;border-collapse:collapse;font-size:.82rem}.sg-tb th,.sg-tb td{border:1px solid var(--line);padding:5px 7px;text-align:left}.sg-tb th{background:var(--chip)}
 .oc-row{display:flex;gap:8px}.oc-pick{flex:1;text-align:center;cursor:pointer}.oc-pick:has(input:disabled){opacity:.5}
+.oc-play .add{flex:2 1 0!important}.oc-play .btn{flex:1 1 0}
+.oc-score{background:#fff;border-radius:10px;padding:6px;overflow-x:auto;min-height:60px}
+.oc-abc{font:14px/1.5 ui-monospace,Menlo,monospace;min-height:140px;width:100%!important}.oc-notes{min-height:70px;width:100%!important}
 .oc-text{display:block;width:100%!important;min-height:46vh;line-height:1.7;font-size:max(16px,1rem)}
 .oc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.oc-acts .add{flex:1 1 100%}
 .ptitle #mOcr{margin-right:6px}
@@ -152,7 +155,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.4<span>2026.12.15</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.5<span>2026.12.16</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -161,6 +164,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.5（2026.12.16）読み取りに「AIで読む」を追加（手書きの文章、五線紙の楽譜→楽譜表示・再生・音名。OpenAIのAPIキーが必要）</li>
     <li>Ver.4.4（2026.12.15）文字の読み取りを改善（写真を白黒・くっきりにしてから読む、文字が出ないときは読み方を変えて読み直す、iPhoneの写真の開き方を追加）</li>
     <li>Ver.4.3（2026.12.15）メモに「🔍 読み取り」を追加。写真・PDFから文字を読み取り、その場で直して、新しいメモに書き出す／今あるメモに足すことができるように</li>
     <li>Ver.4.2（2026.12.12）Macなどのマウス操作に対応（押せる所のカーソル表示、横に流れる列のホイール・ドラッグ操作）</li>
@@ -473,12 +477,12 @@ async function getWorker(lang){
  return tessWorker}
 async function getPdfjs(){if(pdfjsLib)return pdfjsLib;pdfjsLib=await import(PDFJS_BASE+"legacy/build/pdf.min.mjs");pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_BASE+"legacy/build/pdf.worker.min.mjs";return pdfjsLib}
 function loadImg(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){res({src:im,w:im.naturalWidth,h:im.naturalHeight,done:function(){URL.revokeObjectURL(u)}})};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error("この画像は開けませんでした（"+f.name+"）。JPEGかPNGの写真でお試しください"))};im.src=u})}
-async function fileToCanvas(f){var I;
+async function fileToCanvas(f,raw){var I;
  try{I=await loadImg(f)}catch(e){if(!window.createImageBitmap)throw e;var bm=await createImageBitmap(f,{imageOrientation:"from-image"});I={src:bm,w:bm.width,h:bm.height,done:function(){try{bm.close()}catch(_){}}}}
  var mx=2200,k=Math.min(1,mx/Math.max(I.w,I.h)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(I.w*k));c.height=Math.max(1,Math.round(I.h*k));
  var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(I.src,0,0,c.width,c.height);I.done();
  /* 白黒にして、明るさの幅を広げる（写真の影や薄い文字を読みやすく） */
- try{var d=g.getImageData(0,0,c.width,c.height),a=d.data,hist=new Uint32Array(256),n=a.length/4;
+ if(!raw)try{var d=g.getImageData(0,0,c.width,c.height),a=d.data,hist=new Uint32Array(256),n=a.length/4;
   for(var i=0;i<a.length;i+=4){var y=(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0;a[i]=y;hist[y]++}
   var lo=0,hi=255,acc=0;for(;lo<255;lo++){acc+=hist[lo];if(acc>n*.02)break}acc=0;for(;hi>0;hi--){acc+=hist[hi];if(acc>n*.02)break}
   var sc=hi>lo+10?255/(hi-lo):1;for(var j=0;j<a.length;j+=4){var v=(a[j]-lo)*sc;v=v<0?0:v>255?255:v;a[j]=a[j+1]=a[j+2]=v;a[j+3]=255}
@@ -494,7 +498,7 @@ async function recog(w,img,lang){var modes=lang==="jpn_vert"?["5","3"]:["3","6",
 function tidyText(t){var J="　-ヿ㐀-鿿豈-﫿＀-￯";var re=new RegExp("(["+J+"])[ \\t]+(?=["+J+"])","g");
  for(var i=0;i<3;i++)t=t.replace(re,"$1");return t.replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim()}
 async function ocrRun(){
- if(O.busy||!O.files.length)return;var st=ocrState();O.busy=true;O.cancel=false;O.err="";render();
+ if(O.busy||!O.files.length)return;var st=ocrState();if(st.mode&&st.mode!=="local")return aiRun();O.busy=true;O.cancel=false;O.err="";render();
  var out=[],n=O.files.length;
  try{
   for(var i=0;i<n;i++){if(O.cancel)throw new Error("cancel");var f=O.files[i],head=n>1?"（"+(i+1)+"/"+n+"）":"";
@@ -533,18 +537,27 @@ function ocrAppend(){var st=ocrState(),b=($("#ocText")||{}).value;if(b!=null)st.
  choose("どのメモの最後に足しますか？",list.map(function(m){return{v:m.id,ic:m.pin?"📌":"📝",l:m.t||"（無題）",s:stamp(m.up)}}),null,function(id){var m=D.memos.find(function(x){return x.id===id});if(!m)return;m.b=(m.b&&m.b.trim()?m.b.replace(/\s+$/,"")+"\n\n":"")+st.text;m.up=Date.now();save();toast("「"+(m.t||"無題")+"」に足しました");ocrAfter()})}
 function ocrAfter(){confirmBox("読み取った文字を消して、次の読み取りに備えますか？（メモには残っています）","消す",function(){ocrState().text="";save();render()})}
 function rOcr(v){
- var st=ocrState(),L=OCR_LANGS.find(function(x){return x.v===st.lang})||OCR_LANGS[0];
+ var st=ocrState(),L=OCR_LANGS.find(function(x){return x.v===st.lang})||OCR_LANGS[0],M=OCR_MODES.find(function(x){return x.v===(st.mode||"local")})||OCR_MODES[0],isAI=M.v!=="local",isScore=M.v==="score";
  var h='<div class="ptitle"><button type="button" class="btn" id="ocBack">← メモ</button><h2>🔍 文字の読み取り</h2></div>'+
- '<p class="lead">写真やPDFから文字を読み取って書き出します。読み取った文字はその場で直せて、メモに書き出せます。読み取りはこの端末の中だけで行い、写真はどこにも送りません。</p>';
+ '<p class="lead">'+(isAI?'写真をOpenAIのAIに送って読みます。'+(isScore?'五線紙の楽譜を読み取り、楽譜と音名で表示します。再生して確かめ、間違いはその場で直せます。':'手書きの文章も読めます。読み取った文字はその場で直せて、メモに書き出せます。')+'1回ごとに少し料金がかかります。':'写真やPDFから文字を読み取って書き出します。読み取った文字はその場で直せて、メモに書き出せます。読み取りはこの端末の中だけで行い、写真はどこにも送りません。')+'</p>'+
+ '<button type="button" class="pick" id="ocMode" style="margin-bottom:12px"'+(O.busy?' disabled':'')+'><span>'+M.ic+' 読み取り方：'+esc(M.l)+'</span></button>';
+ if(isAI)h+='<div class="card"><div class="sg-h"><b>AIの設定</b><span class="meta">'+(aiKey()?'🔑 APIキー設定済み・'+esc(aiModel()):'⚠️ APIキーが未設定です')+'</span></div><button type="button" class="btn" id="ocAiSet">⚙️ APIキーとモデルを設定</button></div>';
  h+='<div class="card"><div class="sg-h"><b>① 読み取るもの</b></div><div class="oc-row">'+
   '<label class="add oc-pick">📷 撮影する<input type="file" id="ocCam" accept="image/*" capture="environment" hidden'+(O.busy?' disabled':'')+'></label>'+
   '<label class="add oc-pick">🖼️ 写真・ファイル<input type="file" id="ocFile" accept="image/*,application/pdf,.pdf" multiple hidden'+(O.busy?' disabled':'')+'></label></div>'+
   (O.files.length?'<div class="meta" style="margin-top:8px">選んだもの：'+O.files.map(function(f){return esc(f.name)}).join("、")+'</div>':'<div class="meta" style="margin-top:8px">写真（JPEG・PNGなど）とPDFが使えます。いくつかまとめて選べます。</div>')+
-  '<button type="button" class="pick" id="ocLang" style="margin-top:10px"'+(O.busy?' disabled':'')+'><span>'+L.ic+' 文字の種類：'+esc(L.l)+'</span></button>'+
+  (isAI?'':'<button type="button" class="pick" id="ocLang" style="margin-top:10px"'+(O.busy?' disabled':'')+'><span>'+L.ic+' 文字の種類：'+esc(L.l)+'</span></button>')+
   '<button type="button" class="add sg-go" id="ocGo" style="margin-top:10px"'+(O.busy||!O.files.length?' disabled':'')+'>🔍 読み取る</button></div>';
  if(O.busy)h+='<div class="card"><div class="sg-prog"><div id="ocBar" style="width:'+Math.round(O.pct*100)+'%"></div></div><div class="meta" id="ocMsg" style="margin:6px 0">'+esc(O.msg)+'</div><button type="button" class="btn danger" id="ocStop">中止</button></div>';
  if(O.err)h+='<div class="card sg-err"><b>読み取れませんでした</b><div class="meta">'+esc(O.err)+'</div></div>';
- h+='<div class="card"><div class="sg-h"><b>② 読み取った文字</b><span class="meta">直接タップして直せます</span></div>'+
+ if(isScore){h+='<div class="card"><div class="sg-h"><b>② 読み取った楽譜</b><span class="meta">下のABC記譜を直すと楽譜も変わります</span></div>'+
+  (st.abc?'<div id="ocScore" class="oc-score"></div>':'<p class="meta">ここに読み取った楽譜が出ます。</p>')+
+  '<div class="oc-acts oc-play"><button type="button" class="add" id="ocPlay"'+(st.abc?'':' disabled')+'>▶ 再生</button><button type="button" class="btn" id="ocPStop">■ 止める</button></div>'+
+  '<label class="f" style="margin-top:10px"><span>音名（小節は | で区切り）</span><textarea id="ocNotes" class="oc-notes" placeholder="ド レ ミ | ファ ソ ラ">'+esc(st.notes||"")+'</textarea></label>'+
+  '<label class="f"><span>ABC記譜（楽譜のもとになる文字）</span><textarea id="ocAbc" class="oc-abc" spellcheck="false" autocapitalize="off" placeholder="X:1&#10;M:4/4&#10;L:1/4&#10;K:C&#10;C D E F|G A B c|">'+esc(st.abc||"")+'</textarea></label>'+
+  (st.smemo?'<p class="meta">📝 AIのメモ：'+esc(st.smemo)+'</p>':'')+
+  '<div class="oc-acts"><button type="button" class="add" id="ocSMemo">📝 新しいメモに書き出す</button><button type="button" class="btn" id="ocSAdd">➕ 今あるメモに足す</button><button type="button" class="btn danger" id="ocSClr">消す</button></div></div>'}
+ else h+='<div class="card"><div class="sg-h"><b>② 読み取った文字</b><span class="meta">直接タップして直せます</span></div>'+
   '<textarea id="ocText" class="oc-text" placeholder="ここに読み取った文字が出ます。自分で書き足したり直したりもできます。">'+esc(st.text)+'</textarea>'+
   '<div class="oc-acts"><button type="button" class="add" id="ocMemo">📝 新しいメモに書き出す</button><button type="button" class="btn" id="ocAdd">➕ 今あるメモに足す</button>'+
   '<button type="button" class="btn" id="ocCopy">📋 コピー</button><button type="button" class="btn" id="ocTidy">🧹 空白を整える</button><button type="button" class="btn danger" id="ocClr">消す</button></div></div>';
@@ -553,14 +566,22 @@ function rOcr(v){
   '<li>印刷された文字は得意ですが、手書きの文字や崩れた字は苦手です。読み取り後に必ず見直してください。</li>'+
   '<li>文字が埋め込まれたPDFはそのまま文字を取り出すので正確です。スキャンしたPDFは画像として読み取ります（30ページまで）。</li>'+
   '<li>初回だけ、読み取りに使う部品と文字のデータ（数MB〜十数MB）をダウンロードします。</li>'+
-  '<li>出典：<a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract.js</a>（Apache-2.0）・<a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>（Apache-2.0）</li></ul></details>';
+  '<li>「AIで読む」は写真をOpenAIに送ります。手書きや楽譜も読めますが、読み間違いもあるので必ず見直してください。楽譜は1段のメロディが得意で、和音が重なる楽譜は間違いが増えます。料金はOpenAIのAPIの使った分だけかかります。</li>'+
+  '<li>出典：<a href="https://developers.openai.com/api/docs/guides/images-vision" target="_blank" rel="noopener">OpenAI 画像入力のガイド</a>・<a href="https://github.com/paulrosen/abcjs" target="_blank" rel="noopener">abcjs</a>（MIT・楽譜の表示と再生）・<a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract.js</a>（Apache-2.0）・<a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>（Apache-2.0）</li></ul></details>';
  v.innerHTML=h;
  $("#ocBack").onclick=function(){setTab("memo")};
  function pick(inp){inp.onchange=function(){var fs=[].slice.call(inp.files||[]);if(!fs.length)return;O.files=fs;O.err="";render();toast(fs.length+"件を選びました。「読み取る」を押してください")}}
  pick($("#ocCam"));pick($("#ocFile"));
- $("#ocLang").onclick=function(){choose("文字の種類",OCR_LANGS,st.lang,function(x){st.lang=x;save();render()})};
+ var ol=$("#ocLang");if(ol)ol.onclick=function(){choose("文字の種類",OCR_LANGS,st.lang,function(x){st.lang=x;save();render()})};
+ $("#ocMode").onclick=function(){choose("読み取り方",OCR_MODES,st.mode||"local",function(x){st.mode=x;save();render();if(x!=="local"&&!aiKey())aiSettings()})};
+ var as=$("#ocAiSet");if(as)as.onclick=aiSettings;
  $("#ocGo").onclick=ocrRun;
- var sp=$("#ocStop");if(sp)sp.onclick=function(){O.cancel=true;oSet(O.pct,"中止しています…（いま読み取っている1枚が終わるまで待ちます）")};
+ var sp=$("#ocStop");if(sp)sp.onclick=function(){O.cancel=true;if(O.abort)try{O.abort.abort()}catch(e){}oSet(O.pct,"中止しています…（いま読み取っている1枚が終わるまで待ちます）")};
+ if(isScore){abcRender();var ab=$("#ocAbc"),nt=$("#ocNotes");
+  ab.addEventListener("input",function(){st.abc=ab.value;clearTimeout(ab._t);ab._t=setTimeout(function(){save();if(!$("#ocScore")){render();return}abcRender()},500)});
+  nt.addEventListener("input",function(){st.notes=nt.value;clearTimeout(nt._t);nt._t=setTimeout(save,500)});
+  $("#ocPlay").onclick=abcPlay;$("#ocPStop").onclick=abcStop;$("#ocSMemo").onclick=function(){scoreToMemo(false)};$("#ocSAdd").onclick=function(){scoreToMemo(true)};
+  $("#ocSClr").onclick=function(){if(!st.abc&&!st.notes)return;confirmBox("読み取った楽譜を消しますか？","消す",function(){abcStop();st.abc="";st.notes="";st.smemo="";save();render()})};return}
  var ta=$("#ocText");ta.addEventListener("input",function(){st.text=ta.value;clearTimeout(ta._t);ta._t=setTimeout(save,500)});
  $("#ocMemo").onclick=ocrToMemo;$("#ocAdd").onclick=ocrAppend;
  $("#ocCopy").onclick=function(){var t=ta.value;if(!t.trim()){toast("コピーする文字がありません");return}(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("コピーしました")},function(){ta.select();try{document.execCommand("copy");toast("コピーしました")}catch(e){toast("コピーできませんでした")}})};
@@ -569,6 +590,79 @@ function rOcr(v){
 
 /* 動作確認用：?ocrtest=1 を付けて開くと、見本の画像を読み取って結果と経過を表示する */
 if(/[?&]ocrtest=1/.test(location.search))setTimeout(async function(){try{var r=await fetch("ocr-test.jpg");var b=await r.blob();O.files=[new File([b],"ocr-test.jpg",{type:"image/jpeg"})];setTab("ocr");await ocrRun();document.title="OCRTEST:"+(O.err?"ERR "+O.err:"OK "+ocrState().text.slice(-60))}catch(e){document.title="OCRTEST:EXC "+e}},500);
+/* ================= AIで読む（手書き・楽譜） ================= */
+/* 写真を OpenAI の API（Responses API）に送って読む。APIキーはこの端末にだけ保存し、バックアップには含めない */
+var AI_KEY_LS="oboegaki.openaiKey";
+var OCR_MODES=[{v:"local",ic:"📄",l:"ふつう（印刷物）",s:"無料・写真は端末の外に出ません"},{v:"hand",ic:"✍️",l:"AIで読む：手書きの文章",s:"写真をOpenAIに送って読みます（有料）"},{v:"score",ic:"🎼",l:"AIで読む：楽譜（五線紙）",s:"音符を読み取り、楽譜と音名で表示（有料）"}];
+var AI_MODELS=[{v:"gpt-6.1-terra",ic:"⚡",l:"gpt-6.1-terra",s:"速い・安め。画像の読み取り向き（おすすめ）"},{v:"gpt-6.2-sol",ic:"⚖️",l:"gpt-6.2-sol",s:"ふつう"},{v:"gpt-6.3-astra",ic:"🎯",l:"gpt-6.3-astra",s:"いちばん正確・料金が高め"},{v:"_custom",ic:"✏️",l:"自分で入力",s:"OpenAIのモデル名を直接入力"}];
+var ABCJS_URL="https://cdn.jsdelivr.net/npm/abcjs@6/dist/abcjs-basic-min.js";
+function aiKey(){try{return localStorage.getItem(AI_KEY_LS)||""}catch(e){return ""}}
+function aiSetKey(k){try{if(k)localStorage.setItem(AI_KEY_LS,k);else localStorage.removeItem(AI_KEY_LS)}catch(e){}}
+function aiModel(){var st=ocrState();return st.model||"gpt-6.1-terra"}
+async function toJpegData(f){var c=await fileToCanvas(f,true);return c.toDataURL("image/jpeg",.85)}
+async function pdfToImages(f,maxPages){var lib=await getPdfjs();var doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),cMapUrl:PDFJS_BASE+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS_BASE+"standard_fonts/"}).promise,out=[];
+ for(var p=1;p<=Math.min(doc.numPages,maxPages);p++){var pg=await doc.getPage(p),vp=pg.getViewport({scale:1}),k=Math.min(2.5,2000/Math.max(vp.width,vp.height)),v2=pg.getViewport({scale:k});
+  var c=document.createElement("canvas");c.width=Math.round(v2.width);c.height=Math.round(v2.height);var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:v2}).promise;out.push(c.toDataURL("image/jpeg",.85))}
+ return out}
+var AI_PROMPT_HAND="この画像に書かれている文字（手書きを含む）を、書かれている通りに日本語で書き起こしてください。\n・改行や段落はできるだけ元のままにする\n・読めない字や自信のない字は〔?〕と書くか、推測した字のあとに〔?〕を付ける\n・説明や前置きは書かず、書き起こした文字だけを出す";
+var AI_PROMPT_SCORE="この画像は五線譜（手書きを含む）です。楽譜を読み取り、次のJSONだけを返してください（前後に説明やコードブロックの記号を付けない）。\n{\"abc\":\"ABC記譜法（X:1, T:, M:, L:, K: の行を含む。読めた拍子・調号・音部記号を反映。和音記号があれば\\\"C\\\"のように付ける）\",\"notes\":\"小節ごとに | で区切った音名（例: ド レ ミ | ファ ソ ラ）。オクターブは書かなくてよい\",\"memo\":\"読み取れなかった所や自信のない所の説明（日本語・短く）\"}\n・読めない音は推測し、memoに書く\n・五線が複数段あれば、上の段から順につなげる";
+async function aiCall(images,prompt){
+ var key=aiKey();if(!key)throw new Error("OpenAIのAPIキーが入っていません。下の「AIの設定」で入れてください。");
+ var content=[{type:"input_text",text:prompt}].concat(images.map(function(u){return{type:"input_image",image_url:u}}));
+ var ctl=new AbortController();O.abort=ctl;
+ var r=await fetch("https://api.openai.com/v1/responses",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model:aiModel(),input:[{role:"user",content:content}]})});
+ var j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok){var m=j&&j.error&&j.error.message||("HTTP "+r.status);
+  if(r.status===401)m="APIキーが正しくないようです（"+m+"）";else if(r.status===429)m="利用の上限か残高不足のようです。OpenAIの管理画面で確認してください（"+m+"）";else if(r.status===404||/model/i.test(m))m="モデル名が使えないようです。「AIの設定」でモデルを変えてみてください（"+m+"）";
+  throw new Error(m)}
+ if(j&&typeof j.output_text==="string"&&j.output_text)return j.output_text;
+ var t="";(j&&j.output||[]).forEach(function(it){(it.content||[]).forEach(function(c){if(c.type==="output_text"&&c.text)t+=c.text})});return t}
+function parseScore(t){t=String(t||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");var a=t.indexOf("{"),b=t.lastIndexOf("}");
+ if(a>=0&&b>a){try{var o=JSON.parse(t.slice(a,b+1));return{abc:String(o.abc||""),notes:String(o.notes||""),memo:String(o.memo||"")}}catch(e){}}
+ return{abc:/X:\s*\d/.test(t)?t:"",notes:"",memo:"うまく形を整えられませんでした。下の内容を確認してください：\n"+t.slice(0,400)}}
+async function aiRun(){
+ var st=ocrState();O.busy=true;O.cancel=false;O.err="";render();
+ try{var imgs=[],n=O.files.length;
+  for(var i=0;i<n;i++){var f=O.files[i];oSet(i/n*.3,"写真を準備中…"+(n>1?"（"+(i+1)+"/"+n+"）":""));
+   if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name))imgs=imgs.concat(await pdfToImages(f,5));else imgs.push(await toJpegData(f));
+   if(O.cancel)throw new Error("cancel")}
+  if(imgs.length>8)imgs=imgs.slice(0,8);
+  oSet(.4,"AIが読んでいます…（"+imgs.length+"枚・数秒〜1分ほど）");
+  var t=await aiCall(imgs,st.mode==="score"?AI_PROMPT_SCORE:AI_PROMPT_HAND);
+  if(O.cancel)throw new Error("cancel");
+  if(st.mode==="score"){var sc=parseScore(t);if(!sc.abc&&!sc.notes)throw new Error("楽譜を読み取れませんでした。"+(sc.memo?"（"+sc.memo+"）":""));st.abc=sc.abc;st.notes=sc.notes;st.smemo=sc.memo;save();toast("楽譜を読み取りました")}
+  else{t=String(t||"").trim();if(!t)throw new Error("文字が見つかりませんでした。");st.text=(st.text.trim()?st.text.replace(/\s+$/,"")+"\n\n":"")+t;save();toast("読み取りました")}
+  O.files=[]}
+ catch(e){var em=(e&&e.name==="AbortError")?"cancel":((e&&e.message)||String(e));if(em!=="cancel"){O.err=em;console.error(e)}else toast("中止しました")}
+ O.abort=null;O.busy=false;render()}
+/* 楽譜の表示と再生（abcjs, MIT） */
+var abcSynth=null;
+async function abcRender(){var el=$("#ocScore"),st=ocrState();if(!el)return;if(!st.abc){el.innerHTML="";return}
+ try{if(!window.ABCJS)await loadScript(ABCJS_URL);el.innerHTML="";ABCJS.renderAbc("ocScore",st.abc,{responsive:"resize",add_classes:true});var w=$("#ocAbcErr");if(w)w.textContent=""}
+ catch(e){el.innerHTML='<p class="meta">楽譜の表示に必要な部品を読み込めませんでした（インターネットにつながっているか確認してください）</p>'}}
+async function abcPlay(){var st=ocrState();if(!st.abc)return;
+ try{if(!window.ABCJS)await loadScript(ABCJS_URL);if(!ABCJS.synth||!ABCJS.synth.supportsAudio()){toast("この端末では再生できません");return}
+  abcStop();var vo=ABCJS.renderAbc("ocScore",st.abc,{responsive:"resize",add_classes:true})[0];var ctx=getCtx();if(ctx.resume)await ctx.resume();
+  abcSynth=new ABCJS.synth.CreateSynth();await abcSynth.init({visualObj:vo,audioContext:ctx,millisecondsPerMeasure:vo.millisecondsPerMeasure()});await abcSynth.prime();abcSynth.start();toast("再生します")}
+ catch(e){toast("再生できませんでした");console.error(e)}}
+function abcStop(){try{if(abcSynth)abcSynth.stop()}catch(e){}abcSynth=null}
+function scoreToMemo(append){var st=ocrState();if(!st.abc&&!st.notes){toast("書き出す楽譜がありません");return}
+ var body="【楽譜（ABC記譜）】\n"+st.abc+(st.notes?"\n\n【音名】\n"+st.notes:"")+(st.smemo?"\n\n【読み取りのメモ】\n"+st.smemo:"");
+ if(append){if(!D.memos.length){toast("追記できるメモがありません");return}var list=D.memos.slice().sort(function(a,b){return b.up-a.up});
+  choose("どのメモの最後に足しますか？",list.map(function(m){return{v:m.id,ic:m.pin?"📌":"📝",l:m.t||"（無題）",s:stamp(m.up)}}),null,function(id){var m=D.memos.find(function(x){return x.id===id});if(!m)return;m.b=(m.b&&m.b.trim()?m.b.replace(/\s+$/,"")+"\n\n":"")+body;m.up=Date.now();save();toast("「"+(m.t||"無題")+"」に足しました")});return}
+ var tl=(st.abc.match(/^T:\s*(.+)$/m)||[])[1]||"読み取った楽譜";
+ D.memos.push({id:uid(),t:tl.trim().slice(0,60),b:body,pin:false,up:Date.now()});save();toast("メモに書き出しました")}
+function aiSettings(){var k=aiKey(),cur=aiModel(),known=AI_MODELS.some(function(x){return x.v===cur});
+ sheet("AIの設定",'<label class="f"><span>OpenAIのAPIキー</span><input id="aiK" type="password" autocomplete="off" placeholder="sk-…" value="'+esc(k)+'"></label>'+
+  '<p class="meta" style="margin:-4px 0 10px">キーはこのiPhone（このブラウザ）の中にだけ保存し、バックアップには含めません。キーは他の人に見せないでください。</p>'+
+  '<div class="f"><span>使うモデル</span><button type="button" class="pick" id="aiM"><span>'+esc(cur)+'</span></button></div>'+
+  '<div class="acts"><button type="button" class="btn danger" data-del>キーを消す</button><span class="sp"></span><button type="button" class="btn" data-no>やめる</button><button type="button" class="add" data-ok>保存</button></div>',function(el,close){
+  var model=cur;
+  $("#aiM",el).onclick=function(){choose("使うモデル",AI_MODELS,known?model:"_custom",function(x){if(x==="_custom"){var v=prompt("OpenAIのモデル名を入力",model);if(v&&v.trim())model=v.trim()}else model=x;$("#aiM span",el).textContent=model})};
+  $("[data-no]",el).onclick=close;
+  $("[data-del]",el).onclick=function(){aiSetKey("");$("#aiK",el).value="";toast("キーを消しました")};
+  $("[data-ok]",el).onclick=function(){aiSetKey($("#aiK",el).value.trim());var st=ocrState();st.model=model;save();close();toast("保存しました");render()}})}
+
 /* ================= パート分け再生 ================= */
 /* AI: Meta HTDemucs（MIT）を demucs-web（MIT, timcsy）の ONNX 版で、ONNX Runtime Web を使ってこの端末の中だけで動かす */
 var ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.all.mjs";
