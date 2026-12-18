@@ -155,7 +155,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.5<span>2026.12.16</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.6<span>2026.12.18</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -164,6 +164,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.6（2026.12.18）「バックアップと読み込み」と「🔀 アプリ」に、全アプリのデータをまとめて保存・読み込みする機能を追加</li>
     <li>Ver.4.5（2026.12.16）読み取りに「AIで読む」を追加（手書きの文章、五線紙の楽譜→楽譜表示・再生・音名。OpenAIのAPIキーが必要）</li>
     <li>Ver.4.4（2026.12.15）文字の読み取りを改善（写真を白黒・くっきりにしてから読む、文字が出ないときは読み方を変えて読み直す、iPhoneの写真の開き方を追加）</li>
     <li>Ver.4.3（2026.12.15）メモに「🔍 読み取り」を追加。写真・PDFから文字を読み取り、その場で直して、新しいメモに書き出す／今あるメモに足すことができるように</li>
@@ -418,8 +419,12 @@ function editHx(x){
 $("#bkBtn").onclick=function(){
  var n=D.memos.length+D.links.length+D.strings.length+D.hx.length;
  sheet("バックアップと読み込み",'<p style="margin:0 0 12px">いまの記録：メモ '+D.memos.length+'・見たいところ '+D.links.length+'・弦 '+D.strings.length+'・HX '+D.hx.length+'</p>'+
- '<button type="button" class="opt" id="bSave"><i>💾</i><span>バックアップを保存<small>ファイル（.json）に書き出します</small></span></button>'+
+ '<button type="button" class="opt" id="bAllS"><i>💾</i><span>全アプリをまとめて保存<small>覚書・Scale & Chord（押さえ方の編集も含む）・ギターと音楽理論・HX辞典・Logic Pro 手引きのデータを1つのファイルに</small></span></button>'+
+ '<button type="button" class="opt" id="bAllL"><i>📂</i><span>まとめて保存したファイルを読み込む<small>全アプリのデータが、ファイルの内容に置き換わります</small></span></button>'+
+ '<p class="meta" style="margin:10px 0 6px">覚書だけを保存・読み込みする場合：</p>'+
+ '<button type="button" class="opt" id="bSave"><i>💾</i><span>覚書だけを保存<small>ファイル（.json）に書き出します</small></span></button>'+
  '<button type="button" class="opt" id="bLoad"><i>📂</i><span>バックアップから読み込む<small>いまの記録は、ファイルの内容に置き換わります</small></span></button><input type="file" id="bFile" accept="application/json,.json" hidden>',function(el,close){
+  $("#bAllS",el).onclick=function(){if(window.OUTBackup)OUTBackup.save();else toast("読み込み中です。少し待ってからもう一度")};$("#bAllL",el).onclick=function(){if(window.OUTBackup)OUTBackup.load();else toast("読み込み中です。少し待ってからもう一度")};
   $("#bSave",el).onclick=function(){if(!n){toast("記録がまだありません");return}
    var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,links:D.links,strings:D.strings,hx:D.hx}},null,1);
    var name="oUTの覚書_"+today().replace(/\//g,"-")+".json";
@@ -993,5 +998,6 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  try{new MutationObserver(soon).observe(document.documentElement,{childList:true,subtree:true})}catch(_){}
 })();
 </script>
+<script src="../outbackup.js" defer></script>
 </body>
 </html>
