@@ -1363,7 +1363,7 @@ def toyota_arena():
             for x in blk[1:]:
                 o1, s1 = tat_time(x)
                 if o1 or s1: o, s, tl = o1, s1, x; break
-            c = "バスケ" if "B.LEAGUE" in t else "バレー" if re.search(r"V\.?LEAGUE", t) else "スポーツ" if re.search(r"BOXING|ボクシング|選手権|プロレス|バスケ|格闘", t) else ""
+            c = "バスケ" if "B.LEAGUE" in t else "バレー" if re.search(r"V\.?LEAGUE", t) else "スポーツ" if re.search(r"BOXING|ボクシング|選手権|プロレス|バスケ|格闘|相撲", t) else ""
             e = ev(d, t, TAT, "江東区青海", s[0] if s else "", "開演 " + "・".join(s) if len(s) > 1 else "", c, "TOYOTA ARENA TOKYO", base)
             if s and re.search(r"TIP\s*OFF|試合開始", nk(tl), re.I): e["sl"] = "試合開始"
             if o: e["o"] = o[0]; e["ol"] = "開場"
@@ -1602,18 +1602,6 @@ def main():
         for e in src["hotel"]: hd.setdefault(e["d"], []).append(e["t"])
         for n in ("dinner", "pia", "ltike"):
             if src.get(n): src[n] = [e for e in src[n] if not any(same_show(e["t"], t) for t in hd.get(e["d"], []))]
-    # イープラスの会場ページ・レッツエンジョイ東京は、ほかの情報源に同じ日・同じ名前（または同じ会場の同じ時刻）の公演があれば外す
-    for n in ("venue", "enjoy"):
-        if not src.get(n): continue
-        oth = {}
-        for m, r in src.items():
-            if m in ("venue", "enjoy") and m == n or not r: continue
-            for e in r: oth.setdefault(e["d"], []).append(e)
-        src[n] = [e for e in src[n] if not any(same_show(e["t"], x["t"]) or (e.get("s") and x.get("s") == e["s"] and vk(x.get("v", "")) == vk(e.get("v", ""))) for x in oth.get(e["d"], []))]
-    # イープラスの舞台一覧は、劇場の公式サイトで取れた公演（同じ名前・その期間内）と重なれば外す
-    if src.get("theater") and src.get("stage"):
-        th = src["theater"]
-        src["stage"] = [e for e in src["stage"] if not any(th_dup(e, x) for x in th)]
     # TOYOTA ARENA TOKYO：Bリーグ・SVリーグ公式にある日は、そちらの試合を残す。イープラスなどは会場公式と同じ日なら外す
     if src.get("tat"):
         lg = {e["d"] for n in ("bleague", "svleague") for e in (src.get(n) or old.get(n, [])) if in_tat(e)}
@@ -1621,6 +1609,20 @@ def main():
         td = {e["d"] for e in src["tat"]}
         for n in ("stage", "sports", "venue", "enjoy", "pia"):
             if src.get(n): src[n] = [e for e in src[n] if not (in_tat(e) and e["d"] in td)]
+    # イープラスの会場ページ・レッツエンジョイ東京は、ほかの情報源に同じ日・同じ名前（または同じ会場の同じ時刻）の公演があれば外す
+    for n in ("venue", "enjoy"):
+        if not src.get(n): continue
+        oth = {}
+        for m, r in src.items():
+            if m in ("venue", "enjoy") and m == n or not r: continue
+            for e in r: oth.setdefault(e["d"], []).append(e)
+        # 会場ページは会場が確かなので、名前の重なりは同じ会場のときだけ見る（TOUR・JAPAN などの語だけで別の会場の公演と取り違えないため）
+        near = (lambda e, x: vk(x.get("v", "")) == vk(e["v"]) or th_vm(x.get("v", ""), e["v"]) or ("国技館" in x.get("v", "") and "国技館" in e["v"])) if n == "venue" else (lambda e, x: True)
+        src[n] = [e for e in src[n] if not any((same_show(e["t"], x["t"]) and near(e, x)) or (e.get("s") and x.get("s") == e["s"] and vk(x.get("v", "")) == vk(e.get("v", ""))) for x in oth.get(e["d"], []))]
+    # イープラスの舞台一覧は、劇場の公式サイトで取れた公演（同じ名前・その期間内）と重なれば外す
+    if src.get("theater") and src.get("stage"):
+        th = src["theater"]
+        src["stage"] = [e for e in src["stage"] if not any(th_dup(e, x) for x in th)]
     if src.get("tdchall"):
         for n in ("stage", "sports", "venue", "enjoy"):
             if src.get(n): src[n] = [e for e in src[n] if not any(th_dup(e, x) for x in src["tdchall"])]
