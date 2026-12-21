@@ -949,6 +949,41 @@ def boatrace():
         k = (e["d"], e["v"])
         if k not in seen: seen.add(k); res.append(e)
     return res
+KEIRIN_GRADE = {"6": "GP", "5": "GI", "4": "GII", "3": "GIII", "2": "FI", "1": "FII"}
+def tachikawa_keirin():
+    """立川競輪場の本場開催：たちかわ競輪公式サイトの開催スケジュール（races.js）"""
+    out = []
+    for x in json.loads(get("https://www.tachikawakeirin.jp/races/races.js").lstrip("\ufeff")):
+        if str(x.get("honjo")) != "1" or x.get("cancel"): continue
+        t = re.sub(r"※.*", "", x.get("title") or "").strip("（）() ") or "立川"
+        t = re.sub(r"^第\d+回(?:前節|後節)?立川市営\s*", "", t).strip()
+        if t in ("立川",): t = ""
+        g = KEIRIN_GRADE.get(str(x.get("grade")), "")
+        tt = "立川競輪" + (f"「{t}」" if t else "") + (f"（{g}）" if g else "")
+        if str(x.get("race_time")) == "3": tt += "・モーニング"
+        if x.get("girls_race"): tt += "・ガールズあり"
+        out.append(ev(x["start"], tt, "立川競輪場", "立川市曙町", "", "", "スポーツ",
+                      "たちかわ競輪（開催スケジュール）", "https://www.tachikawakeirin.jp/schedule/", e=x.get("end") or x["start"]))
+    return out
+
+def keiokaku():
+    """京王閣競輪場の本場開催：東京オーヴァル京王閣の開催日程"""
+    out = []
+    for y, m in months_ahead(4):
+        u = f"https://keiokaku.com/schedule/?ym={y}-{m:02d}"
+        s = get(u)
+        for d0, d1, jo, body in re.findall(r'-date">\s*(\d{1,2}/\d{1,2})\([^)]*\)\s*～\s*(\d{1,2}/\d{1,2})\([^)]*\)</span>\s*<span class="-jo">([^<]+)</span>(.*?)</li>', s, flags=re.S):
+            if "京王閣" not in jo: continue
+            g = re.search(r'c-grade[^>]*>([^<]+)<', body); t = re.search(r'-title">([^<]+)<', body)
+            m0, a0 = map(int, d0.split("/")); m1, a1 = map(int, d1.split("/"))
+            y0 = y - (1 if m0 > m + 6 else 0); y1 = y0 + (1 if m1 < m0 else 0)
+            tt = "京王閣競輪" + (f"「{html.unescape(t[1]).strip()}」" if t else "") + (f"（{g[1].strip()}）" if g else "")
+            out.append(ev(iso(y0, m0, a0), tt, "京王閣競輪場", "調布市多摩川", "", "", "スポーツ", "東京オーヴァル京王閣（開催日程）", u, e=iso(y1, m1, a1)))
+        if not LOCAL: time.sleep(1.2)
+    seen, res = set(), []
+    for e in out:
+        if (e["d"], e["e"]) not in seen: seen.add((e["d"], e["e"])); res.append(e)
+    return res
 def bluenote_place():
     """ブルーノート・プレイス（恵比寿ガーデンプレイス）：月のスケジュールから公演ページを集め、日付・開場・開演・終演を読む"""
     links = []
@@ -1860,7 +1895,7 @@ def main():
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("budokan", budokan), ("keio", keio_arena), ("cotton", cottonclub), ("triphony", triphony), ("oikeiba", oi_keiba), ("takarazuka", takarazuka), ("boat_race", boatrace), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("budokan", budokan), ("keio", keio_arena), ("cotton", cottonclub), ("triphony", triphony), ("oikeiba", oi_keiba), ("takarazuka", takarazuka), ("boat_race", boatrace), ("tachikawa_keirin", tachikawa_keirin), ("keiokaku", keiokaku), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -2013,7 +2048,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
