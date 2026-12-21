@@ -1086,6 +1086,19 @@ def jingu():
         k = (e["d"], e["s"], e["t"])
         if k not in seen: seen.add(k); res.append(e)
     return res
+def shiki_probe():
+    out = []
+    for td in ("20261221", "2026-12-21", "2026/12/21"):
+        for hx in (False, True):
+            h = dict(UA); h["Referer"] = "https://www.shiki.jp/stage_schedule/weekly"
+            if hx: h["X-Requested-With"] = "XMLHttpRequest"; h["Accept"] = "application/json, text/javascript, */*; q=0.01"
+            u = f"https://www.shiki.jp/api_stage_schedule/weeklyCalendar?target_date={td}&event=&_=1"
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=40) as r: b = r.read().decode("utf-8", "replace"); c = r.status
+            except Exception as ex: b = str(ex); c = 0
+            out.append({"d": td, "t": f"hx={hx} code={c} " + b[:3000]})
+    return out
+
 def bluenote_place():
     """ブルーノート・プレイス（恵比寿ガーデンプレイス）：月のスケジュールから公演ページを集め、日付・開場・開演・終演を読む"""
     links = []
@@ -2150,7 +2163,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki_probe": shiki_probe, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
