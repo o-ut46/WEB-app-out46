@@ -750,8 +750,8 @@ def bluenote():
         try: js = json.loads(get(f"https://reserve.bluenote.co.jp/reserve/schedule/read_event_info/{i}", tries=2) or "{}")
         except Exception: continue
         b = js.get("basic_info") or {}; tt = b.get("titles") or {}
-        en = " ".join(x for x in [tt.get("en_prefix"), tt.get("en_title"), tt.get("en_suffix")] if x).strip()
-        jp = " ".join(x for x in [tt.get("jp_prefix"), tt.get("jp_title"), tt.get("jp_suffix")] if x).strip()
+        en = " ".join(x for x in [tt.get("en_prefix"), tt.get("en_title")] if x and not x.startswith("★")).strip()
+        jp = " ".join(x for x in [tt.get("jp_prefix"), tt.get("jp_title")] if x and not x.startswith("★")).strip()
         title = en if not jp or jp == en else (f"{en}（{jp}）" if en else jp)
         if not title: continue
         u = (js.get("links") or {}).get("detail_page_url") or f"https://reserve.bluenote.co.jp/reserve/schedule/exec/{i}"
@@ -783,7 +783,8 @@ def bluenote_place():
         try: k = L.index("Date & Showtimes")
         except ValueError: k = -1
         title = L[L.index("Title") + 1] if "Title" in L and L.index("Title") + 1 < len(L) else ""
-        blk = " ".join(L[k:k + 14]) if k >= 0 else ""
+        blk = " ".join(L[k:k + 18]) if k >= 0 else ""
+        blk = re.split(r"food L\.O|Close|CHARGE|Music Selector", blk, flags=re.I)[0] + (" Close " + (re.search(r"Close\s*(\d{1,2}:\d{2})", " ".join(L[k:k + 18]), re.I) or [None, ""])[1] if k >= 0 else "")
         md_ = re.search(r"(20\d\d)\s*(\d{1,2})\.(\d{1,2})", blk)
         if md_: day = iso(md_[1], md_[2], md_[3])
         else:
@@ -794,7 +795,7 @@ def bluenote_place():
             t2 = re.search(r"<title>([^<|｜]+)", get(u, tries=1) or ""); title = (t2[1].strip() if t2 else "")
         if not title: continue
         ops = re.findall(r"OPEN\s*[：:]\s*(\d{1,2}:\d{2})", blk, re.I)
-        sts = re.findall(r"START\s*[：:]\s*(\d{1,2}:\d{2})", blk, re.I)
+        sts = re.findall(r"(?:START|LIVE)\s*[：:]?\s*(\d{1,2}:\d{2})", blk, re.I)
         cl = re.search(r"Close\s*(\d{1,2}:\d{2})", blk, re.I)
         s0 = hhmm(*sts[0].split(":")) if sts else ""
         x0 = hhmm(*cl[1].split(":")) if cl else (_plus(hhmm(*sts[-1].split(":")), 90) if sts else "")
