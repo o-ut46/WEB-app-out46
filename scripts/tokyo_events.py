@@ -1086,6 +1086,7 @@ def jingu():
         k = (e["d"], e["s"], e["t"])
         if k not in seen: seen.add(k); res.append(e)
     return res
+SHIKI_DUR = {}
 SHIKI_TOKYO = (("春", "JR東日本四季劇場［春］（竹芝）", "港区海岸"), ("秋", "JR東日本四季劇場［秋］（竹芝）", "港区海岸"),
                ("自由劇場", "自由劇場（竹芝）", "港区海岸"), ("海", "電通四季劇場［海］（汐留）", "港区東新橋"), ("有明", "有明四季劇場", "江東区有明"))
 def shiki():
@@ -1105,13 +1106,27 @@ def shiki():
                 hit = next((x for x in SHIKI_TOKYO if (f"[{x[0]}]" in th if len(x[0]) == 1 else x[0] in th)), None)
                 if not hit or st.get("schedule_exists") != "1": continue
                 name = unicodedata.normalize("NFKC", st.get("koen_name") or "").replace(" 東京", "").strip()
+                dk = (st.get("enmoku_id"), st.get("geki_grp_code"))
+                if dk not in SHIKI_DUR:
+                    SHIKI_DUR[dk] = 0
+                    try:
+                        pg = re.sub(r"<[^>]+>", " ", get(f"https://www.shiki.jp/stage_schedule/?aj=0&rid={dk[0]}&ggc={dk[1]}"))
+                        m = re.search(r"合計\s*約?\s*(\d)時間\s*(\d{1,2})分", pg) or re.search(r"合計\s*約?\s*(\d)時間()", pg)
+                        if m: SHIKI_DUR[dk] = int(m[1]) * 60 + int(m[2] or 0)
+                    except Exception: pass
+                    if not LOCAL: time.sleep(1)
+                dur = SHIKI_DUR[dk]
                 for c in st.get("calendar") or []:
                     if c.get("suspend_flg") == "1": continue
                     times = [x.get("time") for x in (c.get("mor") or {}, c.get("aft") or {}) if x.get("time")]
                     if not times: continue
                     k = c["koen_day"]; d = f"{k[:4]}-{k[4:6]}-{k[6:]}"
-                    e = ev(d, f"劇団四季『{name}』", hit[1], hit[2], times[0], "", "舞台", "劇団四季（公式スケジュール）", "https://www.shiki.jp" + (st.get("applause_url") or "/stage_schedule/weekly"))
+                    xe = ""
+                    if dur:
+                        hh, mm = map(int, times[0].split(":")); mm += hh * 60 + dur; xe = hhmm(mm // 60 % 24, mm % 60)
+                    e = ev(d, f"劇団四季『{name}』", hit[1], hit[2], times[0], xe, "舞台", "劇団四季（公式スケジュール）", "https://www.shiki.jp" + (st.get("applause_url") or "/stage_schedule/weekly"))
                     if len(times) > 1: e["h"] = "開演 " + "／".join(times)
+                    if dur: e["h"] = ((e.get("h") or "") + f" 上演時間 約{dur // 60}時間{dur % 60}分（公式）").strip()
                     out.append(e)
         td = res.get("next_date") or ""
         if not td or td > last: break
@@ -1137,8 +1152,10 @@ def toho_endtimes():
             st = re.search(r"(\d{1,2}:\d{2})開演", li); tt = re.findall(r"～(\d{1,2}:\d{2})", li)
             if st and tt: ends[hhmm(*st[1].split(":"))] = hhmm(*tt[-1].split(":"))
         txt = re.sub(r"<[^>]+>", " ", sec)
-        dm = re.search(r"(\d)時間\s*(\d{1,2})?分?", txt)
-        dur = int(dm[1]) * 60 + int(dm[2] or 0) if dm else 0
+        durs = [int(h) * 60 + int(m or 0) for h, m in re.findall(r"(\d)時間\s*(\d{1,2})?分?", txt)]
+        dur = max(durs) if durs else 0  # 「2時間20分～2時間40分」なら長いほう
+        alias = {"EXシアター有明": "EX THEATER ARIAKE", "東京国際フォーラム ホールA": "東京国際フォーラム ホールA"}
+        vs += [alias[v] for v in vs if v in alias and alias[v] not in vs]
         out.append({"v": vs, "t": title, "ends": ends, "dur": dur})
     return out
 
@@ -1146,9 +1163,18 @@ def apply_endtimes(events, tt):
     """終演時刻の分からない公演に、公式の上演時間から終演の目安を入れる"""
     n = 0
     for e in events:
-        if e.get("x") or not e.get("s"): continue
+        if e.get("x"): continue
         for r in tt:
-            if not any(th_vm(v, e.get("v", "")) for v in r["v"]) or not same_show(e["t"], r["t"]): continue
+            def strict(a, b):
+                A, B = tkey(a), tkey(b); k = min(6, len(A), len(B))
+                return k >= 3 and (A[:k] in B or B[:k] in A)
+            core = lambda t: (re.search(r"[『「](.+?)[』」]", unicodedata.normalize("NFKC", t)) or [None, re.sub(r"ミュージカル|コンサート|公演", "", t)])[1]
+            if not any(th_vm(v, e.get("v", "")) for v in r["v"]) or not strict(core(e["t"]), core(r["t"])): continue
+            if not e.get("s"):
+                # 期間でまとめた公演：開演ごとの終演の目安を説明に添える
+                note = "／".join(f"{k}開演→{v}終演" for k, v in sorted(r["ends"].items())) or (f"上演時間 約{r['dur'] // 60}時間{r['dur'] % 60}分" if r["dur"] else "")
+                if note and note not in (e.get("h") or ""): e["h"] = ((e.get("h") or "") + " 終演の目安：" + note).strip(); n += 1
+                break
             x = r["ends"].get(e["s"])
             if not x and r["dur"]:
                 h, m = map(int, e["s"].split(":")); m += h * 60 + r["dur"]; x = hhmm(m // 60 % 24, m % 60)
