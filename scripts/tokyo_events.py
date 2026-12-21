@@ -728,6 +728,72 @@ def zepp():
         if k not in seen: seen.add(k); res.append(e)
     return res
 
+# ---------- 日本武道館（公式の行事予定）・京王アリーナTOKYO（旧 武蔵野の森総合スポーツプラザ、公式のイベントスケジュール） ----------
+def budokan():
+    """日本武道館の行事予定：今日から先の催しが日付順に何ページかに並ぶ（12/21 (月) 一般 一般 名前 開場：17:30 / 開会・開演：18:30 主催）"""
+    out, y, pm = [], TODAY.year, TODAY.month
+    for p in range(1, 13):
+        L = lines(get("https://www.nipponbudokan.or.jp/event/" + (f"page/{p}/" if p > 1 else "")))
+        n0 = len(out); i = 0
+        while i < len(L) - 3:
+            m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", L[i])
+            if not (m and re.fullmatch(r"\((.)\)", L[i + 1])): i += 1; continue
+            mo, da = int(m[1]), int(m[2])
+            if mo < pm - 6: y += 1
+            pm = mo
+            k = i + 2
+            while k < len(L) and L[k] in ("一般", "武道", "書道"): k += 1
+            if k >= len(L): break
+            title = L[k]; j = k + 1; times = []
+            while j < len(L) and not re.fullmatch(r"\d{1,2}/\d{1,2}", L[j]) and j < k + 12:
+                times.append(L[j]); j += 1
+            blk = " ".join(times)
+            ops = re.findall(r"開場\s*[：:]\s*(\d{1,2}):(\d{2})", blk); sts = re.findall(r"開演\s*[：:]\s*(\d{1,2}):(\d{2})", blk)
+            e = ev(iso(y, mo, da), title, "日本武道館", "千代田区北の丸公園", hhmm(*sts[0]) if sts else "", "", "武道" if re.search(r"剣道|柔道|空手|弓道|合気道|なぎなた|銃剣道|少林寺|武道", title) else "ライブ" if "開演" in blk else "イベント",
+                   "日本武道館", "https://www.nipponbudokan.or.jp/event/")
+            if ops: e["o"] = hhmm(*ops[0])
+            if len(sts) > 1: e["h"] = "・".join(f"開場{hhmm(*o)} 開演{hhmm(*t)}" for o, t in zip(ops, sts))
+            if not re.fullmatch(r"(ソーゴー東京|キョードー東京|ディスクガレージ|H\.I\.P\.|.*主催.*)", title): out.append(e)
+            i = j
+        if len(out) == n0: break
+        if not LOCAL: time.sleep(1.2)
+    seen, res = set(), []
+    for e in out:
+        k = (e["d"], e["t"])
+        if k not in seen: seen.add(k); res.append(e)
+    return res
+def keio_arena():
+    """京王アリーナTOKYO（調布市）：月ごとのイベントスケジュール。メインアリーナの催しだけ（教室・サブアリーナは入れない）"""
+    out = []
+    for y, m in months_ahead(4):
+        L = lines(get(f"https://keio-arena.tokyo/schedule/{y}/{m:02d}/"))
+        i = 0
+        while i < len(L) - 2:
+            m1 = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\s*[月火水木金土日])?", L[i])
+            if not m1: i += 1; continue
+            k = i + 1
+            if k < len(L) and re.fullmatch(r"[月火水木金土日]", L[k]): k += 1
+            j = k; blk = []
+            while j < len(L) and not re.fullmatch(r"\d{1,2}\.\d{1,2}(?:\s*[月火水木金土日])?", L[j]) and L[j] != "詳細はこちら": blk.append(L[j]); j += 1
+            i = j + 1
+            if "メインアリーナ" not in blk: continue
+            cut = next((q for q, x in enumerate(blk) if x in ("コンサート", "イベント", "スポーツ", "🏃 スポーツ体験", "展示会") or x == "メインアリーナ"), len(blk))
+            title = re.sub(r"\s*💡\s*$", "", " ".join(blk[:cut])).strip()
+            if not title or re.search(r"教室|スクール|体験", title): continue
+            tx = " ".join(blk).translate(str.maketrans("：　", ": "))
+            o = re.search(r"開場\s*(\d{1,2}):(\d{2})", tx); st = re.search(r"(?:開演|開始|試合開始)\s*(\d{1,2}):(\d{2})", tx)
+            cat = "スポーツ" if re.search(r"選手権|大会|リーグ|カップ|杯|vs|VS|バスケ|バレー|バドミントン|卓球|体操", title) else "ライブ" if "コンサート" in blk else "イベント"
+            e = ev(iso(y, m1[1], m1[2]), title, "京王アリーナTOKYO（武蔵野の森総合スポーツプラザ）", "調布市西町", hhmm(*st.groups()) if st else "", "", cat,
+                   "京王アリーナTOKYO", f"https://keio-arena.tokyo/schedule/{y}/{m:02d}/")
+            if o: e["o"] = hhmm(*o.groups())
+            out.append(e)
+        if not LOCAL: time.sleep(1.2)
+    seen, res = set(), []
+    for e in out:
+        k = (e["d"], e["t"])
+        if k not in seen: seen.add(k); res.append(e)
+    return res
+
 # ---------- ブルーノート東京（南青山）・ブルーノート・プレイス（恵比寿） ----------
 def _ampm(t):
     m = re.match(r"\s*(\d{1,2}):(\d{2})\s*([ap]m)?", t or "", re.I)
@@ -1354,6 +1420,13 @@ EPLUS_VENUES = [
     ("1200020", "東京武道館", "足立区綾瀬"),
     ("1350080", "東京辰巳アイスアリーナ", "江東区辰巳"),
     ("1351460", "SGC HALL ARIAKE", "江東区有明"),
+    ("1350850", "豊洲PIT", "江東区豊洲"),
+    ("1504290", "LINE CUBE SHIBUYA（渋谷公会堂）", "渋谷区宇田川町"),
+    ("1500080", "NHKホール", "渋谷区神南"),
+    ("1061030", "EX THEATER ROPPONGI", "港区西麻布"),
+    ("1530010", "恵比寿ザ・ガーデンホール", "目黒区三田"),
+    ("1440080", "大田区総合体育館（EBARA WAVE アリーナおおた）", "大田区東蒲田"),
+    ("1900320", "TACHIKAWA STAGE GARDEN（立川ステージガーデン）", "立川市緑町"),
 ]
 def eplus_venue(vid, venue, area):
     out = []
@@ -1659,7 +1732,7 @@ def main():
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("budokan", budokan), ("keio", keio_arena), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -1687,6 +1760,12 @@ def main():
         td = {e["d"] for e in src["tat"]}
         for n in ("stage", "sports", "venue", "enjoy", "pia"):
             if src.get(n): src[n] = [e for e in src[n] if not (in_tat(e) and e["d"] in td)]
+    off = {}
+    for n in ("budokan", "keio"):
+        for e in src.get(n) or []: off.setdefault(e["d"], []).append(e)
+    if off:
+        for n in ("stage", "sports", "enjoy", "walker", "pia", "jleague", "bleague", "svleague"):
+            if src.get(n): src[n] = [e for e in src[n] if not any((vk(x["v"]) == vk(e.get("v", "")) or ("武道館" in x["v"] and "武道館" in e.get("v", "")) or ("京王アリーナ" in x["v"] and re.search(r"京王アリーナ|武蔵野の森", e.get("v", "")))) and (same_show(e["t"], x["t"]) or (e.get("s") and e["s"] == x.get("s"))) for x in off.get(e["d"], []))]
     # イープラスの会場ページ・レッツエンジョイ東京は、ほかの情報源に同じ日・同じ名前（または同じ会場の同じ時刻）の公演があれば外す
     for n in ("venue", "enjoy"):
         if not src.get(n): continue
@@ -1806,7 +1885,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
