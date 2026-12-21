@@ -749,7 +749,7 @@ def budokan():
                 times.append(L[j]); j += 1
             blk = " ".join(times)
             ops = re.findall(r"開場\s*[：:]\s*(\d{1,2}):(\d{2})", blk); sts = re.findall(r"開演\s*[：:]\s*(\d{1,2}):(\d{2})", blk)
-            e = ev(iso(y, mo, da), title, "日本武道館", "千代田区北の丸公園", hhmm(*sts[0]) if sts else "", "", "武道" if re.search(r"剣道|柔道|空手|弓道|合気道|なぎなた|銃剣道|少林寺|武道", title) else "ライブ",
+            e = ev(iso(y, mo, da), title, "日本武道館", "千代田区北の丸公園", hhmm(*sts[0]) if sts else "", "", "武道" if re.search(r"剣道|柔道|空手|弓道|合気道|なぎなた|銃剣道|少林寺|武道", title) else "ライブ" if "開演" in blk else "イベント",
                    "日本武道館", "https://www.nipponbudokan.or.jp/event/")
             if ops: e["o"] = hhmm(*ops[0])
             if len(sts) > 1: e["h"] = "・".join(f"開場{hhmm(*o)} 開演{hhmm(*t)}" for o, t in zip(ops, sts))
