@@ -1030,7 +1030,8 @@ def ajista():
             if kind == "サッカー" and re.search(r"×|vs", t): continue  # Jリーグ公式で取得済み
             tm = re.search(r"開始時間[:：]\s*(?:第1試合)?\s*(\d{1,2}:\d{2})", blk)
             c = "スポーツ" if kind in ("サッカー", "ラグビー", "アメフト", "スポーツ", "陸上") else ("ライブ" if kind in ("コンサート", "ライブ") else "イベント")
-            out.append(ev(iso(y, *day), t + (f"（{kind}）" if kind and kind not in t else ""), "味の素スタジアム", "調布市西町", tm[1] if tm else "", "", c, "味の素スタジアム（公式イベントスケジュール）", u))
+            t = unicodedata.normalize("NFKC", t)
+            out.append(ev(iso(y, *day), t + (f"（{kind}）" if kind and kind not in t and kind not in ("スポーツ", "イベント", "フリーマーケット") else ""), "味の素スタジアム", "調布市西町", tm[1] if tm else "", "", c, "味の素スタジアム（公式イベントスケジュール）", u))
         if not LOCAL: time.sleep(1)
     return out
 def bluenote_place():
@@ -1973,11 +1974,11 @@ def main():
         for n in ("stage", "sports", "venue", "enjoy", "pia"):
             if src.get(n): src[n] = [e for e in src[n] if not (in_tat(e) and e["d"] in td)]
     off = {}
-    for n in ("budokan", "keio", "triphony", "takarazuka"):
+    for n in ("budokan", "keio", "triphony", "takarazuka", "yoyogi"):
         for e in src.get(n) or []: off.setdefault(e["d"], []).append(e)
     if off:
         for n in ("stage", "sports", "enjoy", "walker", "pia", "jleague", "bleague", "svleague"):
-            if src.get(n): src[n] = [e for e in src[n] if not any((vk(x["v"]) == vk(e.get("v", "")) or ("武道館" in x["v"] and "武道館" in e.get("v", "")) or ("京王アリーナ" in x["v"] and re.search(r"京王アリーナ|武蔵野の森", e.get("v", "")))) and (same_show(e["t"], x["t"]) or (e.get("s") and e["s"] == x.get("s"))) for x in off.get(e["d"], []))]
+            if src.get(n): src[n] = [e for e in src[n] if not any((vk(x["v"]) == vk(e.get("v", "")) or ("武道館" in x["v"] and "武道館" in e.get("v", "")) or ("京王アリーナ" in x["v"] and re.search(r"京王アリーナ|武蔵野の森", e.get("v", ""))) or ("代々木" in x["v"] and x["v"][-5:] in e.get("v", ""))) and (same_show(e["t"], x["t"]) or (e.get("s") and e["s"] == x.get("s"))) for x in off.get(e["d"], []))]
     # イープラスの会場ページ・レッツエンジョイ東京は、ほかの情報源に同じ日・同じ名前（または同じ会場の同じ時刻）の公演があれば外す
     for n in ("venue", "enjoy"):
         if not src.get(n): continue
