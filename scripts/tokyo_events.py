@@ -1087,16 +1087,15 @@ def jingu():
         if k not in seen: seen.add(k); res.append(e)
     return res
 def shiki_probe():
-    out = []
-    for td in ("20261221", "2026-12-21", "2026/12/21"):
-        for hx in (False, True):
-            h = dict(UA); h["Referer"] = "https://www.shiki.jp/stage_schedule/weekly"
-            if hx: h["X-Requested-With"] = "XMLHttpRequest"; h["Accept"] = "application/json, text/javascript, */*; q=0.01"
-            u = f"https://www.shiki.jp/api_stage_schedule/weeklyCalendar?target_date={td}&event=&_=1"
-            try:
-                with urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=40) as r: b = r.read().decode("utf-8", "replace"); c = r.status
-            except Exception as ex: b = str(ex); c = 0
-            out.append({"d": td, "t": f"hx={hx} code={c} " + b[:3000]})
+    h = dict(UA); h["Referer"] = "https://www.shiki.jp/stage_schedule/weekly"; h["X-Requested-With"] = "XMLHttpRequest"
+    with urllib.request.urlopen(urllib.request.Request("https://www.shiki.jp/api_stage_schedule/weeklyCalendar?target_date=20261221&event=", headers=h), timeout=40) as r: d = json.loads(r.read().decode())
+    res = d["results"]; out = [{"d": "keys", "t": json.dumps(list(res.keys()))}]
+    for sl in res.get("stage_list", [])[:30]:
+        sl2 = {k: v for k, v in sl.items() if k != "stages"}
+        out.append({"d": "sl", "t": json.dumps(sl2, ensure_ascii=False)[:600]})
+        for st in sl.get("stages", [])[:3]:
+            st2 = {k: v for k, v in st.items() if k != "calendar"}; cal = st.get("calendar", [])[:2]
+            out.append({"d": "st", "t": json.dumps(st2, ensure_ascii=False)[:900] + " CAL " + json.dumps(cal, ensure_ascii=False)[:1200]})
     return out
 
 def bluenote_place():
