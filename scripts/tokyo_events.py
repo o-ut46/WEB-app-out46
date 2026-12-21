@@ -1122,6 +1122,40 @@ def shiki():
         if kk not in seen: seen.add(kk); res2.append(e)
     return res2
 
+def toho_endtimes():
+    """東宝「今月の上演時間」：会場・公演名ごとの、開演時刻→終演時刻と上演時間（分）"""
+    s = get("https://www.toho.co.jp/stage/timetable/")
+    out = []
+    for sec in re.findall(r"<section>(.*?)</section>", s, flags=re.S):
+        h2 = re.search(r"<h2[^>]*>(.*?)</h2>", sec, flags=re.S); h3 = re.search(r"<h3[^>]*>(.*?)</h3>", sec, flags=re.S)
+        if not h2 or not h3: continue
+        vs = [v.strip() for v in re.split(r"[、,]", html.unescape(re.sub(r"<[^>]+>", "", h2[1]))) if v.strip()]
+        title = html.unescape(re.sub(r"<[^>]+>", "", h3[1])).strip()
+        title = re.sub(r"^\d{4}年[\d月・年]+公演\s*", "", title).strip()
+        ends = {}
+        for li in re.findall(r"<li>(.*?)</li>", sec, flags=re.S):
+            st = re.search(r"(\d{1,2}:\d{2})開演", li); tt = re.findall(r"～(\d{1,2}:\d{2})", li)
+            if st and tt: ends[hhmm(*st[1].split(":"))] = hhmm(*tt[-1].split(":"))
+        txt = re.sub(r"<[^>]+>", " ", sec)
+        dm = re.search(r"(\d)時間\s*(\d{1,2})?分?", txt)
+        dur = int(dm[1]) * 60 + int(dm[2] or 0) if dm else 0
+        out.append({"v": vs, "t": title, "ends": ends, "dur": dur})
+    return out
+
+def apply_endtimes(events, tt):
+    """終演時刻の分からない公演に、公式の上演時間から終演の目安を入れる"""
+    n = 0
+    for e in events:
+        if e.get("x") or not e.get("s"): continue
+        for r in tt:
+            if not any(th_vm(v, e.get("v", "")) for v in r["v"]) or not same_show(e["t"], r["t"]): continue
+            x = r["ends"].get(e["s"])
+            if not x and r["dur"]:
+                h, m = map(int, e["s"].split(":")); m += h * 60 + r["dur"]; x = hhmm(m // 60 % 24, m % 60)
+            if x: e["x"] = x; n += 1
+            break
+    return n
+
 def bluenote_place():
     """ブルーノート・プレイス（恵比寿ガーデンプレイス）：月のスケジュールから公演ページを集め、日付・開場・開演・終演を読む"""
     links = []
@@ -2159,6 +2193,9 @@ def main():
         o = pst.get(nk(e))
         if o and not e.get("st") and o["st"] in ("中止", "延期", "日程変更"): e["st"] = o["st"]; e["od"] = o.get("od", "")
         if not e.get("od"): e.pop("od", None)
+    # 東宝の「今月の上演時間」から終演の目安
+    try: log("  toho endtimes", apply_endtimes(events, toho_endtimes()))
+    except Exception as ex: log("  toho endtimes NG", ex)
     # 過去は1週間前まで（終了日で判定）
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
@@ -2186,7 +2223,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "toho_tt": lambda: [{"d": "x", "t": json.dumps(r, ensure_ascii=False)} for r in toho_endtimes()], "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
