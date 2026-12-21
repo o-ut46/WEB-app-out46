@@ -6163,9 +6163,9 @@ let ktSeenMem=null;
 function ktSeen(){ if(ktSeenMem) return ktSeenMem; let o={}; try{ o=JSON.parse(ktGet(KT_SEEN,"{}"))||{}; }catch(e){} const lim=Date.now()-36*3600e3; for(const k in o) if(o[k]<lim) delete o[k]; return ktSeenMem=o; }
 function ktMark(keys){ const o=ktSeen(), t=Date.now(); keys.forEach(k=>o[k]=t); ktSet(KT_SEEN,JSON.stringify(o)); }
 const ktOn=()=>ktGet(KT_ON,"on")!=="off";
-const KT_KINDS={hnd:"✈ 羽田の遅れ便・欠航",tr:"🚃 電車の遅れ・見合わせ",lt:"🌙 終電30分前"};
+const KT_KINDS={hnd:"✈ 羽田の遅れ便・欠航",tr:"🚃 電車の遅れ・見合わせ",lt:"🌙 終電30分前",ev:"🎫 近く（15分圏内）のイベントの終了30分前"};
 const ktKindOn=k=>ktOn()&&ktGet("kt-alert-"+k,"on")!=="off";
-function ktStat(){ const on=Object.keys(KT_KINDS).filter(ktKindOn); return !on.length?"出さない":on.length===3?"すべて出す":on.map(k=>({hnd:"羽田",tr:"電車",lt:"終電"})[k]).join("・")+"だけ"; }
+function ktStat(){ const on=Object.keys(KT_KINDS).filter(ktKindOn); return !on.length?"出さない":on.length===Object.keys(KT_KINDS).length?"すべて出す":on.map(k=>({hnd:"羽田",tr:"電車",lt:"終電",ev:"近くのイベント"})[k]).join("・")+"だけ"; }
 function ktAfter(){ try{ if(typeof openSettings==="function"&&$("#setBody")) openSettings(); }catch(e){} }
 function ktSheet(){
   const acts=Object.keys(KT_KINDS).map(k=>{ const on=ktKindOn(k); return {label:`${on?"✓ 出す":"✕ 出さない"}　${KT_KINDS[k]}`,cls:on?"wide":"sub wide",fn:()=>{
@@ -6181,7 +6181,7 @@ function ktBox(){ let b=document.getElementById("ktAlerts"); if(b) return b;
   st.textContent=`#ktAlerts{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99999;display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto;pointer-events:none}
 .kta{pointer-events:auto;background:#fff;color:#111;border-radius:14px;border-left:7px solid #dc2626;box-shadow:0 6px 24px rgba(0,0,0,.35);position:relative;font-size:calc(15px*var(--fs,1));line-height:1.5;cursor:pointer;animation:ktIn .25s ease-out}
 .kta .kin{max-height:46vh;overflow:auto;padding:9px 12px 7px;-webkit-overflow-scrolling:touch}
-.kta.k-tr{border-left-color:#ea580c}.kta.k-lt{border-left-color:#7c3aed}
+.kta.k-tr{border-left-color:#ea580c}.kta.k-lt{border-left-color:#7c3aed}.kta.k-ev{border-left-color:#16a34a}.kta.k-ev .t .bd{background:#16a34a}
 .kta .t{font-weight:900;font-size:calc(17px*var(--fs,1));display:flex;gap:6px;align-items:baseline}.kta .t .bd{background:#dc2626;color:#fff;border-radius:5px;padding:0 6px;font-size:calc(12px*var(--fs,1))}
 .kta.k-tr .t .bd{background:#ea580c}.kta.k-lt .t .bd{background:#7c3aed}
 .kta .r{border-top:1px dashed #ddd;padding:3px 0}.kta .r:first-of-type{border-top:0}.kta .r b{font-weight:800}.kta .m{color:#666;font-size:calc(13px*var(--fs,1));display:flex;justify-content:space-between;gap:8px;margin-top:3px;align-items:center}
@@ -6266,10 +6266,31 @@ function ktLast(){
   ktShow("lt",title,L.slice(0,10).map(x=>x.row),Math.max(0,L.length-10));
   ktNotify("速報 "+title, L.slice(0,5).map(x=>x.row.replace(/<[^>]+>/g,"")).join("\n"), "kt-lt");
 }
+// 近くのイベント：GPSの現在地から15分圏内（タクシーで約15分＝まっすぐ約5km。会場の位置は区の中心の概算）のイベントが、終了予定の30分前になったら知らせる
+const KT_EV_KM=5, KT_EV_MIN=30;
+function ktEvNear(){
+  if(!ktKindOn("ev")) return;
+  if(typeof gps==="undefined"||!gps.pos||!gps.at||Date.now()-gps.at>10*60000) return;
+  const d=bizToday(), now=new Date(), T=now.getHours()*60+now.getMinutes(), seen=ktSeen(), L=[];
+  for(const e of EVD().events||[]){
+    if(!(e.d<=d && e.e>=d) || /中止|延期/.test(e.st||"")) continue;
+    const x=evEnd(e,d); if(!x||!/^\s*\d{1,2}[:：]\d{2}\s*$/.test(x)) continue;   // 終了時刻がはっきり書いてあるものだけ
+    const xm=tmin(x); if(xm==null) continue;
+    const dl=bizDelta(xm,T); if(dl>KT_EV_MIN) continue;
+    const w=evWard(e), wd=w&&WARDS.find(v=>v[0]===w); if(!wd) continue;
+    const km=kmLL(gps.pos,[wd[1],wd[2]]); if(km>KT_EV_KM) continue;
+    const key=`e:${d}:${e.t}:${e.v}:${x}`; if(seen[key]) continue;
+    L.push({key,dl,row:`<b>終了 ${esc(x)}</b>（あと${dl}分）${esc(e.t.slice(0,40))}<br><span style="color:#444">📍 ${esc(e.v||"")}（${esc(w)}・約${km<1?"1km未満":Math.round(km)+"km"}）</span>`});
+  }
+  if(!L.length) return; L.sort((a,b)=>a.dl-b.dl); ktMark(L.map(x=>x.key));
+  const title=`🎫 近くのイベントがまもなく終了 ${L.length}件`;
+  ktShow("ev",title,L.slice(0,8).map(x=>x.row),Math.max(0,L.length-8));
+  ktNotify("速報 "+title, L.slice(0,4).map(x=>x.row.replace(/<br>/g," ").replace(/<[^>]+>/g,"")).join(" / "), "kt-ev");
+}
 async function ktTick(){
   if(!Object.keys(KT_KINDS).some(ktKindOn)||document.hidden||!ktCanPoll()) return;
-  try{ await Promise.all([hndLoad(false), trnLoad(false), ktLastLoad()]); }catch(e){}
-  try{ ktHnd(); }catch(e){} try{ ktTrn(); }catch(e){} try{ ktLast(); }catch(e){}
+  try{ await Promise.all([hndLoad(false), trnLoad(false), ktLastLoad(), (!IS_PAGES&&ktKindOn("ev")&&typeof locPull==="function")?locPull(false):null]); }catch(e){}
+  try{ ktHnd(); }catch(e){} try{ ktTrn(); }catch(e){} try{ ktLast(); }catch(e){} try{ ktEvNear(); }catch(e){}
 }
 setTimeout(ktTick,4000); every(120000,ktTick);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(ktTick,1500); });
