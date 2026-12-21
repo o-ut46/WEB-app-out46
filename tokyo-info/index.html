@@ -1106,7 +1106,8 @@ let ktSeenMem=null;
 function ktSeen(){ if(ktSeenMem) return ktSeenMem; let o={}; try{ o=JSON.parse(ktGet(KT_SEEN,"{}"))||{}; }catch(e){} const lim=Date.now()-36*3600e3; for(const k in o) if(o[k]<lim) delete o[k]; return ktSeenMem=o; }
 function ktMark(keys){ const o=ktSeen(), t=Date.now(); keys.forEach(k=>o[k]=t); ktSet(KT_SEEN,JSON.stringify(o)); }
 const ktOn=()=>ktGet(KT_ON,"on")!=="off";
-const KT_KINDS={hnd:"✈ 羽田の遅れ便・欠航",tr:"🚃 電車の遅れ・見合わせ",lt:"🌙 終電30分前"};
+const KT_HND_MIN=30;   // 速報に出す遅れ便：定刻より30分以上遅れる便だけ
+const KT_KINDS={hnd:"✈ 羽田の30分以上の遅れ便・欠航",tr:"🚃 電車の遅れ・見合わせ",lt:"🌙 終電30分前"};
 const ktKindOn=k=>ktOn()&&ktGet("kt-alert-"+k,"on")!=="off";
 function ktStat(){ const on=Object.keys(KT_KINDS).filter(ktKindOn); return !on.length?"出さない":on.length===3?"すべて出す":on.map(k=>({hnd:"羽田",tr:"電車",lt:"終電"})[k]).join("・")+"だけ"; }
 function ktAfter(){ try{ if(typeof openSettings==="function"&&$("#setBody")) openSettings(); }catch(e){} }
@@ -1162,7 +1163,7 @@ function ktHnd(){
   for(const f of D.flights){ if(f.a||f.ar) continue; const t=hdMin(f.e||f.s); if(t==null||t<now-30||t>now+180) continue;
     let key, row;
     if(f.c){ key=`h:${ktFl(f)}:${f.s}:c`; row=`<b>欠航</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}${f.k==="I"?"・国際線":""}`; }
-    else if(hdIsDelay(f)){ const dl=hdDelay(f); key=`h:${ktFl(f)}:${f.s}:d${Math.floor(Math.max(dl,0)/30)}`;
+    else if(hdDelay(f)>=KT_HND_MIN){ const dl=hdDelay(f); key=`h:${ktFl(f)}:${f.s}:d${Math.floor(Math.max(dl,0)/30)}`;
       row=`<b>${dl>0?dl+"分遅れ":"遅れ"}</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}→見込み${esc(ktHM(f.e)||"未定")}${f.k==="I"?"・国際線":""}`; }
     else continue;
     if(!seen[key]) L.push({key,row,t});
