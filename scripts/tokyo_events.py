@@ -1958,11 +1958,15 @@ def bushikaku(cache):
         if not LOCAL: time.sleep(10)
         L = lines(get(urljoin(BUS_BASE, path), tries=2))
         pref = next((mm[1] for l in L for mm in [re.search(r"(東京都|北海道|(?:京都|大阪)府|.{2,3}県)", l)] if mm and re.search(r"住所|〒|[区市町村]", l)), "")
+        if pref == "東京都":
+            w = next((mm[1] for l in L for mm in [re.search(r"東京都\s*(\S+?[区市町村])", l)] if mm), "")
+            pref = "東京都|" + w
         if L: cache["v:" + vid] = pref
     res, seen = [], set()
     for e in out:
-        pref = cache.get("v:" + e.pop("_vid", ""), "")
+        pref, _, ward = cache.get("v:" + e.pop("_vid", ""), "").partition("|")
         if pref != "東京都" or e["d"] < KEEP_FROM.isoformat(): continue
+        e["a"] = ward
         k = (e["d"], e["t"], e["v"])
         if k not in seen: seen.add(k); res.append(e)
     return res
