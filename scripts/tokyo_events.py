@@ -1887,10 +1887,14 @@ def in_tat(e): return "toyotaarenatokyo" in re.sub(r"\s", "", nk(e.get("v", ""))
 # ======================================================================
 #  レッツエンジョイ東京（ぐるなび）：ディナーのイベント一覧から、東京都内のディナーショー・ショー・コンサートだけ
 # ======================================================================
+# レッツエンジョイ東京の一覧：(分類のパス, 何ページ読むか, ショー・ライブの名前だけに絞るか, 分類名)
+#   cat0106（グルメ・ホテルなど）はディナーショーなどだけを拾う。cat0314（音楽・ライブ・コンサート）は全部
+ENJOY_LISTS = [("pref13/cat0106", 1, True, ""), ("pref13/cat0314", 8, False, "コンサート")]
 def enjoytokyo():
     out = []
-    for p in range(1, 2):     # 2ページ目以降はブラウザで読み足す作りなので、1ページ目だけ
-        u = "https://www.enjoytokyo.jp/event/list/pref13/cat0106/"
+    for path, pages, only_show, cat in ENJOY_LISTS:
+      for p in range(1, pages + 1):
+        u = f"https://www.enjoytokyo.jp/event/list/{path}/" + (f"{p}/" if p > 1 else "")
         page = get(u, tries=2)
         if not page: break
         L, H = lines_l(page, "https://www.enjoytokyo.jp/")
@@ -1899,8 +1903,8 @@ def enjoytokyo():
             if not re.fullmatch(r"https://www\.enjoytokyo\.jp/event/\d+/", h or "") or (i > 0 and H[i - 1] == h): continue
             if i < 2 or L[i - 2] != "東京都": continue
             title = l; ward = L[i - 1] if L[i - 1].endswith(("区", "市", "町", "村")) else ""
-            if not re.search(r"ディナーショー|ショー|コンサート|ライブ|LIVE|Live|寄席|落語|ディナー\s*[&＆]|ステージ|レビュー", title): continue
-            if re.search(r"ブッフェ|ビュッフェ|アフタヌーン|ランチ\b|ケーキ|フェア", title) and not re.search(r"ショー|コンサート|ライブ", title): continue
+            if only_show and not re.search(r"ディナーショー|ショー|コンサート|ライブ|LIVE|Live|寄席|落語|ディナー\s*[&＆]|ステージ|レビュー", title): continue
+            if only_show and re.search(r"ブッフェ|ビュッフェ|アフタヌーン|ランチ\b|ケーキ|フェア", title) and not re.search(r"ショー|コンサート|ライブ", title): continue
             dlines = []; j = i + 1
             while j < len(L) and H[j] == h: dlines.append(L[j]); j += 1
             spot = L[j + 1] if j + 1 < len(L) and "/spot/" in (H[j + 1] or "") else (L[j] if j < len(L) and "/spot/" in (H[j] or "") else "")
@@ -1910,15 +1914,61 @@ def enjoytokyo():
                 who = re.search(r"[『「](.+?)[』」]", dl)
                 t = f"{who[1]} {title}" if who and who[1] not in title else title
                 for d in ds:
-                    e = ev(d, t, spot or title, ward, "", "", "ディナーショー" if re.search(r"ディナー", title) else "",
+                    e = ev(d, t, spot or title, ward, "", "", "ディナーショー" if re.search(r"ディナー", title) else cat,
                            "レッツエンジョイ東京", h)
                     e["w"] = h; out.append(e)
         if len(out) == n0 and p > 1: break
-        if not LOCAL: time.sleep(1.5)
+        if not LOCAL: time.sleep(3)
     seen, res = set(), []
     for e in out:
         k = (e["d"], e["t"])
         if k not in seen and e["d"] >= KEEP_FROM.isoformat(): seen.add(k); res.append(e)
+    return res
+
+# ---------- バス比較なび「全国のディナーショー スケジュール」（情報提供：イープラス）。東京都の会場だけ ----------
+#   robots.txt に Crawl-delay: 10 とあるので、1ページごとに10秒あける。会場が東京都かは会場のアクセスページの住所で見る（覚えておく）
+BUS_BASE = "https://www.bushikaku.net"
+def bushikaku(cache):
+    out, venues = [], {}
+    for p in range(1, 6):
+        u = f"{BUS_BASE}/expedition/event/shows/209/" + (f"page-{p}/" if p > 1 else "")
+        s = get(u, tries=2)
+        if not s: break
+        blks = re.split(r'<div class="expedition-concert__infobox">', s)[1:]
+        if not blks: break
+        for b in blks:
+            m = re.search(r'__name__link" href="([^"]+)">(.*?)</a>', b, re.S)
+            dd = re.search(r'__date__with-calendar[^"]*">(.*?)</p>', b, re.S)
+            vm = re.search(r'会場：\s*</dt>\s*<dd[^>]*>(.*?)</dd>', b, re.S)
+            if not (m and dd and vm): continue
+            va = re.search(r'href="(/expedition/venue/access/(\d+)/)"', vm[1])
+            v = nk(html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<span.*", "", vm[1], flags=re.S)))).strip()
+            ds = h_dates(html.unescape(re.sub(r"<[^>]+>", " ", dd[1])))
+            if not ds or len(ds) > 14: continue
+            t = nk(html.unescape(re.sub(r"<[^>]+>", "", m[2])))
+            if va: venues.setdefault(va[2], va[1])
+            for d in ds:
+                e = ev(d.isoformat() if hasattr(d, "isoformat") else d, t, v, "", "", "", "ディナーショー", "バス比較なび（情報提供：イープラス）", urljoin(BUS_BASE, m[1]))
+                e["_vid"] = va[2] if va else ""; out.append(e)
+        if f"page-{p + 1}/" not in s: break
+        if not LOCAL: time.sleep(10)
+    # 会場の住所（都道府県）。まだ分からない会場だけ読む
+    for vid, path in venues.items():
+        if ("v:" + vid) in cache: continue
+        if not LOCAL: time.sleep(10)
+        L = lines(get(urljoin(BUS_BASE, path), tries=2))
+        pref = next((mm[1] for l in L for mm in [re.search(r"(東京都|北海道|(?:京都|大阪)府|.{2,3}県)", l)] if mm and re.search(r"住所|〒|[区市町村]", l)), "")
+        if pref == "東京都":
+            w = next((mm[1] for l in L for mm in [re.search(r"東京都\s*(\S+?[区市町村])", l)] if mm), "")
+            pref = "東京都|" + w
+        if L: cache["v:" + vid] = pref
+    res, seen = [], set()
+    for e in out:
+        pref, _, ward = cache.get("v:" + e.pop("_vid", ""), "").partition("|")
+        if pref != "東京都" or e["d"] < KEEP_FROM.isoformat(): continue
+        e["a"] = ward
+        k = (e["d"], e["t"], e["v"])
+        if k not in seen: seen.add(k); res.append(e)
     return res
 
 # ---- 同じ公演かどうか（題名の名前の部分が3文字以上重なるか）
@@ -2089,11 +2139,12 @@ def main():
     cache = prev.get("cache", {})
     wcache, ccache, pcache = cache.get("walker", {}), cache.get("cruise", {}), cache.get("pia", {})
     hcache = cache.get("hev", {})
+    bcache = cache.get("bus", {})
     src = {}
     for name, fn in [("bigsight", bigsight), ("dome", lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム")),
                      ("hall", lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール")),
                      ("ariake", ariake), ("garden", garden), ("forum", forum),
-                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("budokan", budokan), ("keio", keio_arena), ("cotton", cottonclub), ("triphony", triphony), ("oikeiba", oi_keiba), ("takarazuka", takarazuka), ("boat_race", boatrace), ("tachikawa_keirin", tachikawa_keirin), ("keiokaku", keiokaku), ("yoyogi", yoyogi), ("ajista", ajista), ("operacity", operacity), ("jingu", jingu), ("shiki", shiki), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
+                     ("zepp", zepp), ("bluenote", bluenote), ("bnplace", bluenote_place), ("budokan", budokan), ("keio", keio_arena), ("cotton", cottonclub), ("triphony", triphony), ("oikeiba", oi_keiba), ("takarazuka", takarazuka), ("boat_race", boatrace), ("tachikawa_keirin", tachikawa_keirin), ("keiokaku", keiokaku), ("yoyogi", yoyogi), ("ajista", ajista), ("operacity", operacity), ("jingu", jingu), ("shiki", shiki), ("dinner", dinner), ("pia", lambda: pia_all(pcache)), ("ltike", ltike), ("hotel", hotels), ("hev", lambda: hotelevent(hcache)), ("bus", lambda: bushikaku(bcache)), ("venue", venues), ("tat", toyota_arena), ("enjoy", enjoytokyo), ("theater", theaters), ("tdchall", lambda: dome_like("tdc-hall/event", "Kanadevia Hall（旧TOKYO DOME CITY HALL）", "文京区後楽", "Kanadevia Hall")), ("stage", stage), ("sports", sports),
                      ("jleague", jleague), ("npb", npb), ("rugby", league_one), ("bleague", bleague), ("svleague", svleague), ("sumo", sumo),
                      ("walker", lambda: walker(wcache)), ("cruise", lambda: cruise(ccache)),
                      ("port", port_calls), ("keisen", keisen), ("yakata", yakata), ("boat", boats)]:
@@ -2144,12 +2195,13 @@ def main():
     if src.get("tdchall"):
         for n in ("stage", "sports", "venue", "enjoy"):
             if src.get(n): src[n] = [e for e in src[n] if not any(th_dup(e, x) for x in src["tdchall"])]
-    # まとめサイト（hotelevent）の公演は、ほかの情報源（ホテル公式・イープラス・ぴあ・手入力）に同じ日・同じ名前の公演があれば外す
-    if src.get("hev"):
+    # まとめサイト（hotelevent・バス比較なび）の公演は、ほかの情報源（ホテル公式・イープラス・ぴあ・手入力）に同じ日・同じ名前の公演があれば外す
+    for mn, others in (("hev", ("hotel", "dinner", "pia", "ltike")), ("bus", ("hotel", "dinner", "pia", "ltike", "hev", "enjoy", "venue"))):
+        if not src.get(mn): continue
         oth = {}
-        for n in ("hotel", "dinner", "pia", "ltike"):
+        for n in others:
             for e in (src.get(n) or old_k(prev, n)): oth.setdefault(e["d"], []).append(e["t"])
-        src["hev"] = [e for e in src["hev"] if not any(same_show(e["t"], t) for t in oth.get(e["d"], []))]
+        src[mn] = [e for e in src[mn] if not any(same_show(e["t"], t) for t in oth.get(e["d"], []))]
     if src.get("pia") or src.get("ltike"):
         vk = lambda v: re.sub(r"^(the|ザ・?|ホテル)", "", re.sub(r"[\s　・･]", "", unicodedata.normalize("NFKC", v or "")).lower().replace("hotel", "ホテル").replace("okura", "オークラ").replace("tokyo", "東京"))[:5]
         have = {(e["d"], vk(e["v"])) for n, r in src.items() if n not in ("pia", "ltike", "hotel") and r for e in r}
@@ -2164,11 +2216,11 @@ def main():
         src["ltike"] = [e for e in (src.get("ltike") or []) if (e["d"], vk2(e["v"])) not in dn]
     # 港湾局の入港予定が取れたときは、客船ターミナルのお知らせ（同じ寄港の一部）は使わない
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
-    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "hotel", "hev", "venue", "tat", "enjoy", "theater", "tdchall", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
+    for name in ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "hotel", "hev", "bus", "venue", "tat", "enjoy", "theater", "tdchall", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]:
         r = src.get(name)
         if name == "ltike": r = r or []          # 手入力の一覧：前回分は使わない（重なりを外した結果が正）
         elif not r: r = old.get(name, [])
-        elif name in ("walker", "cruise", "dinner", "pia", "hotel", "hev", "venue", "enjoy", "theater", "tdchall", "stage", "sports", "bleague", "svleague"):
+        elif name in ("walker", "cruise", "dinner", "pia", "hotel", "hev", "bus", "venue", "enjoy", "theater", "tdchall", "stage", "sports", "bleague", "svleague"):
             # 取得が不安定な情報源は、今回見つからなかった前回分も残す
             key = lambda e: (e.get("d"), e.get("t"), e.get("s"), e.get("v"))
             have = {key(e) for e in r}
@@ -2201,7 +2253,7 @@ def main():
         if k == "stage" and any(x.get("k") in ("theater", "tdchall") and th_dup(o, x) for x in events): continue
         if k in ("stage", "sports", "venue", "enjoy", "pia") and in_tat(o) and any(x["d"] == o["d"] for x in events if x.get("k") == "tat"): continue
         if k == "tat" and any(x["d"] == o["d"] and in_tat(x) for x in events if x.get("k") in ("bleague", "svleague")): continue
-        if k == "hev" and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != "hev"): continue
+        if k in ("hev", "bus") and any(x["d"] == o["d"] and same_show(x["t"], o["t"]) for x in events if x.get("k") != k): continue
         if not src.get(k): continue                 # 今回その情報源が読めなかったときは、上で前回分をそのまま使っている
         same = by_tv.get(tv(o), [])
         olds = {x["d"] for x in prev_tv.get(tv(o), [])}
@@ -2226,7 +2278,7 @@ def main():
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
     data = {"updated": dt.datetime.now(JST).isoformat(timespec="minutes"), "keepFrom": KEEP_FROM.isoformat(),
-            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache, "hev": hcache}}
+            "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache, "hev": hcache, "bus": bcache}}
     os.makedirs("data", exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     # 日報との照合用に、過去のイベントも残す（約400日分）
@@ -2249,7 +2301,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "toho_tt": lambda: [{"d": "x", "t": json.dumps(r, ensure_ascii=False)} for r in toho_endtimes()], "hotel": hotels, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "toho_tt": lambda: [{"d": "x", "t": json.dumps(r, ensure_ascii=False)} for r in toho_endtimes()], "hotel": hotels, "bus": lambda: bushikaku({}), "enjoy": enjoytokyo, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
