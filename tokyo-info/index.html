@@ -510,6 +510,7 @@ nav button{font-size:calc(15px*var(--fs,1))}
       <button class="btn ghost sm" id="hdRange"></button>
       <button class="btn ghost sm" id="hdTerm"></button>
       <button class="btn ghost sm" id="hdSort"></button>
+      <button class="btn ghost sm" id="hdDly"></button>
       <button class="btn ghost sm" id="hdReload">↻ 更新</button>
     </div>
     <div class="hdinfo" id="hdInfo"></div>
@@ -840,11 +841,14 @@ const hd = { data:null, err:"", loading:false, at:0,
 const HD_RANGE={"1":"1時間以内","3":"3時間以内","6":"6時間以内","all":"すべて"};
 const HD_TERM={all:"全ターミナル","1":"第1（T1）","2":"第2（T2）","3":"第3（T3）"};
 const HD_SORT={late:"遅い順",early:"早い順"};
+// 遅れ便とみなす遅れ（定刻からの分）：15・30・60分以上、それ以上は90・120分以上
+const HD_DLY={"15":"15分以上","30":"30分以上","60":"60分以上","90":"90分以上","120":"120分以上"};
+hd.dmin=(()=>{ try{ const v=localStorage.getItem("out-hnd-dmin"); return HD_DLY[v]?+v:15; }catch(e){ return 15; } })();
 const hdSave=(k,v)=>{ try{ localStorage.setItem("out-hnd-"+k,v); }catch(e){} };
 const hdMin=t=>{ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(t||""); return m? Date.UTC(+m[1],m[2]-1,+m[3],+m[4]-9,+m[5])/60000 : null; };
 const hdHM=t=>t?t.slice(11,16):"";
 function hdDelay(f){ const s=hdMin(f.s), e=hdMin(f.e); return (s!=null&&e!=null)?Math.round(e-s):0; }
-function hdIsDelay(f){ return !f.c && (hdDelay(f)>=15 || /遅れ|遅延/.test(f.rm||"")); }
+function hdIsDelay(f){ const m=hd.dmin||15; return !f.c && (hdDelay(f)>=m || (m<=15 && /遅れ|遅延/.test(f.rm||""))); }
 function hdLate(f){ const h=+((f.e||f.s).slice(11,13)); return h>=23||h<5; }
 // 遅延の理由から、帰りの交通費が出る可能性を見分ける（各社の案内：会社都合なら負担、天候・空港混雑などは対象外）
 function hdCause(f){ const r=f.r||"";
@@ -901,7 +905,7 @@ function hdGroups(kind){
   const arrived=f=>!!(f.ar||f.a)||/到着(?!予定)|手荷物/.test(f.rm||"")||(/出口/.test(f.rm||"")&&tE(f)<=now), live=f=>!arrived(f)&&!f.c;
   const hm=m=>{ const d=new Date(m*60000); return pad(d.getHours())+":"+pad(d.getMinutes()); };
   const G=[
-    {id:"dl", t:"⚠ 遅れ便", L:B.filter(f=>live(f)&&hdIsDelay(f)&&tE(f)>=now-20).sort((a,b)=>Math.abs(tE(a)-now)-Math.abs(tE(b)-now)), cls:"g-dl", near:true},
+    {id:"dl", t:`⚠ 遅れ便 ${hd.dmin}分〜`, L:B.filter(f=>live(f)&&hdIsDelay(f)&&tE(f)>=now-20).sort((a,b)=>Math.abs(tE(a)-now)-Math.abs(tE(b)-now)), cls:"g-dl", near:true},
     {id:"h1", t:"〜1時間後", sub:`${hm(now)}〜${hm(now+60)}`, L:B.filter(f=>live(f)&&tE(f)>=now-30&&tE(f)<now+60)},
     {id:"h2", t:"1〜2時間後", sub:`${hm(now+60)}〜${hm(now+120)}`, L:B.filter(f=>live(f)&&tE(f)>=now+60&&tE(f)<now+120)},
   ];
@@ -925,6 +929,7 @@ function hdColumn(kind){
 }
 function hdButtons(){
   $("#hdRange").textContent=`${HD_RANGE[hd.range]} ▼`;
+  $("#hdDly").textContent=`遅れ${hd.dmin}分〜 ▼`;
   $("#hdTerm").textContent=`${hd.term==="all"?"全T":"T"+hd.term}${hd.showArr?"・到着済み":""} ▼`;
   $("#hdSort").textContent=`${HD_SORT[hd.sort]} ▼`;
 }
@@ -975,7 +980,7 @@ function hdDetail(f){ if(!f) return;
 function hdAboutSheet(){
   openSheet("羽田の到着便について",`<div style="line-height:1.7;font-size:calc(13px*var(--fs,1))">
   <b>便の情報</b>：羽田空港旅客ターミナル公式サイトのフライト情報（各航空会社提供）。開いたとき・1分ごと・「↻ 更新」を押したときに、その場で取り込みます。共同運航の便は1便にまとめ、運航する会社を色付きで出しています。<br>
-  <b>並び順</b>：遅延便（定刻より15分以上遅れ）→予定どおり→欠航の順。それぞれの中は到着見込みの${HD_SORT[hd.sort]}。🌙は23時〜翌5時の到着です。<br>
+  <b>並び順</b>：遅延便（定刻より${HD_DLY[hd.dmin]}遅れ・上の「遅れ便」で変えられます）→予定どおり→欠航の順。それぞれの中は到着見込みの${HD_SORT[hd.sort]}。🌙は23時〜翌5時の到着です。<br>
   <b>乗客数の目安</b>：国内線は国土交通省「航空輸送統計年報」令和7年 第3表の、その路線・同じ月の1便あたり旅客数（往復の平均）。国際線は機種の標準的な座席数の目安×国際線の座席利用率82.6%（国交省 航空輸送統計速報 令和8年8月分）。実際の人数ではありません。<br>
   <b>遅延時の交通費</b>：JAL・ANAは、会社に起因する遅延（機材故障など）で到着後に公共交通機関が使えない場合、宿泊費または目的地までの交通費を支払うと案内しています（立替え・領収書が必要）。悪天候・空港混雑など不測の事態は対象外です。上限はANAの案内で15,000円、JALは「弊社が定める上限金額」で金額は公表されていません。他の会社は各社の規定によります。</div>`,
   [{label:"JALの案内を開く",cls:"sub",fn:()=>window.open("https://www.jal.co.jp/jp/ja/dom/change/expenses/index.html","_blank")},
@@ -995,6 +1000,7 @@ async function hndLoad(force,fresh){
 function hndOpen(){ hndRender(); hndLoad(false); }
 async function refreshBtn(btn,fn){ if(btn.disabled) return; const lab=btn.textContent; btn.disabled=true; btn.textContent="取得中…"; try{ await fn(); }finally{ btn.disabled=false; btn.textContent=lab; } }
 $("#hdReload").onclick=()=>refreshBtn($("#hdReload"),async()=>{ await hndLoad(true,true); if(hd.data&&!hd.err) toast("最新の情報にしました"); });
+$("#hdDly").onclick=()=>pickSheet("遅れ便とする遅れ（定刻から）",Object.entries(HD_DLY),String(hd.dmin),k=>{ hd.dmin=+k; hdSave("dmin",k); hndRender(); toast(`遅れ便は${HD_DLY[k]}の遅れの便にしました${+k>KT_HND_MIN?"（速報も同じ）":""}`); });
 $("#hdRange").onclick=()=>pickSheet("どこまで先の便を出すか",Object.entries(HD_RANGE),hd.range,k=>{ hd.range=k; hdSave("range",k); hndRender(); });
 $("#hdSort").onclick=()=>pickSheet("並び順（遅延便はいつも上）",Object.entries(HD_SORT).map(([k,v])=>[k,v==="遅い順"?"到着の遅い順":"到着の早い順"]),hd.sort,k=>{ hd.sort=k; hdSave("sort",k); hndRender(); });
 $("#hdTerm").onclick=()=>pickSheet("ターミナル・表示",[...Object.entries(HD_TERM),["arr", hd.showArr?"✓ 到着済みの便も出す（直近90分）":"到着済みの便も出す（直近90分）"]],hd.term,k=>{ if(k==="arr"){ hd.showArr=!hd.showArr; } else { hd.term=k; hdSave("term",k); } hndRender(); });
@@ -1163,7 +1169,7 @@ function ktHnd(){
   for(const f of D.flights){ if(f.a||f.ar) continue; const t=hdMin(f.e||f.s); if(t==null||t<now-30||t>now+180) continue;
     let key, row;
     if(f.c){ key=`h:${ktFl(f)}:${f.s}:c`; row=`<b>欠航</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}${f.k==="I"?"・国際線":""}`; }
-    else if(hdDelay(f)>=KT_HND_MIN){ const dl=hdDelay(f); key=`h:${ktFl(f)}:${f.s}:d${Math.floor(Math.max(dl,0)/30)}`;
+    else if(hdDelay(f)>=Math.max(KT_HND_MIN,hd.dmin||0)){ const dl=hdDelay(f); key=`h:${ktFl(f)}:${f.s}:d${Math.floor(Math.max(dl,0)/30)}`;
       row=`<b>${dl>0?dl+"分遅れ":"遅れ"}</b> ${esc(ktFl(f))}（${esc(f.o||"")}発）定刻${esc(ktHM(f.s))}→見込み${esc(ktHM(f.e)||"未定")}${f.k==="I"?"・国際線":""}`; }
     else continue;
     if(!seen[key]) L.push({key,row,t});
