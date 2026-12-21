@@ -956,6 +956,7 @@ def tachikawa_keirin():
     for x in json.loads(get("https://www.tachikawakeirin.jp/races/races.js").lstrip("\ufeff")):
         if str(x.get("honjo")) != "1" or x.get("cancel"): continue
         t = re.sub(r"※.*", "", x.get("title") or "").strip("（）() ") or "立川"
+        t = re.sub(r"^第\d+回(?:前節|後節)?立川市営\s*", "", t).strip()
         if t in ("立川",): t = ""
         g = KEIRIN_GRADE.get(str(x.get("grade")), "")
         tt = "立川競輪" + (f"「{t}」" if t else "") + (f"（{g}）" if g else "")
