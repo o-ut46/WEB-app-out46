@@ -2699,7 +2699,7 @@ function prefsMerge(P, myAt){
   if(P.settings&&typeof P.settings==="object") for(const [f,v] of Object.entries(P.settings)){ if(f==="store") continue;
     if(newer("st:"+f, f in settings)){ if(JSON.stringify(settings[f])!==JSON.stringify(v)){ Q.settings[f]=v; n++; } if(R["st:"+f]) K["st:"+f]=R["st:"+f]; } }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)){ if(!PREF_LS.includes(k)||typeof v!=="string") continue; let cur=null; try{ cur=localStorage.getItem(k); }catch(e){}
-    if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
+    if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||k==="out-nippo-shift"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
   for(const [k,t] of Object.entries(K)) if(t>(R[k]||"")){ mine=true; break; }
   if(n){ prefsApply(Q); }
   try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); localStorage.setItem(PREF_AT,Q.at||""); }catch(e){}
@@ -2716,7 +2716,7 @@ function prefsApply0(P){
     else if(k==="out-nippo-tsuke-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
     else if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
     else if(k==="out-nippo-agg2"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(n&&(!m||(n.at||"")>(m.at||"")||(!n.at&&!m.at))) localStorage.setItem(k,v); }
-    else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); const na=(n&&n.at)||"", ma=(m&&m.at)||"", nd=Object.keys((n&&n.days)||{}).length, md=Object.keys((m&&m.days)||{}).length; if(!m||na>ma||(!na&&!ma&&nd>=md)) localStorage.setItem(k,v); } /* 出番も新しい方 */
+    else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(!n) continue; const out=m?JSON.stringify(shiftMerge(m,n)):v; localStorage.setItem(k,out); if(m&&out!==v) setTimeout(()=>{ try{ prefsTouch(true); }catch(e){} },800); } /* 出番は日ごとに合わせる（どちらの端末で入れた出番・時間も消さない） */
     else localStorage.setItem(k,v); }catch(e){}
   try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"&&(v.at||"")>=(ag.at||"")){ ag=v; agFix(); } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
@@ -5482,7 +5482,23 @@ if(!IS_PAGES){ setTimeout(()=>navPlanMake(false), 15000); document.addEventListe
 
 /* ---------- 出庫・帰庫の時刻（設定に残す・お任せで使う） ---------- */
 function shiftGet(){ try{ return Object.assign({dep:"07:00",ret:"02:00"},JSON.parse(localStorage.getItem("out-nippo-shift")||"{}")); }catch(e){ return {dep:"07:00",ret:"02:00"}; } }
-function shiftSet(o){ /* days は丸ごと置きかえる。at＝最後に変えた時刻（同期で古いシフトに戻らないように） */ try{ localStorage.setItem("out-nippo-shift",JSON.stringify(Object.assign(shiftGet(),o,{at:new Date().toISOString()}))); if(typeof prefsTouch==="function") prefsTouch(); }catch(e){} }
+function shiftSet(o){ /* 出番は日ごと、勤務の形・基本の時間は項目ごとに「変えた時刻」を残す（同期で、ほかの端末の古いシフトに戻らないように） */ try{
+  const g=shiftGet(), now=new Date().toISOString(), n=Object.assign({},g,o,{at:now}), dt={...(g.dt||{})}, del={...(g.del||{})}, ft={...(g.ft||{})};
+  for(const f of ["type","dep","ret"]) if(f in o && o[f]!==g[f]) ft[f]=now;
+  if(o.days){ const a=(g.days&&typeof g.days==="object")?g.days:{}, b=o.days;
+    for(const d of Object.keys(b)) if(JSON.stringify(a[d])!==JSON.stringify(b[d])){ dt[d]=now; delete del[d]; }
+    for(const d of Object.keys(a)) if(!(d in b)){ del[d]=now; delete dt[d]; } }
+  n.dt=dt; n.del=del; n.ft=ft;
+  localStorage.setItem("out-nippo-shift",JSON.stringify(n)); if(typeof prefsTouch==="function") prefsTouch(true); }catch(e){} }
+/* 2つのシフトを合わせる：出番は日ごとに、勤務の形・基本の時間は項目ごとに、後から変えた方を残す */
+function shiftMerge(a,b){ a=a||{}; b=b||{}; const r={...a,...b}, A=a.days||{}, B=b.days||{}, days={}, dt={}, del={}, ft={};
+  const fa=a.ft||{}, fb=b.ft||{};
+  for(const f of ["type","dep","ret"]){ const ta=fa[f]||"", tb=fb[f]||""; const useB=tb>ta||(!ta&&!tb&&!(f in a)); if(useB){ if(f in b) r[f]=b[f]; else delete r[f]; if(tb) ft[f]=tb; } else { if(f in a) r[f]=a[f]; else delete r[f]; if(ta) ft[f]=ta; } }
+  const all=new Set([...Object.keys(A),...Object.keys(B),...Object.keys(a.del||{}),...Object.keys(b.del||{})]);
+  for(const d of all){ const ta=(a.dt||{})[d]||(d in A?(a.at||"0"):""), tb=(b.dt||{})[d]||(d in B?(b.at||"0"):""), xa=(a.del||{})[d]||"", xb=(b.del||{})[d]||"";
+    const tOn=ta>=tb?ta:tb, vOn=ta>=tb?(d in A?A[d]:B[d]):(d in B?B[d]:A[d]), tDel=xa>xb?xa:xb;
+    if(tOn&&tOn>tDel&&vOn!==undefined){ days[d]=vOn; if((a.dt||{})[d]||(b.dt||{})[d]) dt[d]=tOn; } else if(tDel) del[d]=tDel; }
+  r.days=days; r.dt=dt; r.del=del; r.ft=ft; r.at=(a.at||"")>(b.at||"")?a.at:b.at; return r; }
 /* ---------- 📚 タクライフまとめ（売上を上げることにつながる話だけ。出典つき） ---------- */
 const TAKU_LIFE=[
  ["駅待ちより「流し」を重視する","ターミナル駅の乗り場は確実に乗せられる一方、待ち時間が長く、最寄り駅から自宅までの短距離になりやすい。用事のあった場所から自宅へ帰る流しのお客は長距離になりやすい。時間帯とエリアを意識して流すと、長距離のお客に当たる確率を上げられる。","くるまのニュース","https://kuruma-news.jp/post/553103/2"],
