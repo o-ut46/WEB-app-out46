@@ -58,6 +58,8 @@ main{padding:14px 0}
 .card .meta{color:var(--muted);font-size:.78rem}
 .memo-body{white-space:pre-wrap;word-break:break-word;margin-top:4px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;background:repeating-linear-gradient(transparent 0 1.55em,var(--rule) 1.55em 1.6em)}
 .pin{color:var(--accent)}
+.mcats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;margin:0 0 4px}.mc{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font-weight:700;font-size:.85rem;cursor:pointer;white-space:nowrap}.mc b{font-size:.72rem;color:var(--muted);margin-left:2px}.mc.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.mc.on b{color:inherit}.mc-set{margin-left:auto}
+.vrow{display:flex;gap:6px;align-items:center}.vrow input{flex:1;min-width:0}.mic.rec{background:var(--warn)!important;color:#fff!important;animation:mpulse 1.2s infinite}@keyframes mpulse{50%{opacity:.6}}.micb{min-height:32px;padding:0 10px;font-size:.8rem;margin-left:8px;vertical-align:middle}.catb{width:100%;text-align:left;min-height:44px}.mcrow{display:flex;gap:6px;align-items:center;margin:0 0 8px}.mcrow input{flex:1;min-width:0}
 .chip{display:inline-block;font-size:.75rem;font-weight:700;background:var(--chip);border-radius:999px;padding:2px 8px;margin:2px 4px 2px 0}
 .grp{font-weight:800;font-size:.9rem;color:var(--muted);margin:16px 2px 6px;display:flex;align-items:center;gap:6px}
 .lk{display:flex;align-items:center;gap:10px}
@@ -155,7 +157,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.6<span>2026.12.18</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.7<span>2026.12.23</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -164,6 +166,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.7（2026.12.23）メモに「カテゴリ分け」「🎤 音声入力」「📤 1件ずつ書き出し（.txt）」を追加。カテゴリもバックアップ（全アプリまとめて保存を含む）に入ります</li>
     <li>Ver.4.6（2026.12.18）「バックアップと読み込み」と「🔀 アプリ」に、全アプリのデータをまとめて保存・読み込みする機能を追加</li>
     <li>Ver.4.5（2026.12.16）読み取りに「AIで読む」を追加（手書きの文章、五線紙の楽譜→楽譜表示・再生・音名。OpenAIのAPIキーが必要）</li>
     <li>Ver.4.4（2026.12.15）文字の読み取りを改善（写真を白黒・くっきりにしてから読む、文字が出ないときは読み方を変えて読み直す、iPhoneの写真の開き方を追加）</li>
@@ -204,7 +207,7 @@ var HX_BLK=[["🔥","ドライブ（歪み）"],["🔊","アンプ＋キャブ"]
 var HX_MAX=8;
 
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");}catch(e){d={}}
- d.memos=d.memos||[];d.links=d.links||[];d.strings=d.strings||[];d.hx=d.hx||[];d.ui=d.ui||{};return d}
+ d.memos=d.memos||[];d.mcats=Array.isArray(d.mcats)?d.mcats:["アイデア","練習","買い物","予定"];d.links=d.links||[];d.strings=d.strings||[];d.hx=d.hx||[];d.ui=d.ui||{};return d}
 var D=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("保存できませんでした（空き容量を確認してください）")}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -246,29 +249,70 @@ function render(){var v=$("#view");({memo:rMemo,link:rLink,str:rStr,hx:rHx,stem:
 
 /* ================= メモ ================= */
 function rMemo(v){
+ var mc=D.ui.mcat||"";if(mc&&mc!=="-"&&D.mcats.indexOf(mc)<0)mc=D.ui.mcat="";
  var list=D.memos.slice().sort(function(a,b){return (b.pin|0)-(a.pin|0)||b.up-a.up});
+ if(mc==="-")list=list.filter(function(m){return !m.c||D.mcats.indexOf(m.c)<0});else if(mc)list=list.filter(function(m){return m.c===mc});
  var s=q.memo.trim().toLowerCase();if(s)list=list.filter(function(m){return (m.t+"\n"+m.b).toLowerCase().indexOf(s)>=0});
  var h='<div class="ptitle"><h2>📝 メモ</h2><span class="sp"></span><button class="btn" type="button" id="mOcr" title="写真やPDFから文字を読み取る">🔍 読み取り</button><button class="add" type="button" id="mAdd">＋ 新しいメモ</button></div>';
  h+='<input class="search" type="search" id="mQ" placeholder="メモを検索" value="'+esc(q.memo)+'" aria-label="メモを検索">';
+ var cnt=function(c){return D.memos.filter(function(m){return c==="-"?(!m.c||D.mcats.indexOf(m.c)<0):m.c===c}).length};
+ h+='<div class="mcats"><button type="button" class="mc'+(mc===""?" on":"")+'" data-mc="">すべて <b>'+D.memos.length+'</b></button>'+D.mcats.map(function(c){return '<button type="button" class="mc'+(mc===c?" on":"")+'" data-mc="'+esc(c)+'">'+esc(c)+' <b>'+cnt(c)+'</b></button>'}).join("")+'<button type="button" class="mc'+(mc==="-"?" on":"")+'" data-mc="-">未分類 <b>'+cnt("-")+'</b></button><button type="button" class="mc mc-set" id="mCat">⚙️ カテゴリ</button></div>';
  if(!D.memos.length)h+='<div class="empty">まだメモはありません。<br>「＋ 新しいメモ」から書けます。</div>';
  else if(!list.length)h+='<div class="empty">見つかりませんでした</div>';
- list.forEach(function(m){h+='<div class="card tap" data-id="'+m.id+'"><h3>'+(m.pin?'<span class="pin">📌</span>':'')+esc(m.t||"（無題）")+'</h3><div class="meta">'+stamp(m.up)+'</div>'+(m.b?'<div class="memo-body">'+esc(m.b)+'</div>':'')+'</div>'});
+ list.forEach(function(m){h+='<div class="card tap" data-id="'+m.id+'"><h3>'+(m.pin?'<span class="pin">📌</span>':'')+esc(m.t||"（無題）")+'</h3><div class="meta">'+(m.c&&D.mcats.indexOf(m.c)>=0?'<span class="chip">🗂 '+esc(m.c)+'</span>':'')+stamp(m.up)+'</div>'+(m.b?'<div class="memo-body">'+esc(m.b)+'</div>':'')+'</div>'});
  v.innerHTML=h;
- $("#mAdd").onclick=function(){editMemo(null)};$("#mOcr").onclick=function(){setTab("ocr")};
+ $("#mAdd").onclick=function(){editMemo(null)};$("#mCat").onclick=manageCats;
+ $$(".mc[data-mc]",v).forEach(function(b){b.onclick=function(){D.ui.mcat=b.dataset.mc;save();rMemo(v)}});$("#mOcr").onclick=function(){setTab("ocr")};
  $("#mQ").addEventListener("input",function(e){q.memo=e.target.value;var p=e.target.selectionStart;rMemo(v);var i=$("#mQ");i.focus();try{i.setSelectionRange(p,p)}catch(_){}});
  $$(".card[data-id]",v).forEach(function(c){c.onclick=function(){editMemo(D.memos.find(function(m){return m.id===c.dataset.id}))}})}
 function editMemo(m){
- var isNew=!m;m=m||{id:uid(),t:"",b:"",pin:false};
- var h='<label class="f"><span>タイトル</span><input id="eT" maxlength="80" value="'+esc(m.t)+'" placeholder="例：次のライブで使う音"></label>'+
- '<label class="f"><span>本文</span><textarea id="eB" placeholder="自由に書けます">'+esc(m.b)+'</textarea></label>'+
+ var isNew=!m;m=m||{id:uid(),t:"",b:"",pin:false,c:(D.ui.mcat&&D.ui.mcat!=="-"?D.ui.mcat:"")};var cat=m.c&&D.mcats.indexOf(m.c)>=0?m.c:"";
+ var h='<label class="f"><span>タイトル</span><span class="vrow"><input id="eT" maxlength="80" value="'+esc(m.t)+'" placeholder="例：次のライブで使う音"><button type="button" class="ic mic" data-v="eT" aria-label="タイトルを音声で入力">🎤</button></span></label>'+
+ '<div class="f"><span>カテゴリ</span><button type="button" class="btn catb" id="eC">🗂 '+esc(cat||"未分類")+' ▾</button></div>'+
+ '<label class="f"><span>本文 <button type="button" class="btn mic micb" data-v="eB" aria-label="本文を音声で入力">🎤 話して入力</button></span><textarea id="eB" placeholder="自由に書けます。🎤を押すと、話した言葉が入ります">'+esc(m.b)+'</textarea></label>'+
  '<label style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-weight:700"><input type="checkbox" id="eP" '+(m.pin?"checked":"")+' style="width:22px;height:22px"> 📌 上に固定する</label>'+
- '<div class="acts">'+(isNew?'':'<button type="button" class="btn danger" id="eDel">削除</button>')+'<span class="sp"></span><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">保存</button></div>';
+ '<div class="acts">'+(isNew?'':'<button type="button" class="btn danger" id="eDel">削除</button>')+'<button type="button" class="btn" id="eExp">📤 書き出す</button><span class="sp"></span><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">保存</button></div>';
  sheet(isNew?"新しいメモ":"メモを編集",h,function(el,close){
+  var close0=close;close=function(){voiceStop();close0()};el.parentNode.close=close;$(".x",el).addEventListener("click",voiceStop);el.parentNode.addEventListener("click",function(e){if(e.target===el.parentNode)voiceStop()});
   $("#eNo",el).onclick=close;
+  $$(".mic",el).forEach(function(b){b.onclick=function(e){e.preventDefault();voiceTo($("#"+b.dataset.v,el),b)}});
+  $("#eC",el).onclick=function(){pickCat(cat,function(c){cat=c;$("#eC",el).textContent="🗂 "+(c||"未分類")+" ▾"})};
+  $("#eExp",el).onclick=function(){exportMemo({t:$("#eT",el).value.trim(),b:$("#eB",el).value,c:cat,up:m.up||Date.now()})};
   $("#eOk",el).onclick=function(){var t=$("#eT",el).value.trim(),b=$("#eB",el).value;if(!t&&!b.trim()){toast("何も書かれていません");return}
-   m.t=t;m.b=b;m.pin=$("#eP",el).checked;m.up=Date.now();if(isNew)D.memos.push(m);save();close();render();toast("保存しました")};
+   m.t=t;m.b=b;m.c=cat;m.pin=$("#eP",el).checked;m.up=Date.now();if(isNew)D.memos.push(m);save();close();render();toast("保存しました")};
   var d=$("#eDel",el);if(d)d.onclick=function(){confirmBox("このメモを削除しますか？元に戻せません。","削除",function(){D.memos=D.memos.filter(function(x){return x.id!==m.id});save();close();render();toast("削除しました")})};
   if(isNew)setTimeout(function(){$("#eT",el).focus()},60)})}
+
+/* ---- メモ：カテゴリ・音声入力・書き出し（Ver.4.7） ---- */
+function pickCat(cur,cb){var o=[{v:"",ic:"📄",l:"未分類"}].concat(D.mcats.map(function(c){return{v:c,ic:"🗂",l:c}}));o.push({v:"\u0001",ic:"＋",l:"新しいカテゴリを作る"});
+ choose("カテゴリを選ぶ",o,cur,function(v){if(v!=="\u0001"){cb(v);return}newCat(function(c){cb(c)})})}
+function newCat(cb){sheet("新しいカテゴリ",'<label class="f"><span>カテゴリの名前</span><span class="vrow"><input id="nc" maxlength="20" placeholder="例：曲のアイデア"><button type="button" class="ic mic" aria-label="音声で入力">🎤</button></span></label><div class="acts"><span class="sp"></span><button type="button" class="btn" data-no>やめる</button><button type="button" class="add" data-ok>作る</button></div>',function(el,close){
+ var i=$("#nc",el);setTimeout(function(){i.focus()},60);$(".mic",el).onclick=function(e){e.preventDefault();voiceTo(i,this)};$("[data-no]",el).onclick=function(){voiceStop();close()};
+ $("[data-ok]",el).onclick=function(){var n=i.value.trim();if(!n){toast("名前を入れてください");return}voiceStop();if(D.mcats.indexOf(n)<0)D.mcats.push(n);save();close();render();if(cb)cb(n)}})}
+function manageCats(){var h='<p class="meta" style="margin:0 0 10px">名前を直すとそのカテゴリのメモも一緒に変わります。消したカテゴリのメモは「未分類」になります（メモは消えません）。</p><div id="mcl"></div><div class="acts"><button type="button" class="add" id="mcN">＋ 新しいカテゴリ</button><span class="sp"></span><button type="button" class="btn" data-no>閉じる</button></div>';
+ sheet("カテゴリの管理",h,function(el,close){function draw(){var b=$("#mcl",el);b.innerHTML=D.mcats.length?D.mcats.map(function(c,i){var n=D.memos.filter(function(m){return m.c===c}).length;return '<div class="mcrow"><input data-i="'+i+'" value="'+esc(c)+'" maxlength="20" aria-label="カテゴリ名"><span class="chip">'+n+'件</span><button type="button" class="ic" data-up="'+i+'" aria-label="上へ">▲</button><button type="button" class="ic" data-del="'+i+'" aria-label="削除">🗑</button></div>'}).join(""):'<div class="empty">カテゴリはまだありません</div>';
+  $$("input[data-i]",b).forEach(function(inp){inp.onchange=function(){var i=+inp.dataset.i,o=D.mcats[i],n=inp.value.trim();if(!n||(n!==o&&D.mcats.indexOf(n)>=0)){toast(n?"同じ名前があります":"名前を入れてください");inp.value=o;return}D.mcats[i]=n;D.memos.forEach(function(m){if(m.c===o)m.c=n});if(D.ui.mcat===o)D.ui.mcat=n;save();render();toast("名前を変えました")}});
+  $$("[data-up]",b).forEach(function(x){x.onclick=function(){var i=+x.dataset.up;if(!i)return;var t=D.mcats[i-1];D.mcats[i-1]=D.mcats[i];D.mcats[i]=t;save();draw();render()}});
+  $$("[data-del]",b).forEach(function(x){x.onclick=function(){var i=+x.dataset.del,c=D.mcats[i];confirmBox("カテゴリ「"+c+"」を消しますか？中のメモは「未分類」になります。","消す",function(){D.mcats.splice(i,1);D.memos.forEach(function(m){if(m.c===c)m.c=""});if(D.ui.mcat===c)D.ui.mcat="";save();draw();render()})}})}
+  draw();$("#mcN",el).onclick=function(){newCat(function(){draw()})};$("[data-no]",el).onclick=close})}
+var REC=null,RECB=null;
+function voiceStop(){if(REC){try{REC.stop()}catch(e){}}}
+function voiceTo(inp,btn){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(REC){var same=RECB===btn;voiceStop();if(same)return}
+ if(!SR){toast("この画面では音声入力が使えません。キーボードのマイク🎤を押して話してください");inp.focus();return}
+ var r=new SR();r.lang="ja-JP";r.interimResults=true;r.continuous=true;
+ var pos=typeof inp.selectionEnd==="number"&&document.activeElement===inp?inp.selectionEnd:inp.value.length,before=inp.value.slice(0,pos),after=inp.value.slice(pos),fin="",lbl=btn.textContent;
+ if(inp.tagName==="TEXTAREA"&&before&&!/\n$/.test(before))before+="\n";
+ r.onresult=function(e){var it="";fin="";for(var i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=t;else it+=t}inp.value=(before+fin+it+after).slice(0,inp.maxLength>0?inp.maxLength:1e7)};
+ r.onerror=function(e){if(e.error==="not-allowed"||e.error==="service-not-allowed")toast("マイクが許可されていません。許可するか、キーボードのマイク🎤を使ってください");else if(e.error==="no-speech")toast("声が聞き取れませんでした")};
+ r.onend=function(){REC=null;RECB=null;btn.classList.remove("rec");btn.textContent=lbl};
+ try{r.start();REC=r;RECB=btn;btn.classList.add("rec");btn.textContent=lbl.length>2?"⏹ 止める（話し中）":"⏹";toast("話してください。終わったら⏹")}catch(e){toast("音声入力を始められませんでした")}}
+function exportMemo(m){var t=m.t||"（無題）",txt="■ "+t+"\nカテゴリ："+(m.c||"未分類")+"\n日時："+stamp(m.up||Date.now())+"\n\n"+(m.b||"")+"\n";
+ var name=(m.t||"メモ").replace(/[\\\/:*?"<>|\r\n]+/g,"_").slice(0,40)+"_"+today().replace(/\//g,"-")+".txt";
+ choose("書き出し方",[{v:"file",ic:"📄",l:"ファイル（.txt）で保存・共有",s:"ファイルApp、AirDrop、メールなどへ"},{v:"copy",ic:"📋",l:"文字をコピー",s:"ほかのアプリに貼り付けるとき"}],null,function(v){
+  if(v==="copy"){(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast("コピーしました")},function(){toast("コピーできませんでした")});return}
+  var blob=new Blob(["\ufeff"+txt],{type:"text/plain"});try{var f=new File([blob],name,{type:"text/plain"});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(function(){});return}}catch(e){}
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);toast("書き出しました")})}
 
 /* ================= 見たいところ ================= */
 function appOf(id){return APPS.find(function(a){return a.id===id})||APPS[4]}
@@ -426,14 +470,14 @@ $("#bkBtn").onclick=function(){
  '<button type="button" class="opt" id="bLoad"><i>📂</i><span>バックアップから読み込む<small>いまの記録は、ファイルの内容に置き換わります</small></span></button><input type="file" id="bFile" accept="application/json,.json" hidden>',function(el,close){
   $("#bAllS",el).onclick=function(){if(window.OUTBackup)OUTBackup.save();else toast("読み込み中です。少し待ってからもう一度")};$("#bAllL",el).onclick=function(){if(window.OUTBackup)OUTBackup.load();else toast("読み込み中です。少し待ってからもう一度")};
   $("#bSave",el).onclick=function(){if(!n){toast("記録がまだありません");return}
-   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,links:D.links,strings:D.strings,hx:D.hx}},null,1);
+   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,mcats:D.mcats,links:D.links,strings:D.strings,hx:D.hx}},null,1);
    var name="oUTの覚書_"+today().replace(/\//g,"-")+".json";
    try{var file=new File([data],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(function(){});return}}catch(e){}
    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)};
   $("#bLoad",el).onclick=function(){$("#bFile",el).click()};
   $("#bFile",el).onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);var d=j.data||j;
     if(!Array.isArray(d.memos)&&!Array.isArray(d.links)&&!Array.isArray(d.strings)&&!Array.isArray(d.hx))throw 0;
-    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];D.links=d.links||[];D.strings=d.strings||[];D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
+    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];if(Array.isArray(d.mcats))D.mcats=d.mcats;D.links=d.links||[];D.strings=d.strings||[];D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
    catch(_){toast("このファイルは読み込めません")}};r.readAsText(f)}})};
 
 /* ---- あらかじめ入れておく覚書（一度だけ追加。消しても再追加しない） ---- */
