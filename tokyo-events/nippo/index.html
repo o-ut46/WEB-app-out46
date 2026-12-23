@@ -2664,7 +2664,20 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del"];
+const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del","out-hnd-dmin","out-nippo-autosync","out-nippo-autozip","out-nippo-navplan"];
+/* 設定を「中の項目ごと」に合わせる道具：一方の端末で1つ変えても、もう一方で変えたほかの項目は消さない */
+const PREF_OWN=["out-nippo-del","out-nippo-tsuke","out-nippo-tsuke-del","out-nippo-shift","out-nippo-agg2"];   // それぞれ専用の合わせ方があるもの
+const PREF_DEV=new Set(["out-nippo-ana|mode"]);   // 端末ごとの画面の状態（同期で動かさない）
+const pjo=s=>{ try{ const o=typeof s==="string"?JSON.parse(s):s; return o&&typeof o==="object"&&!Array.isArray(o)?o:null; }catch(e){ return null; } };
+const pflat=o=>{ const r={}; for(const [a,v] of Object.entries(o||{})){ if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length) for(const [b,w] of Object.entries(v)) r[a+"|"+b]=w; else r[a]=v; } return r; };
+const punflat=f=>{ const o={}; for(const [p,v] of Object.entries(f)){ const i=p.indexOf("|"); if(i<0){ if(!(p in o)||typeof o[p]!=="object") o[p]=v; } else { const a=p.slice(0,i); if(!o[a]||typeof o[a]!=="object"||Array.isArray(o[a])) o[a]={}; o[a][p.slice(i+1)]=v; } } return o; };
+const pdiff=(a,b)=>{ const A=pflat(a),B=pflat(b),r=[]; for(const p of new Set([...Object.keys(A),...Object.keys(B)])) if(JSON.stringify(A[p])!==JSON.stringify(B[p])) r.push(p); return r; };
+// 中の項目ごとに、後から変えた方を残して合わせる（記録がない項目は、全体として新しい方）
+function pmerge(cur,rem,pre,K,R,wholeNewer,dev){ const A=pflat(cur),B=pflat(rem),out={...A}; let ch=false;
+  for(const p of new Set([...Object.keys(A),...Object.keys(B)])){ if(dev&&dev(p)) continue; const rk=pre+"|"+p, r=R[rk]||"", l=K[rk]||"";
+    const takeB=(r||l)?r>l:wholeNewer; if(r&&r>l) K[rk]=r;
+    if(takeB&&JSON.stringify(A[p])!==JSON.stringify(B[p])){ if(p in B) out[p]=B[p]; else delete out[p]; ch=true; } }
+  return ch?punflat(out):null; }
 const PREF_AT="out-nippo-prefs-at";
 let prefsQuiet=false;
 const PREF_KA="out-nippo-prefs-keyat";   // 項目ごとの「最後に変えた時刻」 {"st:設定の項目":時刻, "ls:保存の名前":時刻}
@@ -2677,8 +2690,11 @@ try{ const _set=Storage.prototype.setItem; Storage.prototype.__set=_set;
     if(!prefsQuiet && this===window.localStorage && old!==String(v) && (k===SET_KEY||PREF_LS.includes(k))){
       // 起動直後の自動の保存は数えない（ただし、その間に自分で操作して変えたものは数える）
       const live=(typeof prefsLive!=="undefined"&&prefsLive)||Date.now()-userAct<4000;
-      if(live) try{ if(k===SET_KEY){ const a=JSON.parse(old||"{}")||{}, b=JSON.parse(String(v)||"{}")||{}; kaStamp([...new Set([...Object.keys(a),...Object.keys(b)])].filter(f=>f!=="store"&&JSON.stringify(a[f])!==JSON.stringify(b[f])).map(f=>"st:"+f)); }
-        else kaStamp(["ls:"+k]); }catch(e){}
+      if(live) try{ if(k===SET_KEY){ const a=JSON.parse(old||"{}")||{}, b=JSON.parse(String(v)||"{}")||{}, ks=[];
+          for(const f of new Set([...Object.keys(a),...Object.keys(b)])){ if(f==="store"||JSON.stringify(a[f])===JSON.stringify(b[f])) continue; ks.push("st:"+f);
+            if(f!=="shift"&&(pjo(a[f])||a[f]==null)&&pjo(b[f])) pdiff(pjo(a[f])||{},b[f]).forEach(p=>ks.push("st:"+f+"|"+p)); }
+          kaStamp(ks); }
+        else { const a=PREF_OWN.includes(k)?null:(pjo(old)||(old==null?{}:null)), b=a?pjo(String(v)):null; kaStamp(["ls:"+k, ...(a&&b?pdiff(a,b).filter(p=>!PREF_DEV.has(k+"|"+p)).map(p=>"ls:"+k+"|"+p):[])]); } }catch(e){}
       try{ if(live) prefsTouch(true); }catch(e){} } };
 }catch(e){}
 function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localStorage.getItem(k); if(v!=null) ls[k]=v; }catch(e){} }
@@ -2697,8 +2713,10 @@ function prefsMerge(P, myAt){
   let n=0, mine=false;
   const newer=(key,haveLocal)=>{ const r=R[key]||"", l=K[key]||""; if(r||l) return r>l; return !haveLocal || (!P.ka && pa>myAt); };   // どちらにも時刻がなければ、前と同じく全体の時刻で比べる
   if(P.settings&&typeof P.settings==="object") for(const [f,v] of Object.entries(P.settings)){ if(f==="store") continue;
+    if(f!=="shift"&&pjo(settings[f])&&pjo(v)){ const m=pmerge(settings[f],v,"st:"+f,K,R,newer("st:"+f,true)); if(m&&JSON.stringify(m)!==JSON.stringify(settings[f])){ Q.settings[f]=m; n++; } if((R["st:"+f]||"")>(K["st:"+f]||"")) K["st:"+f]=R["st:"+f]; continue; }
     if(newer("st:"+f, f in settings)){ if(JSON.stringify(settings[f])!==JSON.stringify(v)){ Q.settings[f]=v; n++; } if(R["st:"+f]) K["st:"+f]=R["st:"+f]; } }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)){ if(!PREF_LS.includes(k)||typeof v!=="string") continue; let cur=null; try{ cur=localStorage.getItem(k); }catch(e){}
+    if(!PREF_OWN.includes(k)&&pjo(cur)&&pjo(v)){ const m=pmerge(pjo(cur),pjo(v),"ls:"+k,K,R,newer("ls:"+k,true),p=>PREF_DEV.has(k+"|"+p)); if(m){ const s=JSON.stringify(m); if(s!==cur){ Q.ls[k]=s; n++; } } if((R["ls:"+k]||"")>(K["ls:"+k]||"")) K["ls:"+k]=R["ls:"+k]; continue; }
     if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||k==="out-nippo-shift"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
   for(const [k,t] of Object.entries(K)) if(t>(R[k]||"")){ mine=true; break; }
   if(n){ prefsApply(Q); }
@@ -2721,8 +2739,22 @@ function prefsApply0(P){
   try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"&&(v.at||"")>=(ag.at||"")){ ag=v; agFix(); } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
   try{ applyFont(); }catch(e){} try{ applyTabFonts(); ifsApply(); }catch(e){}
+  prefsReload();
   return true; }
-function prefsRefresh(){ try{ afterFs(); }catch(e){} try{ if(!$("#v-map").hidden){ if(mp.mode==="biz"){ bizInfo(); bannerRender(); } else if(typeof drawMap==="function") drawMap(); } }catch(e){} try{ vcMicBtn(); }catch(e){} }
+function prefsReload(){ const L=k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, J=(k,d)=>{ try{ return JSON.parse(L(k)||"null")||d; }catch(e){ return d; } };
+  try{ const a=J("out-nippo-ana",{}); const keep=mp.mode; Object.assign(mp,a); if(keep) mp.mode=keep; }catch(e){}
+  try{ Object.assign(ev, J("out-nippo-ev",{})); }catch(e){}
+  try{ const f=J("out-nippo-filter",null); if(f) for(const k in F_DEF) mp.F[k]={...F_DEF[k],...(f[k]||{})}; }catch(e){}
+  try{ nameSel=L("out-nippo-name")||"all"; }catch(e){} try{ rainSel=L("out-nippo-rain")||"all"; }catch(e){}
+  try{ mapKind=L("out-nippo-mapkind")||"simple"; }catch(e){}
+  try{ mp.bizSort=L("out-nippo-bizsort")||"count"; mp.bizEvOn=L("out-nippo-bizev")!=="off"; }catch(e){}
+  try{ hd.range=L("out-hnd-range")||"3"; hd.term=L("out-hnd-term")||"all"; hd.sort=L("out-hnd-sort")||"late"; hd.showArr=L("out-hnd-arr")==="1"; const dm=L("out-hnd-dmin"); if(HD_DLY[dm]) hd.dmin=+dm;
+    hdOpen.clear(); J("out-hnd-open",[]).forEach(x=>hdOpen.add(x)); }catch(e){}
+  try{ tr.tab=L("out-trn-tab")==="focus"?"focus":"all"; tr.kind=L("out-trn-kind")||"all"; }catch(e){}
+  try{ const y=+J("out-nippo-ui",{}).rkYear; if(y>2000) rkYear=y; }catch(e){}
+  try{ gpsSync(); }catch(e){}
+}
+function prefsRefresh(){ try{ afterFs(); }catch(e){} try{ if(!$("#v-ev").hidden) evRender(0); }catch(e){} try{ if(!$("#v-hnd").hidden) hndRender(); }catch(e){} try{ if(!$("#v-trn").hidden) trnRender(); }catch(e){} try{ if(!$("#v-map").hidden){ if(mp.mode==="biz"){ bizInfo(); bannerRender(); } else if(typeof drawMap==="function") drawMap(); } }catch(e){} try{ vcMicBtn(); }catch(e){} }
 const TIERS={quick:"速さ優先", default:"標準（おすすめ）", complex:"高精度（時間がかかる）"};
 let unsub=null;
 function canAccount(){ return !!(db && uid); }
