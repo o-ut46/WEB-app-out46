@@ -189,6 +189,7 @@ input[type=text],input[type=time],input[type=date],input[type=number],input.t{
 .day .d1 b{font-size:calc(16px*var(--fs,1))}
 .day .d2{color:var(--sub);font-size:calc(13px*var(--fs,1));margin-top:4px;line-height:1.6}
 .amt{font-weight:700;font-size:calc(17px*var(--fs,1))}
+.dBtn{margin-left:6px;padding:2px 7px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;font-size:calc(13px*var(--fs,1));vertical-align:middle;cursor:pointer}
 .sat{color:#1d4ed8}.sun{color:var(--red)}
 table{border-collapse:collapse;width:100%;font-size:calc(13px*var(--fs,1))}
 th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
@@ -721,6 +722,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
         <div class="row" style="justify-content:space-between;align-items:center;margin:4px 0 2px">
           <div class="muted" id="listNote"></div>
           <input type="text" id="listSearch" class="t" placeholder="場所・日付で絞り込む" inputmode="search" style="flex:1;min-width:140px">
+          <button class="btn sub" id="btnDelMenu" title="日報の削除（名前ごと・日報ごと）">🗑 削除</button>
           <button class="btn sub" id="btnExport" hidden>書き出し</button>
           <button class="btn sub" id="btnImport" hidden>読み込み</button>
           <button class="btn" id="btnSync" hidden>🔄 同期</button>
@@ -2289,13 +2291,16 @@ function renderList(){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
       html+=`<div class="card day" data-d="${dt}">
-        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円</span></div>
+        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円<button class="dBtn" data-dat="${dt}" title="取り込んだデータを見る・直す">📋</button><button class="dBtn" data-del="${dt}" title="この日報を削除">🗑</button></span></div>${r.driver?`<div class="muted" style="font-size:calc(12px*var(--fs,1))">👤 ${esc(r.driver)}</div>`:""}
         <div class="d2">${esc(r.departTime||"—")} 出庫 → ${esc(ret||"—")} 入庫<br>
         拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・営業${s.km}km${r.distKm!=null?`・走行${r.distKm}km`:""}${salesLine(r)?`<br>${salesLine(r)}`:""}</div>${wxLine(r)}</div>`;
     }
   }
   box.innerHTML=html;
   box.querySelectorAll(".day").forEach(el=>el.onclick=()=>openDetail(el.dataset.d));
+  box.querySelectorAll("[data-dat]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); dataSheet(b.dataset.dat); });
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); delOneSheet(b.dataset.del); });
+  { const b=$("#btnDelMenu"); if(b) b.onclick=delMenu; }
   // brush-up: 一覧の絞り込み（場所・日付・金額など、カードに表示されている文字で絞る）
   const q=$("#listSearch");
   if(q){ q.value=""; q.oninput=()=>{ const s=q.value.trim();
@@ -2338,12 +2343,90 @@ function openDetail(dt){
     ${brk?`<table><tr><th>時間</th><th class="n">長さ</th><th>場所</th></tr>${brk}</table>`:`<div class="muted">なし</div>`}`;
   openSheet(`${md(dt)}(${WD[wday(dt)]}) の乗務`, html, [
     {label:"🎫 この日のイベントを見る",cls:"sub",fn:()=>{ show("ev"); evOpen(dt); }},
+    {label:"📋 取り込んだデータを見る・直す",cls:"sub",fn:()=>dataSheet(dt)},
     {label:"修正する",cls:"sub",fn:()=>{ draft=JSON.parse(JSON.stringify(r)); draft._orig=dt; renderReview(); show("review"); }},
     {label:"削除する",cls:"danger",fn:()=>openSheet(`${md(dt)} の日報を削除しますか？`,"<div class='muted'>元に戻せません。</div>",[
       {label:"削除する",cls:"danger",fn:async()=>{ try{ await deleteReport(dt); toast("削除しました"); renderList(); }catch(e){ toast("削除できませんでした"); } }},
       {label:"やめる",cls:"ghost"}])},
     {label:"閉じる",cls:"ghost"}]);
 }
+
+/* ---------- 🗑 日報の削除：日報ごと・名前ごと ---------- */
+function delOneSheet(dt){ const r=reports[dt]; if(!r) return;
+  openSheet(`${md(dt)}(${WD[wday(dt)]}) の日報を削除しますか？`,`<div class="muted" style="line-height:1.6">${r.driver?`👤 ${esc(r.driver)}・`:""}${summarize(r).count}回・${yen(summarize(r).fare)}円<br>元に戻せません。GitHub版・マッキー版の両方から消えます。</div>`,[
+    {label:"削除する",cls:"danger",fn:async()=>{ try{ await deleteReport(dt); toast("削除しました"); renderList(); }catch(e){ toast("削除できませんでした"); } }},
+    {label:"やめる",cls:"ghost"}]); }
+function delMenu(){ const {c,none}=nameList();
+  openSheet("日報の削除",`<div class="muted" style="line-height:1.6">1日分だけ消すときは、一覧の日報の 🗑 を押してください。<br>名前を選ぶと、その名前の日報をまとめて消せます。</div>`,[
+    ...Object.keys(c).sort().map(k=>({label:`👤 ${k}（${c[k]}日）`,cls:"sub wide",fn:()=>delNameSheet(k)})),
+    ...(none?[{label:`名前なし（${none}日）`,cls:"sub wide",fn:()=>delNameSheet("__none")}]:[]),
+    {label:"やめる",cls:"ghost"}]); }
+function delNameSheet(k){ const ds=Object.keys(reports).filter(d=>{ const n=nameKey(reports[d].driver); return k==="__none"?!n:n===k; }).sort();
+  if(!ds.length){ toast("この名前の日報はありません"); return; }
+  const lb=k==="__none"?"名前なし":k;
+  openSheet(`${lb} の日報 ${ds.length}日分を削除しますか？`,`<div class="muted" style="line-height:1.6">${md(ds[0])}〜${md(ds[ds.length-1])}<br>元に戻せません。GitHub版・マッキー版の両方から消えます。</div>`,[
+    {label:`${ds.length}日分を削除する`,cls:"danger",fn:async()=>{ let ok=0; for(const d of ds){ try{ await deleteReport(d); ok++; }catch(e){} }
+      if(nameSel===k){ nameSel="all"; try{ localStorage.setItem("out-nippo-name","all"); }catch(e){} }   // 消した名前は選べなくなるので「全員」に
+      toast(`${lb} の日報を${ok}日分削除しました`); renderList(); }},
+    {label:"やめる",cls:"ghost"}]); }
+/* ---------- 📋 取り込んだデータ：日報ごとに、読み取った中身を一覧で見て、1つずつ直す ---------- */
+let dsW=null, dsDt=null, dsDirty=false;
+const DS_HEAD=[["date","乗務日","date"],["driver","名前","text"],["departTime","出庫","time"],["returnDate","入庫日","date"],["returnTime","入庫","time"],["salesInc","売上（税込）","num"],["salesEx","売上（税抜）","num"],["distKm","走行距離（km）","num"]];
+const DS_RIDE=[["no","No","num"],["on","乗車","time"],["off","降車","time"],["from","乗車地","text"],["to","降車地","text"],["via","経由地","text"],["km","距離（km）","num"],["fare","金額（円）","num"]];
+const DS_BRK=[["start","休憩の始め","time"],["end","休憩の終わり","time"],["place","場所","text"]];
+const dsV=v=>v==null||v===""?"—":String(v);
+function dataSheet(dt){
+  if(dt!==undefined){ if(!reports[dt]) return; dsDt=dt; dsW=JSON.parse(JSON.stringify(reports[dt])); dsW.rides=dsW.rides||[]; dsW.breaks=dsW.breaks||[]; dsDirty=false; }
+  if(!dsW) return; const W=dsW;
+  const known=new Set([...DS_HEAD.map(x=>x[0]),"rides","breaks","updatedAt","_orig"]);
+  const other=Object.keys(W).filter(k=>!known.has(k)&&(W[k]==null||typeof W[k]!=="object"));
+  const row=(id,lb,v)=>`<button class="btn sub block dsr" data-ds="${id}" style="text-align:left;margin-top:4px;padding:7px 10px"><span class="muted" style="font-size:calc(11px*var(--fs,1))">${esc(lb)}</span><br>${esc(v)}</button>`;
+  const html=`<div class="muted" style="line-height:1.6;margin-bottom:6px">写真から読み取って取り込んだ中身です。押すと1つずつ直せます。直したら下の「保存する」を押してください。${dsDirty?`<br><b style="color:#c0392b">まだ保存していない直しがあります</b>`:""}</div>
+    ${foldHtml("ds-head","基本の項目",DS_HEAD.map(([k,lb])=>row("h:"+k,lb,dsV(W[k]))).join("")+other.map(k=>row("o:"+k,k,dsV(W[k]))).join(""),false)}
+    ${foldHtml("ds-ride",`乗車（${W.rides.length}件）`,W.rides.map((x,i)=>row("r:"+i,`${i+1}件目${x.no!=null?`（No.${x.no}）`:""}・${x.pickup?"迎車":"一般"}`,`${dsV(x.on)}→${dsV(x.off)}　${dsV(x.from)} → ${dsV(x.to)}${x.via?`（経由 ${x.via}）`:""}　${x.km!=null?x.km+"km":"—"}・${x.fare!=null?yen(x.fare)+"円":"—"}`)).join("")+`<button class="btn sub block" data-ds="r:new" style="margin-top:6px">＋ 乗車を足す</button>`,false)}
+    ${foldHtml("ds-brk",`休憩（${W.breaks.length}件）`,W.breaks.map((x,i)=>row("b:"+i,`${i+1}件目`,`${dsV(x.start)}〜${dsV(x.end)}　${dsV(x.place)}`)).join("")+`<button class="btn sub block" data-ds="b:new" style="margin-top:6px">＋ 休憩を足す</button>`,false)}`;
+  openSheet(`📋 ${md(dsDt)}(${WD[wday(dsDt)]}) の取り込んだデータ`,html,[
+    {label:dsDirty?"保存する":"保存する（直したところはありません）",cls:dsDirty?"":"sub",keep:!dsDirty,fn:()=>{ if(dsDirty) dsSave(); }},
+    {label:dsDirty?"やめる（直したところを捨てる）":"閉じる",cls:"ghost",fn:()=>{ dsW=null; }}]);
+  const s=$("#sheet"); try{ foldBind(s); }catch(e){}
+  s.querySelectorAll("[data-ds]").forEach(b=>b.onclick=()=>{ const [t,i]=b.dataset.ds.split(":");
+    if(t==="h"){ const f=DS_HEAD.find(x=>x[0]===i); dsField(f[1],W[i],f[2],v=>{ W[i]=v; }); }
+    else if(t==="o") dsField(i,W[i],typeof W[i]==="number"?"num":"text",v=>{ W[i]=v; });
+    else if(t==="r"){ if(i==="new"){ W.rides.push({no:(W.rides.length?Math.max(0,...W.rides.map(x=>+x.no||0))+1:1),on:"",off:"",from:"",to:"",via:"",km:null,fare:null,pickup:false}); dsDirty=true; dsRide(W.rides.length-1); } else dsRide(+i); }
+    else if(t==="b"){ if(i==="new"){ W.breaks.push({start:"",end:"",place:""}); dsDirty=true; dsBrk(W.breaks.length-1); } else dsBrk(+i); } }); }
+// 1つの項目を直す（ポップアップ）
+function dsField(lb,cur,type,set,back){ back=back||(()=>dataSheet()); let val=cur==null?"":String(cur);
+  const inp=type==="time"?`<input id="dsIn" type="time" class="t" value="${esc(/^\d{1,2}:\d{2}$/.test(val)?val.padStart(5,"0"):"")}" style="width:100%;font-size:18px">`
+    :type==="date"?`<input id="dsIn" type="date" class="t" value="${esc(val)}" style="width:100%;font-size:18px">`
+    :`<input id="dsIn" class="t" ${type==="num"?'inputmode="decimal"':""} value="${esc(val)}" style="width:100%;font-size:18px">`;
+  openSheet(`${lb}を直す`,`<div class="muted" style="margin-bottom:6px">今：${esc(dsV(cur))}</div>${inp}`,[
+    {label:"決める",fn:()=>{ let v=val.trim();
+      if(type==="num"){ if(v===""){ v=null; } else { const n=Number(v.replace(/[,，円km\s]/g,"")); if(!isFinite(n)){ toast("数字で入れてください"); setTimeout(()=>dsField(lb,cur,type,set,back),60); return; } v=n; } }
+      else if(type==="date"&&!/^\d{4}-\d{2}-\d{2}$/.test(v)){ if(v===""&&lb!=="乗務日") v=null; else { toast("日付を選んでください"); setTimeout(()=>dsField(lb,cur,type,set,back),60); return; } }
+      else if(v==="") v=type==="time"||type==="text"?"":null;
+      if(JSON.stringify(v)!==JSON.stringify(cur==null?(type==="num"?null:""):cur)){ set(v); dsDirty=true; } setTimeout(back,60); }},
+    {label:"もどる",cls:"ghost",fn:()=>setTimeout(back,60)}]);
+  const i=$("#dsIn"); if(i){ i.oninput=()=>{ val=i.value; }; i.onchange=()=>{ val=i.value; }; setTimeout(()=>{ try{ i.focus(); }catch(e){} },80); } }
+function dsRide(i){ const W=dsW, x=W.rides[i]; if(!x) return dataSheet(); const back=()=>dsRide(i);
+  openSheet(`乗車 ${i+1}件目`,`<div class="muted">押すと直せます。</div>`,[
+    ...DS_RIDE.map(([k,lb,t])=>({label:`${lb}：${dsV(x[k])}`,cls:"sub wide",fn:()=>setTimeout(()=>dsField(lb,x[k],t,v=>{ x[k]=v; },back),60)})),
+    {label:`迎車／一般：${x.pickup?"迎車":"一般"}（押すと切りかえ）`,cls:"sub wide",keep:true,fn:()=>{ x.pickup=!x.pickup; dsDirty=true; dsRide(i); }},
+    {label:"この乗車を消す",cls:"danger wide",fn:()=>{ W.rides.splice(i,1); dsDirty=true; setTimeout(()=>dataSheet(),60); }},
+    {label:"一覧にもどる",cls:"ghost",fn:()=>setTimeout(()=>dataSheet(),60)}]); }
+function dsBrk(i){ const W=dsW, x=W.breaks[i]; if(!x) return dataSheet(); const back=()=>dsBrk(i);
+  openSheet(`休憩 ${i+1}件目`,`<div class="muted">押すと直せます。</div>`,[
+    ...DS_BRK.map(([k,lb,t])=>({label:`${lb}：${dsV(x[k])}`,cls:"sub wide",fn:()=>setTimeout(()=>dsField(lb,x[k],t,v=>{ x[k]=v; },back),60)})),
+    {label:"この休憩を消す",cls:"danger wide",fn:()=>{ W.breaks.splice(i,1); dsDirty=true; setTimeout(()=>dataSheet(),60); }},
+    {label:"一覧にもどる",cls:"ghost",fn:()=>setTimeout(()=>dataSheet(),60)}]); }
+async function dsSave(){ const W=dsW, old=dsDt; if(!W) return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(W.date||"")){ toast("乗務日を入れてください"); setTimeout(()=>dataSheet(),60); return; }
+  const go=async()=>{ try{ try{ sortDraft(W); }catch(e){}
+      await saveReport(W); if(W.date!==old) await deleteReport(old);
+      dsW=null; toast("取り込んだデータを保存しました"); renderList(); try{ if(typeof nippoSyncSoon==="function") nippoSyncSoon(); }catch(e){} }
+    catch(e){ toast("保存できませんでした"); setTimeout(()=>dataSheet(),60); } };
+  if(W.date!==old&&reports[W.date]) openSheet(`${md(W.date)} にはもう日報があります`,`<div class="muted">上書きすると、${md(W.date)} の今の日報は消えます。</div>`,[
+    {label:"上書きする",cls:"danger",fn:go},{label:"もどる",cls:"ghost",fn:()=>setTimeout(()=>dataSheet(),60)}]);
+  else await go(); }
 
 /* ---------- 書き出し（CSVをコピー） ---------- */
 const csvCell = v => { const s=String(v??""); return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; };
