@@ -157,7 +157,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.7<span>2026.12.23</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.8<span>2026.12.23</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -166,6 +166,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.8（2026.12.23）弦の在庫に「📚 リストから選ぶ」を追加。楽器→メーカー→弦の順に選ぶと、弦の名前・種類・太さ・本数が入ります（各メーカーの公式サイトと販売店の仕様表で確認した102種類）。リストは自分で追加・整理できます</li>
     <li>Ver.4.7（2026.12.23）メモに「カテゴリ分け」「🎤 音声入力」「📤 1件ずつ書き出し（.txt）」を追加。カテゴリもバックアップ（全アプリまとめて保存を含む）に入ります</li>
     <li>Ver.4.6（2026.12.18）「バックアップと読み込み」と「🔀 アプリ」に、全アプリのデータをまとめて保存・読み込みする機能を追加</li>
     <li>Ver.4.5（2026.12.16）読み取りに「AIで読む」を追加（手書きの文章、五線紙の楽譜→楽譜表示・再生・音名。OpenAIのAPIキーが必要）</li>
@@ -202,12 +203,15 @@ var APPS=[
 ];
 var STR_TYPES=["エレキギター","アコースティックギター","クラシックギター","ベース","その他"];
 var UNITS=["セット","本"];
+/* 弦のリスト（2026.12.23 各メーカー公式サイト・販売店の仕様表で確認。[メーカー,楽器,弦の名前,種類,太さ（ゲージ）,本数]） */
+var STR_CAT=[["Ernie Ball","エレキギター","Extra Slinky","ニッケルワウンド","8-38",6],["Ernie Ball","エレキギター","Super Slinky","ニッケルワウンド","9-42",6],["Ernie Ball","エレキギター","Hybrid Slinky","ニッケルワウンド","9-46",6],["Ernie Ball","エレキギター","Turbo Slinky","ニッケルワウンド","9.5-46",6],["Ernie Ball","エレキギター","Regular Slinky","ニッケルワウンド","10-46",6],["Ernie Ball","エレキギター","Ultra Slinky","ニッケルワウンド","10-48",6],["Ernie Ball","エレキギター","Skinny Top Heavy Bottom Slinky","ニッケルワウンド","10-52",6],["Ernie Ball","エレキギター","Power Slinky","ニッケルワウンド","11-48",6],["Ernie Ball","エレキギター","Beefy Slinky","ニッケルワウンド","11-54",6],["Ernie Ball","エレキギター","Paradigm Super Slinky","パラダイム（切れにくい）","9-42",6],["Ernie Ball","エレキギター","Paradigm Regular Slinky","パラダイム（切れにくい）","10-46",6],["Ernie Ball","アコースティックギター","Earthwood Extra Light","80/20ブロンズ","10-50",6],["Ernie Ball","アコースティックギター","Earthwood Rock & Blues","80/20ブロンズ","10-52",6],["Ernie Ball","アコースティックギター","Earthwood Light","80/20ブロンズ","11-52",6],["Ernie Ball","アコースティックギター","Earthwood Custom Light","80/20ブロンズ","11.5-54",6],["Ernie Ball","アコースティックギター","Earthwood Medium Light","80/20ブロンズ","12-54",6],["Ernie Ball","アコースティックギター","Earthwood Medium","80/20ブロンズ","13-56",6],["Ernie Ball","ベース","Super Slinky Bass","ニッケルワウンド","45-100",4],["Ernie Ball","ベース","Hybrid Slinky Bass","ニッケルワウンド","45-105",4],["Ernie Ball","ベース","Regular Slinky Bass","ニッケルワウンド","50-105",4],["Ernie Ball","ベース","Power Slinky Bass","ニッケルワウンド","55-110",4],["Ernie Ball","ベース","Super Slinky Bass 5弦","ニッケルワウンド","40-125",5],["Ernie Ball","ベース","Regular Slinky Bass 5弦","ニッケルワウンド","45-130",5],["Ernie Ball","ベース","Power Slinky Bass 5弦","ニッケルワウンド","50-135",5],["D'Addario","エレキギター","EXL130 Extra Super Light","ニッケルワウンド","8-38",6],["D'Addario","エレキギター","EXL120 Super Light","ニッケルワウンド","9-42",6],["D'Addario","エレキギター","EXL125 Super Light Top/Regular Bottom","ニッケルワウンド","9-46",6],["D'Addario","エレキギター","EXL110 Regular Light","ニッケルワウンド","10-46",6],["D'Addario","エレキギター","EXL110W 3弦が巻き弦","ニッケルワウンド","10-46",6],["D'Addario","エレキギター","EXL110+ Regular Light Plus","ニッケルワウンド","10.5-48",6],["D'Addario","エレキギター","EXL140 Light Top/Heavy Bottom","ニッケルワウンド","10-52",6],["D'Addario","エレキギター","EXL115 Medium","ニッケルワウンド","11-49",6],["D'Addario","エレキギター","EXL116 Medium Top/Heavy Bottom","ニッケルワウンド","11-52",6],["D'Addario","エレキギター","EXL117 Medium Top/Extra Heavy Bottom","ニッケルワウンド","11-56",6],["D'Addario","エレキギター","EXL145 Heavy","ニッケルワウンド","12-54",6],["D'Addario","エレキギター","EXL148 Extra Heavy","ニッケルワウンド","12-60",6],["D'Addario","エレキギター","NYXL0942 Super Light","ニッケルワウンド（NYXL）","9-42",6],["D'Addario","エレキギター","NYXL1046 Regular Light","ニッケルワウンド（NYXL）","10-46",6],["D'Addario","アコースティックギター","EJ15 Extra Light","フォスファーブロンズ","10-47",6],["D'Addario","アコースティックギター","EJ26 Custom Light","フォスファーブロンズ","11-52",6],["D'Addario","アコースティックギター","EJ16 Light","フォスファーブロンズ","12-53",6],["D'Addario","アコースティックギター","EJ19 Bluegrass","フォスファーブロンズ","12-56",6],["D'Addario","アコースティックギター","EJ17 Medium","フォスファーブロンズ","13-56",6],["D'Addario","クラシックギター","EJ43 Pro-Arte ライトテンション","ナイロン（銀メッキ巻き）","1弦.0275／6弦.042",6],["D'Addario","クラシックギター","EJ45 Pro-Arte ノーマルテンション","ナイロン（銀メッキ巻き）","1弦.028／6弦.043",6],["D'Addario","クラシックギター","EJ46 Pro-Arte ハードテンション","ナイロン（銀メッキ巻き）","1弦.0285／6弦.044",6],["D'Addario","クラシックギター","EJ44 Pro-Arte エクストラハード","ナイロン（銀メッキ巻き）","1弦.029／6弦.045",6],["D'Addario","ベース","EXL180","ニッケルワウンド","35-95",4],["D'Addario","ベース","EXL220 Super Light","ニッケルワウンド","40-95",4],["D'Addario","ベース","EXL190 Custom Light","ニッケルワウンド","40-100",4],["D'Addario","ベース","EXL170 Light","ニッケルワウンド","45-100",4],["D'Addario","ベース","EXL165 Custom Light","ニッケルワウンド","45-105",4],["D'Addario","ベース","EXL160 Medium","ニッケルワウンド","50-105",4],["D'Addario","ベース","EPS190","ステンレス（ProSteels）","40-100",4],["D'Addario","ベース","EPS170","ステンレス（ProSteels）","45-100",4],["D'Addario","ベース","EPS165","ステンレス（ProSteels）","45-105",4],["D'Addario","ベース","EPS160","ステンレス（ProSteels）","50-105",4],["D'Addario","ベース","EPS220-5 5弦","ステンレス（ProSteels）","40-125",5],["D'Addario","ベース","EPS170-5 5弦","ステンレス（ProSteels）","45-130",5],["D'Addario","ベース","EPS165-5 5弦","ステンレス（ProSteels）","45-135",5],["D'Addario","ベース","EPS160-5 5弦","ステンレス（ProSteels）","50-135",5],["Elixir","エレキギター","12002 Super Light","ニッケルメッキスチール（NANOWEBコーティング）","9-42",6],["Elixir","エレキギター","12027 Custom Light","ニッケルメッキスチール（NANOWEBコーティング）","9-46",6],["Elixir","エレキギター","12052 Light","ニッケルメッキスチール（NANOWEBコーティング）","10-46",6],["Elixir","エレキギター","12077 Light-Heavy","ニッケルメッキスチール（NANOWEBコーティング）","10-52",6],["Elixir","エレキギター","12152 Heavy","ニッケルメッキスチール（NANOWEBコーティング）","12-52",6],["Elixir","アコースティックギター","16002 Extra Light","フォスファーブロンズ（NANOWEBコーティング）","10-47",6],["Elixir","アコースティックギター","16027 Custom Light","フォスファーブロンズ（NANOWEBコーティング）","11-52",6],["Elixir","アコースティックギター","16052 Light","フォスファーブロンズ（NANOWEBコーティング）","12-53",6],["Elixir","アコースティックギター","16077 Light-Medium","フォスファーブロンズ（NANOWEBコーティング）","12-56",6],["Elixir","アコースティックギター","16102 Medium","フォスファーブロンズ（NANOWEBコーティング）","13-56",6],["Elixir","アコースティックギター","11102 Medium","80/20ブロンズ（NANOWEBコーティング）","13-56",6],["Elixir","ベース","14077 Light/Medium","ニッケルメッキスチール（NANOWEBコーティング）","45-105",4],["Martin","アコースティックギター","Authentic Acoustic SP MA530 Extra Light","92/8フォスファーブロンズ","10-47",6],["Martin","アコースティックギター","Authentic Acoustic SP MA535 Custom Light","92/8フォスファーブロンズ","11-52",6],["Martin","アコースティックギター","Authentic Acoustic SP MA540 Light","92/8フォスファーブロンズ","12-54",6],["Martin","アコースティックギター","Authentic Acoustic SP MA550 Medium","92/8フォスファーブロンズ","13-56",6],["Fender","エレキギター","Super 250 250XS","ニッケルメッキスチール","8-38",6],["Fender","エレキギター","Super 250 250L","ニッケルメッキスチール","9-42",6],["Fender","エレキギター","Super 250 250LR","ニッケルメッキスチール","9-46",6],["Fender","エレキギター","Super 250 250R","ニッケルメッキスチール","10-46",6],["Fender","エレキギター","Super 250 250RH","ニッケルメッキスチール","10-52",6],["Fender","エレキギター","Super 250 250M","ニッケルメッキスチール","11-49",6],["Fender","エレキギター","Super 250 250H","ニッケルメッキスチール","12-52",6],["GHS","エレキギター","Boomers GBXL Extra Light","ニッケルメッキスチール","9-42",6],["GHS","エレキギター","Boomers GBL Light","ニッケルメッキスチール","10-46",6],["GHS","エレキギター","Boomers GBM Medium","ニッケルメッキスチール","11-50",6],["DR","エレキギター","Pure Blues PHR-9","ピュアニッケル","9-42",6],["DR","エレキギター","Pure Blues PHR-10","ピュアニッケル","10-46",6],["DR","エレキギター","Pure Blues PHR-10/52","ピュアニッケル","10-52",6],["DR","エレキギター","Pure Blues PHR-11","ピュアニッケル","11-50",6],["DR","エレキギター","Tite-Fit LT-9","ニッケルメッキスチール","9-42",6],["DR","エレキギター","Tite-Fit MT-10","ニッケルメッキスチール","10-46",6],["DR","エレキギター","Tite-Fit MH-10","ニッケルメッキスチール","10-50",6],["DR","エレキギター","Tite-Fit BT-10","ニッケルメッキスチール","10-52",6],["DR","エレキギター","Tite-Fit EH-11","ニッケルメッキスチール","11-50",6],["DR","エレキギター","Hi-Beam MTR-10","ニッケルメッキスチール","10-46",6],["Rotosound","ベース","Swing Bass 66 RS66LB","ステンレス","35-90",4],["Rotosound","ベース","Swing Bass 66 RS66LC","ステンレス","40-95",4],["Rotosound","ベース","Swing Bass 66 RS66LD","ステンレス","45-105",4],["Rotosound","ベース","Swing Bass 66 RS66LE","ステンレス","50-110",4],["Rotosound","ベース","Swing Bass 66 RS66LDN","ニッケル","45-105",4]];
+var STR_INST=["エレキギター","アコースティックギター","クラシックギター","ベース"];
 var HX_USE=["クリーン","クランチ","歪み","リード","アコースティック","ベース","エフェクトのみ","その他"];
 var HX_BLK=[["🔥","ドライブ（歪み）"],["🔊","アンプ＋キャブ"],["🔈","アンプ"],["📦","キャブ"],["🧱","IR"],["🗜️","ダイナミクス（コンプ等）"],["🎚️","EQ"],["🌊","モジュレーション"],["⏱️","ディレイ"],["🏛️","リバーブ"],["🎵","ピッチ・シンセ"],["🧪","フィルター"],["🦶","ワウ"],["🔉","ボリューム・パン"],["🔁","ルーパー"],["🔀","スプリット・ミキサー"],["📤","Send/Return"],["▫️","その他"]];
 var HX_MAX=8;
 
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||"{}");}catch(e){d={}}
- d.memos=d.memos||[];d.mcats=Array.isArray(d.mcats)?d.mcats:["アイデア","練習","買い物","予定"];d.links=d.links||[];d.strings=d.strings||[];d.hx=d.hx||[];d.ui=d.ui||{};return d}
+ d.memos=d.memos||[];d.mcats=Array.isArray(d.mcats)?d.mcats:["アイデア","練習","買い物","予定"];d.links=d.links||[];d.strings=d.strings||[];d.hx=d.hx||[];d.strCat=Array.isArray(d.strCat)?d.strCat:[];d.ui=d.ui||{};return d}
 var D=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast("保存できませんでした（空き容量を確認してください）")}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -362,7 +366,7 @@ function rStr(v){
  else h+='<div class="empty">まだ登録がありません。<br>「＋ 弦を登録」で、メーカーとゲージ、いまの本数を入れます。</div>';
  D.strings.forEach(function(s){var isLow=s.qty<=s.min;
   h+='<div class="card'+(isLow?' low':'')+'" data-id="'+s.id+'"><h3>'+esc(s.maker||"")+' '+esc(s.name||"")+' <span class="sp" style="flex:1"></span>'+(isLow?'<span class="badge">補充</span>':'<span class="badge ok">OK</span>')+'</h3>'+
-  '<div class="meta"><span class="chip">'+esc(s.type)+'</span>'+(s.gauge?'<span class="chip">'+esc(s.gauge)+'</span>':'')+'<span class="chip">'+esc(s.min)+esc(s.unit)+'以下で補充</span></div>'+
+  '<div class="meta"><span class="chip">'+esc(s.type)+'</span>'+(s.kind?'<span class="chip">'+esc(s.kind)+'</span>':'')+(s.gauge?'<span class="chip">'+esc(s.gauge)+'</span>':'')+(s.n?'<span class="chip">'+esc(s.n)+'本</span>':'')+'<span class="chip">'+esc(s.min)+esc(s.unit)+'以下で補充</span></div>'+
   '<div class="st-row"><button type="button" class="pm" data-m="-1" aria-label="1つ減らす">−</button><div class="qty" aria-live="polite">'+s.qty+'<small>'+esc(s.unit)+'</small></div><button type="button" class="pm" data-m="1" aria-label="1つ増やす">＋</button><span style="flex:1"></span>'+
   '<button type="button" class="btn" data-use>交換した</button><button type="button" class="ic" data-ed aria-label="編集">✎</button></div>'+
   (s.log&&s.log.length?'<ul class="hist">'+s.log.slice(0,5).map(function(g){return'<li>'+esc(g)+'</li>'}).join("")+'</ul>':'')+
@@ -381,13 +385,43 @@ function useStr(s){
  '<label class="f"><span>どのギターに張った？（任意）</span><input id="eG" maxlength="40" placeholder="例：ストラト" list="gList"><datalist id="gList">'+gs.map(function(g){return'<option value="'+esc(g)+'">'}).join("")+'</datalist></label>'+
  '<div class="acts"><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">交換した（−1）</button></div>';
  sheet("弦を交換した",h,function(el,close){$("#eNo",el).onclick=close;$("#eOk",el).onclick=function(){var g=$("#eG",el).value.trim()||"ギター";s.qty-=1;addLog(s,"交換："+g+"（残り"+s.qty+s.unit+"）");save();close();render();toast(s.qty<=s.min?"残り"+s.qty+s.unit+"。補充しましょう":"記録しました")}})}
+/* ---- 弦のリスト（カテゴリ→メーカー→弦） ---- */
+function allStrCat(){return STR_CAT.concat(D.strCat.map(function(x){return x.concat(["u"])}))}
+function instOf(t){return STR_INST.indexOf(t)>=0?t:"その他"}
+function pickStrCat(cb){var L=allStrCat(),cats=STR_INST.concat(L.some(function(x){return STR_INST.indexOf(x[1])<0})?["その他"]:[]);
+ var o=cats.map(function(c){var n=L.filter(function(x){return instOf(x[1])===c}).length;return{v:c,ic:{"エレキギター":"🎸","アコースティックギター":"🪕","クラシックギター":"🎼","ベース":"🎵","その他":"📦"}[c],l:c,s:n+"件"}});
+ o.push({v:"\u0001",ic:"＋",l:"リストに自分で追加する",s:"載っていない弦を登録"});if(D.strCat.length)o.push({v:"\u0002",ic:"⚙️",l:"自分で追加したものを整理",s:D.strCat.length+"件"});
+ choose("① 楽器を選ぶ",o,null,function(c){if(c==="\u0001"){addStrCat(null,function(){pickStrCat(cb)});return}if(c==="\u0002"){manageStrCat(function(){pickStrCat(cb)});return}
+  var LL=L.filter(function(x){return instOf(x[1])===c}),mks=[];LL.forEach(function(x){if(mks.indexOf(x[0])<0)mks.push(x[0])});mks.sort(function(a,b){return a.localeCompare(b)});
+  var o2=mks.map(function(m){return{v:m,ic:"🏷",l:m,s:LL.filter(function(x){return x[0]===m}).length+"件"}});o2.push({v:"\u0001",ic:"＋",l:"この楽器の弦を自分で追加",s:c});
+  choose("② メーカーを選ぶ（"+c+"）",o2,null,function(m){if(m==="\u0001"){addStrCat(c,function(){pickStrCat(cb)});return}
+   var items=LL.filter(function(x){return x[0]===m});
+   var o3=items.map(function(x,i){return{v:i,ic:x[6]==="u"?"✏️":"🎸",l:x[2]+"（"+x[4]+"）",s:[x[3],x[5]?x[5]+"本":"",x[6]==="u"?"自分で追加":""].filter(Boolean).join("・")}});
+   choose("③ 弦を選ぶ（"+m+"）",o3,null,function(i){cb(items[i])})})})}
+function addStrCat(inst,done){var t=inst&&inst!=="その他"?inst:"エレキギター";
+ sheet("リストに弦を追加",'<div class="row2"><label class="f"><span>メーカー</span><input id="aM" maxlength="40" placeholder="例：Ernie Ball"></label><div class="f"><span>楽器</span><button type="button" class="pick" id="aTy"></button></div></div>'+
+ '<label class="f"><span>弦の名前</span><input id="aN" maxlength="50" placeholder="例：Regular Slinky"></label>'+
+ '<div class="row2"><label class="f"><span>弦の種類（素材など）</span><input id="aK" maxlength="40" placeholder="例：ニッケルワウンド"></label><label class="f"><span>太さ（ゲージ）</span><input id="aG" maxlength="30" placeholder="例：10-46"></label></div>'+
+ '<label class="f"><span>本数（1セット）</span><input id="aC" type="number" inputmode="numeric" min="1" max="12" value="'+(t==="ベース"?4:6)+'"></label>'+
+ '<div class="acts"><span class="sp"></span><button type="button" class="btn" data-no>やめる</button><button type="button" class="add" data-ok>リストに追加</button></div>',function(el,close){
+ function sh(){$("#aTy",el).innerHTML='<span>'+esc(t)+'</span>'}sh();$("#aTy",el).onclick=function(){choose("楽器",STR_TYPES,t,function(v){t=v;sh()})};
+ $("[data-no]",el).onclick=close;
+ $("[data-ok]",el).onclick=function(){var mk=$("#aM",el).value.trim(),nm=$("#aN",el).value.trim();if(!mk||!nm){toast("メーカーと弦の名前を入れてください");return}
+  D.strCat.push([mk,t,nm,$("#aK",el).value.trim(),$("#aG",el).value.trim(),Math.max(0,Math.min(12,parseInt($("#aC",el).value,10)||0))||""]);save();close();toast("リストに追加しました");if(done)done()}})}
+function manageStrCat(done){sheet("自分で追加した弦",'<div id="scl"></div><div class="acts"><span class="sp"></span><button type="button" class="btn" data-no>閉じる</button></div>',function(el,close){
+ function draw(){var b=$("#scl",el);b.innerHTML=D.strCat.length?D.strCat.map(function(x,i){return '<div class="mcrow"><span style="flex:1;min-width:0"><b>'+esc(x[0])+' '+esc(x[2])+'</b><br><small class="meta">'+esc([x[1],x[3],x[4],x[5]?x[5]+"本":""].filter(Boolean).join("・"))+'</small></span><button type="button" class="ic" data-del="'+i+'" aria-label="削除">🗑</button></div>'}).join(""):'<div class="empty">ありません</div>';
+  $$("[data-del]",b).forEach(function(x){x.onclick=function(){var i=+x.dataset.del;confirmBox("「"+D.strCat[i][2]+"」をリストから消しますか？（登録済みの在庫は消えません）","消す",function(){D.strCat.splice(i,1);save();draw()})}})}
+ draw();$("[data-no]",el).onclick=function(){close();if(done)done()}})}
 function editStr(s){
- var isNew=!s;s=s||{id:uid(),maker:"",name:"",gauge:"",type:"エレキギター",unit:"セット",qty:1,min:1,note:"",log:[]};
+ var isNew=!s;s=s||{id:uid(),maker:"",name:"",gauge:"",kind:"",n:6,type:"エレキギター",unit:"セット",qty:1,min:1,note:"",log:[]};
  var type=s.type,unit=s.unit;
- var h='<div class="row2"><label class="f"><span>メーカー</span><input id="eM" maxlength="40" value="'+esc(s.maker)+'" placeholder="例：Ernie Ball"></label>'+
+ var h='<div class="acts" style="margin:0 0 12px"><button type="button" class="add" id="eCat" style="flex:1">📚 リストから選ぶ（メーカー・太さ入り）</button></div><div class="row2"><label class="f"><span>メーカー</span><input id="eM" maxlength="40" value="'+esc(s.maker)+'" placeholder="例：Ernie Ball"></label>'+
  '<label class="f"><span>商品名</span><input id="eNm" maxlength="40" value="'+esc(s.name)+'" placeholder="例：Regular Slinky"></label></div>'+
  '<div class="row2"><label class="f"><span>ゲージ</span><input id="eGa" maxlength="20" value="'+esc(s.gauge)+'" placeholder="例：10-46"></label>'+
- '<div class="f"><span>種類</span><button type="button" class="pick" id="eTy"></button></div></div>'+
+ '<div class="f"><span>楽器</span><button type="button" class="pick" id="eTy"></button></div></div>'+
+ '<div class="row2"><label class="f"><span>弦の種類（素材など）</span><input id="eKd" maxlength="40" value="'+esc(s.kind||"")+'" placeholder="例：ニッケルワウンド"></label>'+
+ '<label class="f"><span>本数（1セット）</span><input id="eNn" type="number" inputmode="numeric" min="1" max="12" value="'+(s.n||"")+'" placeholder="6"></label></div>'+
+ '<label style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-weight:700"><input type="checkbox" id="eAddCat" style="width:22px;height:22px"> 📚 この弦をリストにも追加する</label>'+
  '<div class="row2"><div class="f"><span>数え方</span><button type="button" class="pick" id="eUn"></button></div>'+
  '<label class="f"><span>いまの在庫</span><input id="eQ" type="number" inputmode="numeric" min="0" max="999" value="'+s.qty+'"></label></div>'+
  '<label class="f"><span>この数以下になったら「補充」と表示</span><input id="eMin" type="number" inputmode="numeric" min="0" max="99" value="'+s.min+'"></label>'+
@@ -395,13 +429,15 @@ function editStr(s){
  '<div class="acts">'+(isNew?'':'<button type="button" class="btn danger" id="eDel">削除</button>')+'<span class="sp"></span><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">保存</button></div>';
  sheet(isNew?"弦を登録":"弦を編集",h,function(el,close){
   function show(){$("#eTy",el).innerHTML='<span>'+esc(type)+'</span>';$("#eUn",el).innerHTML='<span>'+esc(unit)+'</span>'}show();
-  $("#eTy",el).onclick=function(){choose("弦の種類",STR_TYPES,type,function(v){type=v;show()})};
+  $("#eTy",el).onclick=function(){choose("楽器",STR_TYPES,type,function(v){type=v;show()})};
+  $("#eCat",el).onclick=function(){pickStrCat(function(x){$("#eM",el).value=x[0];$("#eNm",el).value=x[2];$("#eKd",el).value=x[3];$("#eGa",el).value=x[4];$("#eNn",el).value=x[5];type=STR_TYPES.indexOf(x[1])>=0?x[1]:type;show();$("#eAddCat",el).checked=false;toast("入れました。在庫の数を確かめて保存してください")})};
   $("#eUn",el).onclick=function(){choose("数え方",[{v:"セット",l:"セット",s:"6本（4本）1組で数える"},{v:"本",l:"本",s:"バラ弦を1本ずつ数える"}],unit,function(v){unit=v;show()})};
   $("#eNo",el).onclick=close;
   $("#eOk",el).onclick=function(){var mk=$("#eM",el).value.trim(),nm=$("#eNm",el).value.trim();if(!mk&&!nm){toast("メーカーか商品名を入れてください");return}
    var qn=Math.max(0,Math.min(999,parseInt($("#eQ",el).value,10)||0)),mn=Math.max(0,Math.min(99,parseInt($("#eMin",el).value,10)||0));
    if(!isNew&&qn!==s.qty)addLog(s,"在庫を"+qn+unit+"に修正");
-   s.maker=mk;s.name=nm;s.gauge=$("#eGa",el).value.trim();s.type=type;s.unit=unit;s.qty=qn;s.min=mn;s.note=$("#eNt",el).value.trim();
+   s.maker=mk;s.name=nm;s.gauge=$("#eGa",el).value.trim();s.type=type;s.kind=$("#eKd",el).value.trim();s.n=Math.max(0,Math.min(12,parseInt($("#eNn",el).value,10)||0))||"";
+   if($("#eAddCat",el).checked){var it=[mk||"（メーカー不明）",type,nm||"（名前なし）",s.kind,s.gauge,s.n||""];if(!allStrCat().some(function(x){return x.slice(0,6).join("|")===it.join("|")}))D.strCat.push(it)}s.unit=unit;s.qty=qn;s.min=mn;s.note=$("#eNt",el).value.trim();
    if(isNew){addLog(s,"登録（"+qn+unit+"）");D.strings.push(s)}save();close();render();toast("保存しました")};
   var d=$("#eDel",el);if(d)d.onclick=function(){confirmBox("この弦を削除しますか？記録も消えます。","削除",function(){D.strings=D.strings.filter(function(x){return x.id!==s.id});save();close();render();toast("削除しました")})}})}
 
@@ -470,14 +506,14 @@ $("#bkBtn").onclick=function(){
  '<button type="button" class="opt" id="bLoad"><i>📂</i><span>バックアップから読み込む<small>いまの記録は、ファイルの内容に置き換わります</small></span></button><input type="file" id="bFile" accept="application/json,.json" hidden>',function(el,close){
   $("#bAllS",el).onclick=function(){if(window.OUTBackup)OUTBackup.save();else toast("読み込み中です。少し待ってからもう一度")};$("#bAllL",el).onclick=function(){if(window.OUTBackup)OUTBackup.load();else toast("読み込み中です。少し待ってからもう一度")};
   $("#bSave",el).onclick=function(){if(!n){toast("記録がまだありません");return}
-   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,mcats:D.mcats,links:D.links,strings:D.strings,hx:D.hx}},null,1);
+   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,mcats:D.mcats,links:D.links,strings:D.strings,strCat:D.strCat,hx:D.hx}},null,1);
    var name="oUTの覚書_"+today().replace(/\//g,"-")+".json";
    try{var file=new File([data],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(function(){});return}}catch(e){}
    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)};
   $("#bLoad",el).onclick=function(){$("#bFile",el).click()};
   $("#bFile",el).onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);var d=j.data||j;
     if(!Array.isArray(d.memos)&&!Array.isArray(d.links)&&!Array.isArray(d.strings)&&!Array.isArray(d.hx))throw 0;
-    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];if(Array.isArray(d.mcats))D.mcats=d.mcats;D.links=d.links||[];D.strings=d.strings||[];D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
+    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];if(Array.isArray(d.mcats))D.mcats=d.mcats;D.links=d.links||[];D.strings=d.strings||[];if(Array.isArray(d.strCat))D.strCat=d.strCat;D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
    catch(_){toast("このファイルは読み込めません")}};r.readAsText(f)}})};
 
 /* ---- あらかじめ入れておく覚書（一度だけ追加。消しても再追加しない） ---- */
