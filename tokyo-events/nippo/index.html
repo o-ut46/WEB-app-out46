@@ -1051,10 +1051,11 @@ No列が数字の行は「ride」、○回なら「deadhead」、○出なら「
  "sales_inc":"売上合計の税込の金額（『税込』『営収合計』『売上合計』などの欄）。無ければnull",
  "sales_ex":"売上合計の税抜の金額（『税抜』『本体』などの欄）。無ければnull",
  "distance":"その日の走行距離 km（上部の指数表の『走行km』『総走行』などの差引。営業kmや実車kmではありません）。無ければnull",
- "rows":[{"type":"ride|break|deadhead|out|in","no":数値またはnull,"on":"HH:MM","off":"HH:MM","pickup":迎の列に1があればtrue,"from":"乗車地","to":"降車地","via":"経由地。空欄なら空文字","km":数値,"fare":合計金額の数値}]}
+ "rows":[{"type":"ride|break|deadhead|out|in","no":数値またはnull,"on":"HH:MM","off":"HH:MM","pickup":迎の列に1があればtrue,"from":"乗車地","to":"降車地","via":"経由地。空欄なら空文字","km":数値,"fare":合計金額の数値,"note":"いちばん右の備考の欄の文字。空欄なら空文字","cancel":備考の欄に『キャンセル』とあればtrue}]}
 
 注意:
 - fare は「合計金額」の列です（現収・未収ではありません）。deadhead/out/in の fare は null。
+- いちばん右の備考の欄に「キャンセル」と書かれた行は、仕事がなかった行です。その行も ride として入れ、"cancel":true にしてください。
 - ride の行は1行も飛ばさず、重なり部分の同じ行は1回だけにしてください。ride の fare を全部足すと、ふつうは営業収入総額と同じになります。
 - 時刻はHH:MMの24時間表記。数字や地名は見えるとおりに書き、読めない値は推測せずnull。
 - 売上の税込・税抜は、日報に印字されている数値だけを入れてください（自分で計算しない）。
@@ -1107,12 +1108,12 @@ async function saveResult(res){
   const fd=readDateGet();   // 日付を指定して読み込むとき
   if(fd){ if(d.date&&d.returnDate&&d.date!==fd){ const k=Math.round((new Date(d.returnDate)-new Date(d.date))/864e5); d.returnDate=addDays(fd,k); } d.date=fd; }
   if(!d.date) throw {code:"no_date"};
-  if(!d.rides.length) throw {code:"no_rows"};
+  if(!d.rides.length&&!(d.cancels||[]).length) throw {code:"no_rows"};
   const old = reports[d.date];
   const final = old ? mergeInto(old, d) : d;
   delete final._orig;
   await saveReport(final); autoBackupSoon(); nippoSyncSoon(); try{ tkMatchAll(); }catch(e){}
-  return {date:d.date, rides:d.rides.length, merged:!!old, diff:totalDiff(reports[d.date]||final)};
+  return {date:d.date, rides:d.rides.length, cancels:(d.cancels||[]).length, merged:!!old, diff:totalDiff(reports[d.date]||final)};
 }
 /* 日報の営業収入総額と、読み取った明細の合計の差（合っていれば0、総額が読めていなければnull） */
 function totalDiff(r){ if(!r) return null; const t=r.printedTotal||r.salesInc; if(!t) return null; const s=(r.rides||[]).reduce((a,x)=>a+(+x.fare||0),0); return s-t; }
@@ -1162,7 +1163,7 @@ async function runQueue(ids){
       if(ocr) q.raw=res._raw||"";
       const r = await saveResult(res);
       removeItem(q.id); ok++;   // 成功した写真だけ削除
-      toast(`${md(r.date)}に${r.rides}件反映${r.merged?"（既存の日報にまとめました）":""}${r.diff?`。⚠ 営業収入総額と明細の合計が${yen(Math.abs(r.diff))}円違います（集計一覧の 📋 で確かめてください）`:""}${ocr?"。アプリの中の読み取りは読み違いがあるので、集計一覧の日付を開いて確かめてください":""}`);
+      toast(`${md(r.date)}に${r.rides}件反映${r.cancels?`（キャンセル${r.cancels}件は集計に入れません）`:""}${r.merged?"（既存の日報にまとめました）":""}${r.diff?`。⚠ 営業収入総額と明細の合計が${yen(Math.abs(r.diff))}円違います（集計一覧の 📋 で確かめてください）`:""}${ocr?"。アプリの中の読み取りは読み違いがあるので、集計一覧の日付を開いて確かめてください":""}`);
       if(!$("#v-list").hidden) renderList();
       geocode(addrsOf(reports[r.date])).catch(()=>{});
     }catch(e){
@@ -1261,7 +1262,7 @@ function ocrParse(text){
     if(parts.length<2){ const w=placeTxt.split(/\s+/).filter(Boolean); if(w.length>=2){ const h=Math.ceil(w.length/2); parts=[w.slice(0,h).join(""), w.slice(h).join("")]; } }
     const fixW=t=>{ t=String(t||"").replace(/^[^\p{L}]+|[^\p{L}\d]+$/gu,""); const m=t.match(/^(.{2,3})区/); if(m && !WARD_NAMES.includes(m[1]+"区")){ const c=WARD_NAMES.filter(w=>w.length===m[0].length && [...w].filter((ch,i)=>ch!==m[0][i]).length===1); if(c.length===1) t=c[0]+t.slice(m[0].length); } return t; };
     const from=fixW(parts[0]), to=fixW(parts[1]), via=fixW(parts.slice(2).join(""));
-    out.rows.push({type, no: noM&&type==="ride" ? +noM[1] : null, on, off, pickup, from, to, via, km, fare: type==="ride"?fare:null});
+    out.rows.push({type, no: noM&&type==="ride" ? +noM[1] : null, on, off, pickup, from, to, via, km, fare: type==="ride"?fare:null, cancel:/キャンセル|ｷｬﾝｾﾙ/.test(L)});
   }
   // 明細の番号が抜けた行には、前後から番号を振る
   let last=0; out.rows.forEach(r=>{ if(r.type!=="ride") return; if(r.no==null || r.no<=last || r.no>last+5) r.no=last+1; last=r.no; });
@@ -1300,7 +1301,9 @@ function mergePages(results){
       const t=String(row.type||"").toLowerCase();
       if(t==="ride"){
         const no = row.no!=null && row.no!=="" ? parseInt(row.no) : null;
-        addRide(d.rides, {no, on:normTime(row.on), off:normTime(row.off), pickup:!!row.pickup && row.pickup!=="0",
+        // 備考に「キャンセル」とある行は仕事がなかったので、集計に入れない（キャンセルの一覧に分けて残す）
+        const cx=row.cancel===true||row.cancel==="true"||/キャンセル|ｷｬﾝｾﾙ/.test(String(row.note||""));
+        addRide(cx?(d.cancels=d.cancels||[]):d.rides, {no, on:normTime(row.on), off:normTime(row.off), pickup:!!row.pickup && row.pickup!=="0",
           from:row.from||"", to:row.to||"", via:row.via||"",
           km: row.km==null||row.km===""?null:Number(String(row.km).replace(/[^\d.]/g,"")),
           fare: row.fare==null||row.fare===""?null:Number(String(row.fare).replace(/[^\d]/g,""))});
@@ -1519,6 +1522,8 @@ function mergeInto(old, d){
   const m=JSON.parse(JSON.stringify(old));
   for(const k of ["departTime","returnDate","returnTime","printedCount","printedTotal","driver","salesInc","salesEx","distKm"]) if(m[k]==null||m[k]==="") m[k]=d[k];
   for(const r of d.rides) addRide(m.rides, r);
+  for(const r of (d.cancels||[])) addRide(m.cancels=m.cancels||[], r);
+  if((m.cancels||[]).length) m.rides=m.rides.filter(x=>!m.cancels.some(c=>sameRide(c,x)));   // キャンセルと分かった行は集計から外す
   for(const b of d.breaks) addBreak(m.breaks, b);
   dedupeReport(m); m._orig=d._orig; sortDraft(m); return m;
 }
@@ -2413,12 +2418,13 @@ const dsV=v=>v==null||v===""?"—":String(v);
 function dataSheet(dt){
   if(dt!==undefined){ if(!reports[dt]) return; dsDt=dt; dsW=JSON.parse(JSON.stringify(reports[dt])); dsW.rides=dsW.rides||[]; dsW.breaks=dsW.breaks||[]; dsDirty=false; }
   if(!dsW) return; const W=dsW;
-  const known=new Set([...DS_HEAD.map(x=>x[0]),"rides","breaks","updatedAt","_orig","printedCount"]);
+  const known=new Set([...DS_HEAD.map(x=>x[0]),"rides","breaks","cancels","updatedAt","_orig","printedCount"]);
   const other=Object.keys(W).filter(k=>!known.has(k)&&(W[k]==null||typeof W[k]!=="object"));
   const row=(id,lb,v)=>`<button class="btn sub block dsr" data-ds="${id}" style="text-align:left;margin-top:4px;padding:7px 10px"><span class="muted" style="font-size:calc(11px*var(--fs,1))">${esc(lb)}</span><br>${esc(v)}</button>`;
   const html=`<div class="muted" style="line-height:1.6;margin-bottom:6px">写真から読み取って取り込んだ中身です。押すと1つずつ直せます。直したら下の「保存する」を押してください。${(x=>x?`<br><b style="color:#b45309">⚠ 営業収入総額 ${yen(W.printedTotal||W.salesInc)}円に対して、明細の合計は ${yen((W.rides||[]).reduce((a,y)=>a+(+y.fare||0),0))}円です（${yen(Math.abs(x))}円${x>0?"多い":"少ない"}）</b>`:W.printedTotal||W.salesInc?`<br>✓ 営業収入総額と明細の合計は合っています`:"")(totalDiff(W))}${dsDirty?`<br><b style="color:#c0392b">まだ保存していない直しがあります</b>`:""}</div>
     ${foldHtml("ds-head","基本の項目",DS_HEAD.map(([k,lb])=>row("h:"+k,lb,dsV(W[k]))).join("")+other.map(k=>row("o:"+k,k,dsV(W[k]))).join(""),false)}
     ${foldHtml("ds-ride",`乗車（${W.rides.length}件）`,W.rides.map((x,i)=>row("r:"+i,`${i+1}件目${x.no!=null?`（No.${x.no}）`:""}・${x.pickup?"迎車":"一般"}`,`${dsV(x.on)}→${dsV(x.off)}　${dsV(x.from)} → ${dsV(x.to)}${x.via?`（経由 ${x.via}）`:""}　${x.km!=null?x.km+"km":"—"}・${x.fare!=null?yen(x.fare)+"円":"—"}`)).join("")+`<button class="btn sub block" data-ds="r:new" style="margin-top:6px">＋ 乗車を足す</button>`,false)}
+    ${foldHtml("ds-cx",`キャンセル（${(W.cancels||[]).length}件・集計に入れません）`,(W.cancels||[]).map((x,i)=>row("c:"+i,`${i+1}件目${x.no!=null?`（No.${x.no}）`:""}・キャンセル`,`${dsV(x.on)}→${dsV(x.off)}　${dsV(x.from)} → ${dsV(x.to)}　${x.fare!=null?yen(x.fare)+"円":"—"}`)).join("")||`<div class="muted">ありません。備考に「キャンセル」と書かれた行は、ここに入ります。</div>`,false)}
     ${W.breaks.length?"":"<!-- 休憩は読み取りません -->"}${foldHtml("ds-brk",`休憩（${W.breaks.length}件・読み取りはしません。入れるときは手で足します）`,W.breaks.map((x,i)=>row("b:"+i,`${i+1}件目`,`${dsV(x.start)}〜${dsV(x.end)}　${dsV(x.place)}`)).join("")+`<button class="btn sub block" data-ds="b:new" style="margin-top:6px">＋ 休憩を足す</button>`,false)}`;
   openSheet(`📋 ${md(dsDt)}(${WD[wday(dsDt)]}) の取り込んだデータ`,html,[
     {label:dsDirty?"保存する":"保存する（直したところはありません）",cls:dsDirty?"":"sub",keep:!dsDirty,fn:()=>{ if(dsDirty) dsSave(); }},
@@ -2428,6 +2434,7 @@ function dataSheet(dt){
     if(t==="h"){ const f=DS_HEAD.find(x=>x[0]===i); dsField(f[1],W[i],f[2],v=>{ W[i]=v; }); }
     else if(t==="o") dsField(i,W[i],typeof W[i]==="number"?"num":"text",v=>{ W[i]=v; });
     else if(t==="r"){ if(i==="new"){ W.rides.push({no:(W.rides.length?Math.max(0,...W.rides.map(x=>+x.no||0))+1:1),on:"",off:"",from:"",to:"",via:"",km:null,fare:null,pickup:false}); dsDirty=true; dsRide(W.rides.length-1); } else dsRide(+i); }
+    else if(t==="c") dsCx(+i);
     else if(t==="b"){ if(i==="new"){ W.breaks.push({start:"",end:"",place:""}); dsDirty=true; dsBrk(W.breaks.length-1); } else dsBrk(+i); } }); }
 // 1つの項目を直す（ポップアップ）
 function dsField(lb,cur,type,set,back){ back=back||(()=>dataSheet()); let val=cur==null?"":String(cur);
@@ -2446,7 +2453,13 @@ function dsRide(i){ const W=dsW, x=W.rides[i]; if(!x) return dataSheet(); const 
   openSheet(`乗車 ${i+1}件目`,`<div class="muted">押すと直せます。</div>`,[
     ...DS_RIDE.map(([k,lb,t])=>({label:`${lb}：${dsV(x[k])}`,cls:"sub wide",fn:()=>setTimeout(()=>dsField(lb,x[k],t,v=>{ x[k]=v; },back),60)})),
     {label:`迎車／一般：${x.pickup?"迎車":"一般"}（押すと切りかえ）`,cls:"sub wide",keep:true,fn:()=>{ x.pickup=!x.pickup; dsDirty=true; dsRide(i); }},
+    {label:"キャンセル（仕事なし・集計に入れない）にする",cls:"sub wide",fn:()=>{ (W.cancels=W.cancels||[]).push(W.rides.splice(i,1)[0]); dsDirty=true; setTimeout(()=>dataSheet(),60); }},
     {label:"この乗車を消す",cls:"danger wide",fn:()=>{ W.rides.splice(i,1); dsDirty=true; setTimeout(()=>dataSheet(),60); }},
+    {label:"一覧にもどる",cls:"ghost",fn:()=>setTimeout(()=>dataSheet(),60)}]); }
+function dsCx(i){ const W=dsW, x=(W.cancels||[])[i]; if(!x) return dataSheet();
+  openSheet(`キャンセル ${i+1}件目`,`<div class="muted" style="line-height:1.6">備考に「キャンセル」とあった行です。仕事がなかったので集計に入れていません。<br>${esc(`${dsV(x.on)}→${dsV(x.off)}　${dsV(x.from)} → ${dsV(x.to)}　${x.fare!=null?yen(x.fare)+"円":"—"}`)}</div>`,[
+    {label:"乗車にもどす（集計に入れる）",cls:"sub wide",fn:()=>{ W.rides.push(W.cancels.splice(i,1)[0]); try{ sortDraft(W); }catch(e){} dsDirty=true; setTimeout(()=>dataSheet(),60); }},
+    {label:"この行を消す",cls:"danger wide",fn:()=>{ W.cancels.splice(i,1); dsDirty=true; setTimeout(()=>dataSheet(),60); }},
     {label:"一覧にもどる",cls:"ghost",fn:()=>setTimeout(()=>dataSheet(),60)}]); }
 function dsBrk(i){ const W=dsW, x=W.breaks[i]; if(!x) return dataSheet(); const back=()=>dsBrk(i);
   openSheet(`休憩 ${i+1}件目`,`<div class="muted">押すと直せます。</div>`,[
