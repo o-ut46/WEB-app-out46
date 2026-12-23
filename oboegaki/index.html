@@ -157,7 +157,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.4.8<span>2026.12.23</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.4.9<span>2026.12.23</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -166,6 +166,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.4.9（2026.12.23）弦の登録画面で、メーカー・弦の名前・種類・太さ・本数をそれぞれリストから選べるように。リストの中の「✏️ 自分で入力」で書いた値はリストに残り、あとで消せます</li>
     <li>Ver.4.8（2026.12.23）弦の在庫に「📚 リストから選ぶ」を追加。楽器→メーカー→弦の順に選ぶと、弦の名前・種類・太さ・本数が入ります（各メーカーの公式サイトと販売店の仕様表で確認した102種類）。リストは自分で追加・整理できます</li>
     <li>Ver.4.7（2026.12.23）メモに「カテゴリ分け」「🎤 音声入力」「📤 1件ずつ書き出し（.txt）」を追加。カテゴリもバックアップ（全アプリまとめて保存を含む）に入ります</li>
     <li>Ver.4.6（2026.12.18）「バックアップと読み込み」と「🔀 アプリ」に、全アプリのデータをまとめて保存・読み込みする機能を追加</li>
@@ -412,31 +413,60 @@ function manageStrCat(done){sheet("自分で追加した弦",'<div id="scl"></di
  function draw(){var b=$("#scl",el);b.innerHTML=D.strCat.length?D.strCat.map(function(x,i){return '<div class="mcrow"><span style="flex:1;min-width:0"><b>'+esc(x[0])+' '+esc(x[2])+'</b><br><small class="meta">'+esc([x[1],x[3],x[4],x[5]?x[5]+"本":""].filter(Boolean).join("・"))+'</small></span><button type="button" class="ic" data-del="'+i+'" aria-label="削除">🗑</button></div>'}).join(""):'<div class="empty">ありません</div>';
   $$("[data-del]",b).forEach(function(x){x.onclick=function(){var i=+x.dataset.del;confirmBox("「"+D.strCat[i][2]+"」をリストから消しますか？（登録済みの在庫は消えません）","消す",function(){D.strCat.splice(i,1);save();draw()})}})}
  draw();$("[data-no]",el).onclick=function(){close();if(done)done()}})}
+/* ---- 弦の項目をリストから選ぶ（リストの中に「自分で入力」。自分で入れた値はリストに残り、あとで消せる） ---- */
+var SF={maker:"メーカー",name:"弦の名前",kind:"弦の種類（素材など）",gauge:"太さ（ゲージ）",n:"本数（1セット）"};
+function strOpts(f){D.strOpt=D.strOpt||{};return D.strOpt[f]=D.strOpt[f]||[]}
+function pickStrField(f,cur,ctx,cb){var L=allStrCat(),seen={},o=[];
+ function push(v,ic,sub,data){v=String(v);if(!v||seen[v])return;seen[v]=1;o.push({v:v,ic:ic,l:f==="n"?v+"本":v,s:sub||"",d:data})}
+ var match=function(x){return (!ctx.type||instOf(x[1])===instOf(ctx.type))&&(f==="maker"||!ctx.maker||x[0]===ctx.maker)};
+ if(f==="maker"){L.filter(match).map(function(x){return x[0]}).sort(function(a,b){return a.localeCompare(b)}).forEach(function(m){push(m,"🏷",L.filter(function(x){return x[0]===m&&match(x)}).length+"種類")});
+  L.map(function(x){return x[0]}).sort(function(a,b){return a.localeCompare(b)}).forEach(function(m){push(m,"🏷","ほかの楽器の弦")})}
+ else if(f==="name")L.filter(match).forEach(function(x){push(x[2],x[6]==="u"?"✏️":"🎸",[x[0],x[3],x[4],x[5]?x[5]+"本":""].filter(Boolean).join("・"),x)});
+ else if(f==="kind"||f==="gauge"){var k=f==="kind"?3:4;L.filter(match).forEach(function(x){push(x[k],"📏",ctx.maker?"":x[0])});L.filter(function(x){return !ctx.type||instOf(x[1])===instOf(ctx.type)}).forEach(function(x){push(x[k],"📏","")})}
+ else [4,5,6,7,8,12].forEach(function(n){push(n,"🔢","")});
+ var U=strOpts(f);U.forEach(function(v){push(v,"✏️","自分で入れた")});
+ o.push({v:"\u0001",ic:"✏️",l:"自分で入力（リストにないとき）",s:cur?"いまの値："+cur:""});
+ if(cur!==""&&cur!=null)o.push({v:"\u0002",ic:"🧹",l:"空にする",s:""});
+ if(U.length)o.push({v:"\u0003",ic:"🗑",l:"自分で入れた項目を消す",s:U.length+"件"});
+ choose(SF[f]+"を選ぶ",o,cur==null?null:String(cur),function(v){
+  if(v==="\u0001"){freeStrField(f,cur,cb);return}
+  if(v==="\u0002"){cb("");return}
+  if(v==="\u0003"){choose("消す項目を選ぶ",U.map(function(x,i){return{v:i,ic:"🗑",l:f==="n"?x+"本":x}}),null,function(i){U.splice(i,1);save();toast("消しました");pickStrField(f,cur,ctx,cb)});return}
+  var it=o.find(function(x){return x.v===v});cb(f==="n"?(parseInt(v,10)||""):v,it&&it.d)})}
+function freeStrField(f,cur,cb){var num=f==="n";
+ sheet(SF[f]+"を入力",'<label class="f"><span>'+esc(SF[f])+'</span><span class="vrow"><input id="fv" '+(num?'type="number" inputmode="numeric" min="1" max="12"':'maxlength="50"')+' value="'+esc(cur==null?"":cur)+'"><button type="button" class="ic mic" aria-label="音声で入力">🎤</button></span></label><p class="meta" style="margin:0 0 12px">入れた値は次からリストに出ます（いらなくなったらリストの「🗑 自分で入れた項目を消す」で消せます）。</p><div class="acts"><span class="sp"></span><button type="button" class="btn" data-no>やめる</button><button type="button" class="add" data-ok>決定</button></div>',function(el,close){
+ var i=$("#fv",el);setTimeout(function(){i.focus();try{i.select()}catch(e){}},60);$(".mic",el).onclick=function(e){e.preventDefault();voiceTo(i,this)};
+ $("[data-no]",el).onclick=function(){voiceStop();close()};
+ $("[data-ok]",el).onclick=function(){voiceStop();var v=i.value.trim();if(num)v=Math.max(0,Math.min(12,parseInt(v,10)||0))||"";if(v===""){toast("入力してください");return}
+  var U=strOpts(f),inCat=allStrCat().some(function(x){return String(x[{maker:0,name:2,kind:3,gauge:4,n:5}[f]])===String(v)});if(!inCat&&U.indexOf(v)<0){U.push(v);save()}close();cb(v)}})}
 function editStr(s){
  var isNew=!s;s=s||{id:uid(),maker:"",name:"",gauge:"",kind:"",n:6,type:"エレキギター",unit:"セット",qty:1,min:1,note:"",log:[]};
- var type=s.type,unit=s.unit;
- var h='<div class="acts" style="margin:0 0 12px"><button type="button" class="add" id="eCat" style="flex:1">📚 リストから選ぶ（メーカー・太さ入り）</button></div><div class="row2"><label class="f"><span>メーカー</span><input id="eM" maxlength="40" value="'+esc(s.maker)+'" placeholder="例：Ernie Ball"></label>'+
- '<label class="f"><span>商品名</span><input id="eNm" maxlength="40" value="'+esc(s.name)+'" placeholder="例：Regular Slinky"></label></div>'+
- '<div class="row2"><label class="f"><span>ゲージ</span><input id="eGa" maxlength="20" value="'+esc(s.gauge)+'" placeholder="例：10-46"></label>'+
- '<div class="f"><span>楽器</span><button type="button" class="pick" id="eTy"></button></div></div>'+
- '<div class="row2"><label class="f"><span>弦の種類（素材など）</span><input id="eKd" maxlength="40" value="'+esc(s.kind||"")+'" placeholder="例：ニッケルワウンド"></label>'+
- '<label class="f"><span>本数（1セット）</span><input id="eNn" type="number" inputmode="numeric" min="1" max="12" value="'+(s.n||"")+'" placeholder="6"></label></div>'+
+ var type=s.type,unit=s.unit,V={maker:s.maker||"",name:s.name||"",kind:s.kind||"",gauge:s.gauge||"",n:s.n||""};
+ var pk=function(f){return '<div class="f"><span>'+SF[f]+'</span><button type="button" class="pick" data-f="'+f+'"></button></div>'};
+ var h='<div class="acts" style="margin:0 0 12px"><button type="button" class="add" id="eCat" style="flex:1">📚 リストからまとめて選ぶ（楽器→メーカー→弦）</button></div>'+
+ '<div class="row2"><div class="f"><span>楽器</span><button type="button" class="pick" id="eTy"></button></div>'+pk("maker")+'</div>'+
+ pk("name")+'<div class="row2">'+pk("kind")+pk("gauge")+'</div><div class="row2">'+pk("n")+'<div class="f"><span>数え方</span><button type="button" class="pick" id="eUn"></button></div></div>'+
+ '<p class="meta" style="margin:-4px 0 10px">どの項目もタップでリストから選べます。リストにないときは、リストの中の「✏️ 自分で入力」で書けます。</p>'+
  '<label style="display:flex;gap:8px;align-items:center;margin:0 0 12px;font-weight:700"><input type="checkbox" id="eAddCat" style="width:22px;height:22px"> 📚 この弦をリストにも追加する</label>'+
- '<div class="row2"><div class="f"><span>数え方</span><button type="button" class="pick" id="eUn"></button></div>'+
- '<label class="f"><span>いまの在庫</span><input id="eQ" type="number" inputmode="numeric" min="0" max="999" value="'+s.qty+'"></label></div>'+
+ '<label class="f"><span>いまの在庫</span><input id="eQ" type="number" inputmode="numeric" min="0" max="999" value="'+s.qty+'"></label>'+
  '<label class="f"><span>この数以下になったら「補充」と表示</span><input id="eMin" type="number" inputmode="numeric" min="0" max="99" value="'+s.min+'"></label>'+
  '<label class="f"><span>メモ（任意）</span><input id="eNt" maxlength="120" value="'+esc(s.note)+'" placeholder="例：買う店、値段など"></label>'+
  '<div class="acts">'+(isNew?'':'<button type="button" class="btn danger" id="eDel">削除</button>')+'<span class="sp"></span><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">保存</button></div>';
  sheet(isNew?"弦を登録":"弦を編集",h,function(el,close){
-  function show(){$("#eTy",el).innerHTML='<span>'+esc(type)+'</span>';$("#eUn",el).innerHTML='<span>'+esc(unit)+'</span>'}show();
+  function show(){$("#eTy",el).innerHTML='<span>'+esc(type)+'</span><span>▾</span>';$("#eUn",el).innerHTML='<span>'+esc(unit)+'</span><span>▾</span>';
+   $$("[data-f]",el).forEach(function(b){var f=b.dataset.f,v=V[f];b.innerHTML='<span'+(v===""?' style="color:var(--muted)"':'')+'>'+esc(v===""?"選ぶ":(f==="n"?v+"本":v))+'</span><span>▾</span>'})}show();
   $("#eTy",el).onclick=function(){choose("楽器",STR_TYPES,type,function(v){type=v;show()})};
-  $("#eCat",el).onclick=function(){pickStrCat(function(x){$("#eM",el).value=x[0];$("#eNm",el).value=x[2];$("#eKd",el).value=x[3];$("#eGa",el).value=x[4];$("#eNn",el).value=x[5];type=STR_TYPES.indexOf(x[1])>=0?x[1]:type;show();$("#eAddCat",el).checked=false;toast("入れました。在庫の数を確かめて保存してください")})};
+  $$("[data-f]",el).forEach(function(b){b.onclick=function(){var f=b.dataset.f;pickStrField(f,V[f],{type:type,maker:V.maker},function(v,x){V[f]=v;
+   if(f==="name"&&x){V.maker=x[0];V.kind=x[3];V.gauge=x[4];V.n=x[5];if(STR_TYPES.indexOf(x[1])>=0)type=x[1];toast("メーカー・種類・太さ・本数も入れました")}
+   if(f==="maker"&&v!==s.maker&&V.name&&!allStrCat().some(function(x){return x[0]===v&&x[2]===V.name}))0;
+   show()})}});
+  $("#eCat",el).onclick=function(){pickStrCat(function(x){V.maker=x[0];V.name=x[2];V.kind=x[3];V.gauge=x[4];V.n=x[5];type=STR_TYPES.indexOf(x[1])>=0?x[1]:type;show();$("#eAddCat",el).checked=false;toast("入れました。在庫の数を確かめて保存してください")})};
   $("#eUn",el).onclick=function(){choose("数え方",[{v:"セット",l:"セット",s:"6本（4本）1組で数える"},{v:"本",l:"本",s:"バラ弦を1本ずつ数える"}],unit,function(v){unit=v;show()})};
   $("#eNo",el).onclick=close;
-  $("#eOk",el).onclick=function(){var mk=$("#eM",el).value.trim(),nm=$("#eNm",el).value.trim();if(!mk&&!nm){toast("メーカーか商品名を入れてください");return}
+  $("#eOk",el).onclick=function(){var mk=String(V.maker).trim(),nm=String(V.name).trim();if(!mk&&!nm){toast("メーカーか弦の名前を選んでください");return}
    var qn=Math.max(0,Math.min(999,parseInt($("#eQ",el).value,10)||0)),mn=Math.max(0,Math.min(99,parseInt($("#eMin",el).value,10)||0));
    if(!isNew&&qn!==s.qty)addLog(s,"在庫を"+qn+unit+"に修正");
-   s.maker=mk;s.name=nm;s.gauge=$("#eGa",el).value.trim();s.type=type;s.kind=$("#eKd",el).value.trim();s.n=Math.max(0,Math.min(12,parseInt($("#eNn",el).value,10)||0))||"";
+   s.maker=mk;s.name=nm;s.gauge=String(V.gauge);s.type=type;s.kind=String(V.kind);s.n=V.n===""?"":(parseInt(V.n,10)||"");
    if($("#eAddCat",el).checked){var it=[mk||"（メーカー不明）",type,nm||"（名前なし）",s.kind,s.gauge,s.n||""];if(!allStrCat().some(function(x){return x.slice(0,6).join("|")===it.join("|")}))D.strCat.push(it)}s.unit=unit;s.qty=qn;s.min=mn;s.note=$("#eNt",el).value.trim();
    if(isNew){addLog(s,"登録（"+qn+unit+"）");D.strings.push(s)}save();close();render();toast("保存しました")};
   var d=$("#eDel",el);if(d)d.onclick=function(){confirmBox("この弦を削除しますか？記録も消えます。","削除",function(){D.strings=D.strings.filter(function(x){return x.id!==s.id});save();close();render();toast("削除しました")})}})}
@@ -506,14 +536,14 @@ $("#bkBtn").onclick=function(){
  '<button type="button" class="opt" id="bLoad"><i>📂</i><span>バックアップから読み込む<small>いまの記録は、ファイルの内容に置き換わります</small></span></button><input type="file" id="bFile" accept="application/json,.json" hidden>',function(el,close){
   $("#bAllS",el).onclick=function(){if(window.OUTBackup)OUTBackup.save();else toast("読み込み中です。少し待ってからもう一度")};$("#bAllL",el).onclick=function(){if(window.OUTBackup)OUTBackup.load();else toast("読み込み中です。少し待ってからもう一度")};
   $("#bSave",el).onclick=function(){if(!n){toast("記録がまだありません");return}
-   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,mcats:D.mcats,links:D.links,strings:D.strings,strCat:D.strCat,hx:D.hx}},null,1);
+   var data=JSON.stringify({app:"oUTの覚書",ver:1,saved:new Date().toISOString(),data:{memos:D.memos,mcats:D.mcats,links:D.links,strings:D.strings,strCat:D.strCat,strOpt:D.strOpt||{},hx:D.hx}},null,1);
    var name="oUTの覚書_"+today().replace(/\//g,"-")+".json";
    try{var file=new File([data],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(function(){});return}}catch(e){}
    var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)};
   $("#bLoad",el).onclick=function(){$("#bFile",el).click()};
   $("#bFile",el).onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result);var d=j.data||j;
     if(!Array.isArray(d.memos)&&!Array.isArray(d.links)&&!Array.isArray(d.strings)&&!Array.isArray(d.hx))throw 0;
-    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];if(Array.isArray(d.mcats))D.mcats=d.mcats;D.links=d.links||[];D.strings=d.strings||[];if(Array.isArray(d.strCat))D.strCat=d.strCat;D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
+    confirmBox("いまの記録をファイルの内容に置き換えます。よろしいですか？","置き換える",function(){D.memos=d.memos||[];if(Array.isArray(d.mcats))D.mcats=d.mcats;D.links=d.links||[];D.strings=d.strings||[];if(Array.isArray(d.strCat))D.strCat=d.strCat;if(d.strOpt&&typeof d.strOpt==="object")D.strOpt=d.strOpt;D.hx=d.hx||[];save();close();render();toast("読み込みました")})}
    catch(_){toast("このファイルは読み込めません")}};r.readAsText(f)}})};
 
 /* ---- あらかじめ入れておく覚書（一度だけ追加。消しても再追加しない） ---- */
