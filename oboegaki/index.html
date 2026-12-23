@@ -118,6 +118,15 @@ main{padding:14px 0}
 .hxins{border:2px solid var(--bc,var(--line));border-radius:12px;padding:10px;margin-top:8px;background:var(--card)}
 .hxins-h{display:flex;align-items:center;gap:6px;margin-bottom:8px}.hxins-h .sp{flex:1}
 .hxsw{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;background:var(--paper);cursor:pointer}.hxsw.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.hxflow2 .hxflow{border-radius:12px 12px 0 0}.hxflow2 .hxflow.pb{border-radius:0 0 12px 12px;border-top:1px dashed #444}.hxflow .pl{flex:none;color:#fff;font-size:.75rem;background:#444;border-radius:4px;padding:2px 6px;margin-right:4px}.hxflow .io.sp2{color:#9cf}
+.hxb{position:relative}.hxb .fs{position:absolute;top:2px;right:3px;font-style:normal;font-size:.55rem;background:#fff;color:#222;border-radius:4px;padding:0 3px;font-weight:800}
+.hxsnap{display:flex;gap:6px;align-items:center}.hxsn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:6px;cursor:pointer}.hxsn b{font-size:1.1rem}.hxsn span{font-size:.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.hxsn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.hxsn.on span{color:inherit}
+.hxsec{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}.hxsec>b{display:block;margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;background:var(--paper);padding:10px 6px;font-weight:800;cursor:pointer;min-height:44px}.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.chk{display:flex;gap:8px;align-items:center;margin:4px 0 8px;font-weight:700}.chk input{width:22px;height:22px;flex:none}
+.snr{display:flex;gap:6px;margin:0 0 8px}.snr span{font-size:.78rem;font-weight:800;border-radius:6px;padding:3px 8px}.snr .y{background:var(--ok);color:#fff}.snr .n{background:var(--chip);color:var(--muted)}
+.ctlr{display:flex;gap:4px;align-items:center;margin:0 0 6px}.ctlr input{min-width:0;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 6px}.ctlr input[data-c=p]{flex:2}.ctlr input[data-c=min],.ctlr input[data-c=max]{width:56px;flex:none}.ctlr .pick{flex:2;min-height:40px;padding:6px 8px}
+.dt.fs th{width:90px;text-align:left}.dt.fs td{text-align:left}.dt.fs small{display:block;color:var(--muted)}.pb1{font-size:.65rem;background:#444;color:#fff;border-radius:3px;padding:0 3px;margin-right:3px}
 .hm-g{font-weight:800;font-size:.8rem;color:var(--muted);margin:10px 4px 4px}
 .blk{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;margin:0 0 8px}
 .blk-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}
@@ -169,7 +178,7 @@ footer details{margin-top:8px}
   <span class="sp"></span>
   <button class="hbtn fs" type="button" id="fsBtn" aria-haspopup="dialog" aria-label="文字の大きさ">Aa</button>
   <button class="hbtn" type="button" data-oapps aria-haspopup="dialog">🔀 アプリ</button>
-  <div class="ver" title="更新履歴は一番下">Ver.5.3<span>2026.12.24</span></div>
+  <div class="ver" title="更新履歴は一番下">Ver.5.4<span>2026.12.24</span></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
@@ -178,6 +187,7 @@ footer details{margin-top:8px}
   データはこの端末（このブラウザ）の中だけに保存されます。機種変更やデータ消去に備えて、ときどき「バックアップ」で保存してください。
   <p><button class="btn" type="button" id="bkBtn">💾 バックアップと読み込み</button></p>
   <details><summary>更新履歴</summary><ol reversed>
+    <li>Ver.5.4（2026.12.24）HXリストに取扱説明書の機能を追加：スナップショット1〜3ごとのON/OFF（Snapshot Bypass）、バイパス割り当て（FS1〜5・EXP・MIDI CC、Latching/Momentary、反転、Position/Wait/Behavior）、コントローラー割り当て（Min/Max）、パスA/B（パラレル・Splitの種類）、サブカテゴリー、Trails、IR番号、入力、テンポと保存先、割り当て一覧</li>
     <li>Ver.5.3（2026.12.24）HXリストの編集を、HX Editと同じ並び（IN→8ブロック→OUT）から選ぶ形に。ブロックをタップしてカテゴリー→モデル（元ネタつき・検索可）を選び、ON/OFF・並べ替え・設定メモができます</li>
     <li>Ver.5.2（2026.12.23）セットの中身の表を「本数」欄に変更（各弦を−／＋で増減）。セット数を入れて「＋ 追加」で各弦にまとめて足せます（保存とは別。弦の一覧の「＋ セットを追加」からも）</li>
     <li>Ver.5.1（2026.12.23）弦のセットの中身（1弦〜6弦がそれぞれ何ミリか）を表示。仕様表で確認できた87セット分。「🔹 1本ずつ数える」で、バラ弦を太さ別に在庫管理できます</li>
@@ -583,66 +593,123 @@ function rHx(v){
  var L=D.hx.filter(function(x){return !hxUse||x.use===hxUse}).sort(function(a,b){return slotKey(a.slot)-slotKey(b.slot)});
  if(!D.hx.length)h+='<div class="empty">まだ記録がありません。<br>「＋ 新しい音」で、名前・保存場所・ブロックの並びを記録します。</div>';
  L.forEach(function(x){h+='<div class="card tap" data-id="'+x.id+'"><h3>'+(x.slot?'<span class="slot">'+esc(x.slot)+'</span>':'<span class="slot" style="opacity:.5">未保存</span>')+' '+esc(x.name||"（名前なし）")+'</h3>'+
-  '<div class="meta">'+(x.use?'<span class="chip">'+esc(x.use)+'</span>':'')+(x.song?'<span class="chip">♪ '+esc(x.song)+'</span>':'')+'<span>'+stamp(x.up)+'</span></div>'+
-  (x.blocks&&x.blocks.length?'<div class="chain">'+x.blocks.map(function(k){return'<span style="border-color:'+hxCat(k.type).c+(k.off?';opacity:.5':'')+'">'+blkIc(k.type)+' '+esc(k.model||k.type)+(k.cab?' ＋ '+esc(k.cab):'')+(k.off?'（OFF）':'')+(k.set?'<em>'+esc(k.set)+'</em>':'')+'</span>'}).join('<i>→</i>')+'</div>':'')+
+  '<div class="meta">'+(x.use?'<span class="chip">'+esc(x.use)+'</span>':'')+(x.song?'<span class="chip">♪ '+esc(x.song)+'</span>':'')+(x.tempo?'<span class="chip">♩='+esc(x.tempo)+'</span>':'')+(x.snaps&&x.snaps.some(function(n){return n})?'<span class="chip">📸 '+x.snaps.map(function(n,i){return (i+1)+(n?":"+esc(n):"")}).join(" / ")+'</span>':'')+'<span>'+stamp(x.up)+'</span></div>'+
+  (x.blocks&&x.blocks.length?'<div class="chain">'+x.blocks.map(function(k){var off=Array.isArray(k.st)?!k.st[0]:k.off;return'<span style="border-color:'+hxCat(k.type).c+(off?';opacity:.5':'')+'">'+(k.path==="B"?'<b class="pb1">B</b>':'')+blkIc(k.type)+' '+esc(k.model||k.type)+(k.cab?' ＋ '+esc(k.cab):'')+(off?'（OFF）':'')+(k.fs?' ['+esc(k.fs)+']':'')+(k.set?'<em>'+esc(k.set)+'</em>':'')+'</span>'}).join('<i>→</i>')+'</div>':'')+
   (x.memo?'<div class="memo-body" style="background:none;margin-top:6px">'+esc(x.memo)+'</div>':'')+'</div>'});
  v.innerHTML=h;
  $("#hAdd").onclick=function(){editHx(null)};
  var f=$("#hF");if(f)f.onclick=function(){choose("表示する用途",[{v:"",l:"すべて"}].concat(uses.map(function(u){return{v:u,l:u}})),hxUse,function(u){hxUse=u;rHx(v)})};
  $$(".card[data-id]",v).forEach(function(c){c.onclick=function(){editHx(D.hx.find(function(x){return x.id===c.dataset.id}))}})}
 function slotKey(s){if(!s)return 9999;var m=s.match(/^(\d+)([ABC])$/);return m?(+m[1])*3+"ABC".indexOf(m[2]):9998}
+/* ---- HX Stomp：取扱説明書（オーナーズマニュアル Rev D／HX Edit 取扱説明書）の機能 ---- */
+var HX_SUB={"ドライブ（歪み）":["Mono","Stereo","Legacy"],"ダイナミクス（コンプ等）":["Mono","Stereo","Legacy"],"EQ":["Mono","Stereo","Legacy"],"モジュレーション":["Mono","Stereo","Legacy"],"ディレイ":["Mono","Stereo","Legacy"],"リバーブ":["Mono","Stereo","Legacy"],"ピッチ・シンセ":["Mono","Stereo","Legacy"],"フィルター":["Mono","Stereo","Legacy"],"ワウ":["Mono","Stereo","Legacy"],"ボリューム・パン":["Mono","Stereo"],
+ "アンプ＋キャブ":["Guitar","Bass","Guitar+Legacy","Bass+Legacy"],"アンプ":["Guitar","Bass"],"プリアンプ":["Guitar","Bass"],"キャブ":["Single","Dual","Legacy Single","Legacy Dual"],"IR":["Single（2048サンプル）","Dual（1024サンプル×2）"],"Send/Return":["Mono","Stereo"],"ルーパー":["1 Switch","Shuffling"]};
+var HX_SW=["","FS1","FS2","FS3","FS4","FS5","EXP 1","EXP 2","MIDI CC"];
+var HX_CTL=["EXP 1","EXP 2","FS1","FS2","FS3","FS4","FS5","MIDI CC","Snapshots"];
+var HX_TRAILS=["ディレイ","リバーブ","Send/Return"];
+function hxBlkNorm(k){if(!Array.isArray(k.st))k.st=[!k.off,!k.off,!k.off];if(k.sb===undefined)k.sb=true;k.path=k.path||"A";k.ctl=k.ctl||[];return k}
+function hxPre(x){x.snaps=x.snaps||["","",""];return x}
+function hxFsMap(blocks){var m={};blocks.forEach(function(k,i){if(k.fs){(m[k.fs]=m[k.fs]||[]).push((k.model||k.type)+(k.inv?"（反転）":""))}(k.ctl||[]).forEach(function(c){if(c.src&&c.src!=="Snapshots"){(m[c.src]=m[c.src]||[]).push((k.model||k.type)+"："+(c.p||"値")+(c.min!==""&&c.min!=null||c.max!==""&&c.max!=null?"（"+(c.min||"")+"〜"+(c.max||"")+"）":""))}})});return m}
 function editHx(x){
- var isNew=!x;x=x||{id:uid(),name:"",slot:"",use:"",song:"",blocks:[],memo:""};
- var slot=x.slot,use=x.use,blocks=JSON.parse(JSON.stringify(x.blocks||[]));
+ var isNew=!x;x=x||{id:uid(),name:"",slot:"",use:"",song:"",blocks:[],memo:""};hxPre(x);
+ var slot=x.slot,use=x.use,blocks=JSON.parse(JSON.stringify(x.blocks||[])).map(hxBlkNorm),snaps=(x.snaps||["","",""]).slice(),cur=0,
+  P={tempo:x.tempo||"",tsel:x.tsel||"",split:x.split||"Y",input:x.input||"Main L/R"};
  var h='<label class="f"><span>名前</span><input id="eNm" maxlength="40" value="'+esc(x.name)+'" placeholder="例：クランチ（カッティング用）"></label>'+
  '<div class="row2"><div class="f"><span>本体の保存場所</span><button type="button" class="pick" id="eSl"></button></div>'+
  '<div class="f"><span>用途</span><button type="button" class="pick" id="eUs"></button></div></div>'+
  '<label class="f"><span>使う曲（任意）</span><input id="eSg" maxlength="60" value="'+esc(x.song)+'" placeholder="例：〇〇のイントロ"></label>'+
- '<div class="f"><span>シグナルフロー（HX Editと同じく左から右へ、最大'+HX_MAX+'ブロック）</span><div class="hxflow" id="eFl"></div><div id="eIn"></div></div>'+
- '<label class="f"><span>メモ（フットスイッチの割り当て、スナップショットなど）</span><textarea id="eMe" placeholder="例：FS1＝ドライブ ON/OFF、FS2＝ディレイ">'+esc(x.memo)+'</textarea></label>'+
+ '<div class="f"><span>スナップショット（ブロックのON/OFFは選んだスナップショットに記録）</span><div class="hxsnap" id="eSn"></div></div>'+
+ '<div class="f"><span>シグナルフロー（左から右へ、最大'+HX_MAX+'ブロック。パスBを使うとパラレル）</span><div class="hxflow2" id="eFl"></div><div id="eIn"></div></div>'+
+ '<details class="detbox"><summary>⚙️ サウンド全体の設定（入力・パラレル・テンポ）</summary><div class="row2" style="margin-top:8px"><div class="f"><span>入力（Input）</span><button type="button" class="pick" id="pIn"></button></div><div class="f"><span>Splitの種類（パスB使用時）</span><button type="button" class="pick" id="pSp"></button></div></div>'+
+ '<div class="row2"><label class="f"><span>テンポ（BPM）</span><input id="pTe" type="number" inputmode="decimal" min="20" max="240" step="0.1" value="'+esc(P.tempo)+'" placeholder="例：120"></label><div class="f"><span>テンポの保存先</span><button type="button" class="pick" id="pTs"></button></div></div>'+
+ '<p class="meta" style="margin:0">タップテンポは40 BPM以上（手入力なら20 BPMまで）。保存先は スナップショットごと／メモリーごと／全体共通 から選びます。</p></details>'+
+ '<div class="f"><span>フットスイッチ・ペダルの割り当て（自動でまとめ）</span><div id="eFs"></div></div>'+
+ '<label class="f"><span>メモ</span><textarea id="eMe" placeholder="例：本番前にEXP 1の踏み込み量を確認">'+esc(x.memo)+'</textarea></label>'+
  '<div class="acts">'+(isNew?'':'<button type="button" class="btn danger" id="eDel">削除</button><button type="button" class="btn" id="eDup">複製</button>')+'<span class="sp"></span><button type="button" class="btn" id="eNo">やめる</button><button type="button" class="add" id="eOk">保存</button></div>';
  sheet(isNew?"新しい音を記録":"音を編集",h,function(el,close){
-  function show(){$("#eSl",el).innerHTML='<span>'+(slot?esc(slot):"未保存")+'</span>';$("#eUs",el).innerHTML='<span>'+(use?esc(use):"選ばない")+'</span>'}show();
+  function show(){$("#eSl",el).innerHTML='<span>'+(slot?esc(slot):"未保存")+'</span>';$("#eUs",el).innerHTML='<span>'+(use?esc(use):"選ばない")+'</span>';
+   $("#pIn",el).innerHTML='<span>'+esc(P.input)+'</span>';$("#pSp",el).innerHTML='<span>Split '+esc(P.split)+'</span>';$("#pTs",el).innerHTML='<span>'+esc(P.tsel||"選ばない")+'</span>'}show();
   $("#eSl",el).onclick=function(){var used={};D.hx.forEach(function(o){if(o.slot&&o.id!==x.id)used[o.slot]=o.name});
    choose("保存場所（バンク・A/B/C）",SLOTS.map(function(s){return{v:s.v,l:s.l+(used[s.v]?" ●":""),s:s.s}}),slot,function(v){if(v&&used[v])toast(v+" は「"+used[v]+"」で使っています");slot=v;show()},true)};
   $("#eUs",el).onclick=function(){choose("用途",[{v:"",l:"選ばない"}].concat(HX_USE.map(function(u){return{v:u,l:u}})),use,function(v){use=v;show()})};
+  $("#pIn",el).onclick=function(){choose("入力（Input）",[{v:"Main L/R",l:"Main L/R",s:"ギター・ベースはここ"},{v:"Return L/R",l:"Return L/R"},{v:"USB 5/6",l:"USB 5/6",s:"パソコンからの音（リアンプ）"}],P.input,function(v){P.input=v;show()})};
+  $("#pSp",el).onclick=function(){choose("Splitの種類",[{v:"Y",l:"Split Y",s:"両パスへ同じ信号を送り、各バランスを調整"},{v:"A/B",l:"Split A/B",s:"分配比を設定。ペダルでAとBをクロスフェード"},{v:"Crossover",l:"Split Crossover",s:"周波数で分ける。上がA、下がB"},{v:"Dynamic",l:"Split Dynamic",s:"音量で分ける"}],P.split,function(v){P.split=v;show();rb()})};
+  $("#pTs",el).onclick=function(){choose("テンポの保存先",[{v:"",l:"選ばない"},{v:"スナップショットごと",l:"スナップショットごと",s:"Per Snapshot"},{v:"メモリーごと",l:"メモリーごと",s:"Per Preset"},{v:"全体共通",l:"全体共通",s:"Global"}],P.tsel,function(v){P.tsel=v;show()})};
   var sel=-1;
-  function addBlock(pos){choose("ブロックを選ぶ（"+(pos+1)+"番目）",HX_CAT.map(function(c){return{v:c.t,ic:c.ic,l:c.t,s:c.en+(c.k.length?"・"+hxModels(c).length+"種類":"")}}),"",function(t){var c=hxCat(t),k={type:t,model:"",set:"",cab:"",off:false};
-    var fin=function(){blocks.splice(pos,0,k);sel=pos;rb()};
-    var items=hxModels(c);
+  function onNow(k){return k.sb?k.st[cur]:k.st[0]}
+  function setOn(k,v){if(k.sb)k.st[cur]=v;else k.st=[v,v,v]}
+  function drawSnap(){var w=$("#eSn",el);w.innerHTML=[0,1,2].map(function(i){return '<button type="button" class="hxsn'+(i===cur?' on':'')+'" data-s="'+i+'"><b>'+(i+1)+'</b><span>'+esc(snaps[i]||"スナップショット"+(i+1))+'</span></button>'}).join("")+'<button type="button" class="ic" id="eSnN" aria-label="スナップショットの名前">✎</button>';
+   $$("[data-s]",w).forEach(function(b){b.onclick=function(){cur=+b.dataset.s;drawSnap();rb()}});
+   $("#eSnN",w).onclick=function(){hxFree("スナップショット"+(cur+1)+"の名前",snaps[cur],function(v){snaps[cur]=v;drawSnap()},"例：イントロ／サビ／ソロ")}}
+  function addBlock(pos,path){choose("ブロックを選ぶ（"+(pos+1)+"番目）",HX_CAT.map(function(c){return{v:c.t,ic:c.ic,l:c.t,s:c.en+(c.k.length?"・"+hxModels(c).length+"種類":"")}}),"",function(t){var c=hxCat(t),k=hxBlkNorm({type:t,model:"",set:"",cab:"",path:path||"A"});
+    var fin=function(){blocks.splice(pos,0,k);sel=pos;rb()};var items=hxModels(c);
     if(!items.length){hxFree(c.t+"のモデル","",function(v){k.model=v;fin()},c.free);return}
     hxPickModel(c.t+"のモデル",items,"",function(v){k.model=v;if(c.cab){hxPickModel("キャブを選ぶ",hxModels(hxCat("キャブ")),"",function(cb){k.cab=cb;fin()})}else fin()})})}
-  function rb(){var w=$("#eFl",el),h='<span class="io">IN</span>';
-   for(var i=0;i<HX_MAX;i++){var k=blocks[i];
-    if(k){var c=hxCat(k.type);h+='<button type="button" class="hxb'+(i===sel?' on':'')+(k.off?' off':'')+'" data-i="'+i+'" style="--bc:'+c.c+'" aria-label="'+(i+1)+'番目 '+esc(k.type+" "+(k.model||""))+'"><i>'+c.ic+'</i><b>'+esc(k.model||k.type)+'</b>'+(k.cab?'<small>'+esc(k.cab)+'</small>':'<small>'+esc(c.en)+'</small>')+'</button>'}
-    else if(i===blocks.length)h+='<button type="button" class="hxb add" data-add="'+i+'" aria-label="'+(i+1)+'番目にブロックを足す">＋</button>';
-    else h+='<span class="hxb empty"></span>';
-    if(i<HX_MAX-1)h+='<span class="wire"></span>'}
-   h+='<span class="io">OUT</span>';w.innerHTML=h;
+  function tile(k,i){var c=hxCat(k.type),on=onNow(k);return '<button type="button" class="hxb'+(i===sel?' on':'')+(on?'':' off')+'" data-i="'+i+'" style="--bc:'+c.c+'" aria-label="'+(i+1)+'番目 '+esc(k.type+" "+(k.model||""))+(on?"":" バイパス中")+'"><i>'+c.ic+'</i><b>'+esc(k.model||k.type)+'</b><small>'+esc(k.cab||c.en)+'</small>'+(k.fs?'<em class="fs">'+esc(k.fs)+'</em>':'')+'</button>'}
+  function rb(){var w=$("#eFl",el),hasB=blocks.some(function(k){return k.path==="B"}),h='';
+   var row=function(p){var r='',n=0;blocks.forEach(function(k,i){if((k.path||"A")===p){r+=tile(k,i)+'<span class="wire"></span>';n++}});return r};
+   if(!hasB){h='<div class="hxflow"><span class="io">IN</span><span class="wire"></span>'+row("A")+(blocks.length<HX_MAX?'<button type="button" class="hxb add" data-add="A" aria-label="ブロックを足す">＋</button><span class="wire"></span>':'')+'<span class="io">OUT</span></div>'}
+   else{h='<div class="hxflow"><span class="io">IN</span><span class="wire"></span><span class="io sp2">Split '+esc(P.split)+'</span><span class="wire"></span><b class="pl">A</b>'+row("A")+(blocks.length<HX_MAX?'<button type="button" class="hxb add" data-add="A">＋</button><span class="wire"></span>':'')+'<span class="io">Mixer→OUT</span></div>'+
+    '<div class="hxflow pb"><span class="io" style="visibility:hidden">IN</span><span class="wire" style="visibility:hidden"></span><span class="io sp2" style="visibility:hidden">Split</span><span class="wire"></span><b class="pl">B</b>'+row("B")+(blocks.length<HX_MAX?'<button type="button" class="hxb add" data-add="B">＋</button><span class="wire"></span>':'')+'<span class="io">Mixer</span></div>'}
+   w.innerHTML=h+'<p class="meta" style="margin:4px 0 0">いま表示中：スナップショット'+(cur+1)+(snaps[cur]?"「"+esc(snaps[cur])+"」":"")+'。薄いブロックはOFF（バイパス）。</p>';
    $$("[data-i]",w).forEach(function(b){b.onclick=function(){sel=+b.dataset.i===sel?-1:+b.dataset.i;rb()}});
-   var a=$("[data-add]",w);if(a)a.onclick=function(){addBlock(blocks.length)};
+   $$("[data-add]",w).forEach(function(a){a.onclick=function(){var p=a.dataset.add,pos=blocks.length;addBlock(pos,p)}});
+   drawFs();
    var ins=$("#eIn",el);
-   if(sel<0||!blocks[sel]){ins.innerHTML='<p class="meta" style="margin:6px 0 0">ブロックをタップすると、下にモデルと設定が出ます（HX Editのインスペクターと同じ）。「＋」でブロックを足します。</p>';return}
-   var k=blocks[sel],c=hxCat(k.type);
-   ins.innerHTML='<div class="hxins" style="--bc:'+c.c+'"><div class="hxins-h"><b>'+(sel+1)+'番目</b><button type="button" class="hxsw'+(k.off?'':' on')+'" id="iOn">'+(k.off?'OFF（バイパス）':'ON')+'</button><span class="sp"></span><button type="button" class="ic" id="iL" aria-label="左へ">◀</button><button type="button" class="ic" id="iR" aria-label="右へ">▶</button><button type="button" class="ic" id="iIns" aria-label="この前にブロックを足す" style="width:auto;padding:0 8px;white-space:nowrap"'+(blocks.length>=HX_MAX?' disabled':'')+'>＋前に</button><button type="button" class="ic" id="iDel" aria-label="このブロックを消す">🗑</button></div>'+
+   if(sel<0||!blocks[sel]){ins.innerHTML='<p class="meta" style="margin:6px 0 0">ブロックをタップすると、下にモデル・ON/OFF・割り当てなどが出ます（HX Editのインスペクターと同じ）。</p>';return}
+   var k=blocks[sel],c=hxCat(k.type),on=onNow(k),subs=HX_SUB[k.type]||[];
+   var ctlH=(k.ctl||[]).map(function(t,j){return '<div class="ctlr" data-j="'+j+'"><input data-c="p" maxlength="30" value="'+esc(t.p||"")+'" placeholder="パラメーター（例：Mix）"><button type="button" class="pick" data-c="src"><span>'+esc(t.src||"コントローラー")+'</span></button><input data-c="min" maxlength="8" value="'+esc(t.min||"")+'" placeholder="Min"><input data-c="max" maxlength="8" value="'+esc(t.max||"")+'" placeholder="Max"><button type="button" class="ic" data-c="del" aria-label="消す">✕</button></div>'}).join("");
+   var exp=/^EXP/.test(k.fs||"");
+   ins.innerHTML='<div class="hxins" style="--bc:'+c.c+'"><div class="hxins-h"><b>'+(sel+1)+'番目</b><button type="button" class="hxsw'+(on?' on':'')+'" id="iOn">'+(on?'ON':'OFF（バイパス）')+'</button><span class="sp"></span><button type="button" class="ic" id="iL" aria-label="左へ">◀</button><button type="button" class="ic" id="iR" aria-label="右へ">▶</button><button type="button" class="ic" id="iIns" aria-label="この前にブロックを足す" style="width:auto;padding:0 8px;white-space:nowrap"'+(blocks.length>=HX_MAX?' disabled':'')+'>＋前に</button><button type="button" class="ic" id="iDel" aria-label="このブロックを消す">🗑</button></div>'+
     '<div class="row2"><div class="f"><span>カテゴリー</span><button type="button" class="pick" id="iTy"><span>'+c.ic+' '+esc(k.type)+'</span></button></div><div class="f"><span>モデル</span><button type="button" class="pick" id="iMo"><span>'+esc(k.model||"選ぶ")+'</span></button></div></div>'+
+    '<div class="row2">'+(subs.length?'<div class="f"><span>サブカテゴリー</span><button type="button" class="pick" id="iSub"><span>'+esc(k.sub||"選ばない")+'</span></button></div>':'')+'<div class="f"><span>パス</span><div class="seg"><button type="button" data-path="A" class="'+(k.path!=="B"?'on':'')+'">A</button><button type="button" data-path="B" class="'+(k.path==="B"?'on':'')+'">B（パラレル）</button></div></div></div>'+
     (c.cab?'<div class="f"><span>キャブ</span><button type="button" class="pick" id="iCb"><span>'+esc(k.cab||"選ぶ")+'</span></button></div>':'')+
+    (k.type==="IR"?'<label class="f"><span>IR番号（IR Sel 1〜128）</span><input id="iIr" type="number" inputmode="numeric" min="1" max="128" value="'+esc(k.irn||"")+'"></label>':'')+
     (function(){var m=hxModels(c).find(function(x){return x.n===k.model});return m&&m.src?'<p class="meta" style="margin:-4px 0 8px">元ネタ：'+esc(m.src)+'</p>':''})()+
-    '<label class="f"><span>設定のメモ</span><input id="iSet" maxlength="120" value="'+esc(k.set||"")+'" placeholder="例：Drive 5.5 / Bass 4 / Mix 25%"></label></div>';
-   $("#iSet",el).oninput=function(){k.set=this.value;var b=$('.hxb[data-i="'+sel+'"]',el)};
-   $("#iOn",el).onclick=function(){k.off=!k.off;rb()};
-   $("#iL",el).onclick=function(){if(sel<=0)return;var t=blocks[sel];blocks[sel]=blocks[sel-1];blocks[sel-1]=t;sel--;rb()};
-   $("#iR",el).onclick=function(){if(sel>=blocks.length-1)return;var t=blocks[sel];blocks[sel]=blocks[sel+1];blocks[sel+1]=t;sel++;rb()};
-   $("#iIns",el).onclick=function(){if(blocks.length>=HX_MAX)return;addBlock(sel)};
-   $("#iDel",el).onclick=function(){blocks.splice(sel,1);sel=Math.min(sel,blocks.length-1);rb()};
-   $("#iTy",el).onclick=function(){choose("カテゴリー",HX_CAT.map(function(x){return{v:x.t,ic:x.ic,l:x.t,s:x.en}}),k.type,function(t){if(t===k.type)return;k.type=t;k.model="";k.cab="";var nc=hxCat(t),it=hxModels(nc);rb();if(it.length)hxPickModel(nc.t+"のモデル",it,"",function(v){k.model=v;rb()});else hxFree(nc.t+"のモデル","",function(v){k.model=v;rb()},nc.free)})};
-   $("#iMo",el).onclick=function(){var it=hxModels(c);if(it.length)hxPickModel(c.t+"のモデル",it,k.model,function(v){k.model=v;rb()});else hxFree(c.t+"のモデル",k.model,function(v){k.model=v;rb()},c.free)};
-   var cb=$("#iCb",el);if(cb)cb.onclick=function(){hxPickModel("キャブを選ぶ",hxModels(hxCat("キャブ")),k.cab,function(v){k.cab=v;rb()})}}
-  rb();
+    '<label class="f"><span>設定のメモ</span><input id="iSet" maxlength="120" value="'+esc(k.set||"")+'" placeholder="例：Drive 5.5 / Bass 4 / Mix 25%"></label>'+
+    '<div class="hxsec"><b>🦶 バイパス割り当て（Bypass Assign）</b><div class="row2"><div class="f"><span>スイッチ</span><button type="button" class="pick" id="iFs"><span>'+esc(k.fs||"なし")+'</span></button></div>'+
+    (k.fs?'<div class="f"><span>動作（スイッチごと）</span><div class="seg"><button type="button" data-mom="0" class="'+(k.mom?'':'on')+'">Latching</button><button type="button" data-mom="1" class="'+(k.mom?'on':'')+'">Momentary</button></div></div>':'')+'</div>'+
+    (k.fs?'<label class="chk"><input type="checkbox" id="iInv"'+(k.inv?' checked':'')+'> 反転（同じスイッチの別ブロックと逆にON/OFF）</label>':'')+
+    (exp?'<div class="row2"><label class="f"><span>Position（%・0=ヒール 99=トウ）</span><input id="iPos" type="number" inputmode="numeric" min="0" max="99" value="'+esc(k.pos||"")+'"></label><label class="f"><span>Wait</span><input id="iWait" maxlength="10" value="'+esc(k.wait||"")+'" placeholder="例：500ms"></label></div><div class="f"><span>Behavior（切り替えるタイミング）</span><button type="button" class="pick" id="iBeh"><span>'+esc(k.beh||"Toggle")+'</span></button></div>':'')+
+    (/^FS[345]$/.test(k.fs||"")?'<p class="meta" style="margin:0">FS3〜5を使うには、Global SettingsでStomp 3〜5にしておく必要があります。</p>':'')+'</div>'+
+    '<div class="hxsec"><b>📸 スナップショット</b><label class="chk"><input type="checkbox" id="iSb"'+(k.sb?' checked':'')+'> スナップショットごとにON/OFFを記憶する（Snapshot Bypass）</label>'+
+    (k.sb?'<div class="snr">'+[0,1,2].map(function(i){return '<span class="'+(k.st[i]?'y':'n')+'">'+(i+1)+'：'+(k.st[i]?'ON':'OFF')+'</span>'}).join("")+'</div>':'')+
+    (HX_TRAILS.indexOf(k.type)>=0?'<label class="chk"><input type="checkbox" id="iTr"'+(k.tr?' checked':'')+'> Trails ON（切り替えたとき余韻を残す）</label>':'')+'</div>'+
+    '<div class="hxsec"><b>🎛️ コントローラー割り当て（Controller Assign）</b><div id="iCt">'+ctlH+'</div><button type="button" class="btn" id="iCa" style="width:100%">＋ 割り当てを足す</button><p class="meta" style="margin:6px 0 0">Wah・Pitch Wham・Poly WhamはEXP 1、Volume・PanはEXP 2に自動で割り当てられます。</p></div></div>';
+   function q(id){return $(id,el)}
+   q("#iSet").oninput=function(){k.set=this.value};
+   q("#iOn").onclick=function(){setOn(k,!onNow(k));rb()};
+   q("#iL").onclick=function(){if(sel<=0)return;var t=blocks[sel];blocks[sel]=blocks[sel-1];blocks[sel-1]=t;sel--;rb()};
+   q("#iR").onclick=function(){if(sel>=blocks.length-1)return;var t=blocks[sel];blocks[sel]=blocks[sel+1];blocks[sel+1]=t;sel++;rb()};
+   q("#iIns").onclick=function(){if(blocks.length>=HX_MAX)return;addBlock(sel,k.path)};
+   q("#iDel").onclick=function(){blocks.splice(sel,1);sel=Math.min(sel,blocks.length-1);rb()};
+   q("#iTy").onclick=function(){choose("カテゴリー",HX_CAT.map(function(x){return{v:x.t,ic:x.ic,l:x.t,s:x.en}}),k.type,function(t){if(t===k.type)return;k.type=t;k.model="";k.cab="";k.sub="";var nc=hxCat(t),it=hxModels(nc);rb();if(it.length)hxPickModel(nc.t+"のモデル",it,"",function(v){k.model=v;rb()});else hxFree(nc.t+"のモデル","",function(v){k.model=v;rb()},nc.free)})};
+   q("#iMo").onclick=function(){var it=hxModels(c);if(it.length)hxPickModel(c.t+"のモデル",it,k.model,function(v){k.model=v;rb()});else hxFree(c.t+"のモデル",k.model,function(v){k.model=v;rb()},c.free)};
+   var sb=q("#iSub");if(sb)sb.onclick=function(){choose("サブカテゴリー",[{v:"",l:"選ばない"}].concat(subs.map(function(v){return{v:v,l:v,s:v==="Legacy"?"従来のLine 6製ペダル由来":""}})),k.sub||"",function(v){k.sub=v;rb()})};
+   $$("[data-path]",el).forEach(function(b){b.onclick=function(){k.path=b.dataset.path;rb()}});
+   var cb=q("#iCb");if(cb)cb.onclick=function(){hxPickModel("キャブを選ぶ",hxModels(hxCat("キャブ")),k.cab,function(v){k.cab=v;rb()})};
+   var ir=q("#iIr");if(ir)ir.oninput=function(){k.irn=this.value};
+   q("#iFs").onclick=function(){choose("バイパス割り当て（スイッチ）",HX_SW.map(function(v){return{v:v,l:v||"なし",s:v?(hxFsMap(blocks)[v]||[]).join("、"):"割り当てない"}}),k.fs||"",function(v){if(v==="MIDI CC"){hxFree("MIDI CC番号",k.fs&&/^MIDI CC/.test(k.fs)?k.fs.replace("MIDI CC",""):"",function(n){k.fs="MIDI CC"+(n?" "+n:"");rb()},"例：64")}else{k.fs=v;rb()}})};
+   $$("[data-mom]",el).forEach(function(b){b.onclick=function(){var m=b.dataset.mom==="1";blocks.forEach(function(o){if(o.fs===k.fs)o.mom=m});rb()}});
+   var iv=q("#iInv");if(iv)iv.onchange=function(){k.inv=this.checked;drawFs()};
+   var ps=q("#iPos");if(ps)ps.oninput=function(){k.pos=this.value};var wt=q("#iWait");if(wt)wt.oninput=function(){k.wait=this.value};
+   var bh=q("#iBeh");if(bh)bh.onclick=function(){choose("Behavior",[{v:"Toggle",l:"Toggle",s:"ペダルを動かしたとき"},{v:"Heel Down",l:"Heel Down",s:"かかと側に戻したとき"},{v:"Toe Down",l:"Toe Down",s:"つま先側に踏んだとき"}],k.beh||"Toggle",function(v){k.beh=v;rb()})};
+   q("#iSb").onchange=function(){k.sb=this.checked;if(!k.sb){var v=k.st[cur];k.st=[v,v,v]}rb()};
+   var tr=q("#iTr");if(tr)tr.onchange=function(){k.tr=this.checked};
+   $$(".ctlr",el).forEach(function(r){var t=k.ctl[+r.dataset.j];
+    $$("input[data-c]",r).forEach(function(inp){inp.oninput=function(){t[inp.dataset.c]=inp.value;drawFs()}});
+    $('[data-c="src"]',r).onclick=function(){choose("コントローラー",HX_CTL.map(function(v){return{v:v,l:v,s:v==="Snapshots"?"スナップショットで値を切り替える":""}}),t.src||"",function(v){t.src=v;rb()})};
+    $('[data-c="del"]',r).onclick=function(){k.ctl.splice(+r.dataset.j,1);rb()}});
+   q("#iCa").onclick=function(){k.ctl.push({p:"",src:"",min:"",max:""});rb()}}
+  function drawFs(){var m=hxFsMap(blocks),keys=HX_SW.filter(function(v){return v}).concat(Object.keys(m).filter(function(v){return HX_SW.indexOf(v)<0}));
+   var rows=keys.filter(function(v){return m[v]}).map(function(v){var mom=blocks.some(function(o){return o.fs===v&&o.mom});return '<tr><th>'+esc(v)+'</th><td>'+m[v].map(esc).join("<br>")+(mom?'<small>Momentary</small>':'')+'</td></tr>'}).join("");
+   $("#eFs",el).innerHTML=rows?'<table class="dt fs">'+rows+'</table>':'<p class="meta" style="margin:0">まだ割り当てはありません（ブロックの「バイパス割り当て」「コントローラー割り当て」で設定）。</p>'}
+  drawSnap();rb();
   $("#eNo",el).onclick=close;
   $("#eOk",el).onclick=function(){var nm=$("#eNm",el).value.trim();if(!nm){toast("名前を入れてください");return}
-   x.name=nm;x.slot=slot;x.use=use;x.song=$("#eSg",el).value.trim();x.memo=$("#eMe",el).value;
-   x.blocks=blocks.map(function(k){var o={type:k.type,model:(k.model||"").trim(),set:(k.set||"").trim()};if(k.cab)o.cab=k.cab;if(k.off)o.off=true;return o});x.up=Date.now();
+   x.name=nm;x.slot=slot;x.use=use;x.song=$("#eSg",el).value.trim();x.memo=$("#eMe",el).value;x.snaps=snaps;
+   x.tempo=$("#pTe",el).value.trim();x.tsel=P.tsel;x.split=P.split;x.input=P.input;
+   x.blocks=blocks.map(function(k){var o={type:k.type,model:(k.model||"").trim(),set:(k.set||"").trim(),st:k.st.slice(),sb:k.sb,path:k.path||"A"};o.off=!k.st[0];["cab","sub","fs","mom","inv","pos","wait","beh","tr","irn"].forEach(function(f){if(k[f])o[f]=k[f]});var c=(k.ctl||[]).filter(function(t){return t.p||t.src});if(c.length)o.ctl=c;return o});x.up=Date.now();
    if(isNew)D.hx.push(x);save();close();render();toast("保存しました")};
   var d=$("#eDel",el);if(d)d.onclick=function(){confirmBox("「"+x.name+"」を削除しますか？","削除",function(){D.hx=D.hx.filter(function(o){return o.id!==x.id});save();close();render();toast("削除しました")})};
   var du=$("#eDup",el);if(du)du.onclick=function(){var c=JSON.parse(JSON.stringify(x));c.id=uid();c.name=x.name+"（コピー）";c.slot="";c.up=Date.now();D.hx.push(c);save();close();render();toast("複製しました（保存場所は未保存）")}})}
