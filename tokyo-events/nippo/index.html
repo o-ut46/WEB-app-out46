@@ -580,6 +580,7 @@ table.cmp th.cmphead{text-align:left;color:var(--acc);font-size:calc(12px*var(--
       <div class="row">
         <button class="btn" id="btnRead" disabled>読み取る</button>
         <button class="btn sub" id="btnTax">税率 10% ▾</button>
+        <button class="btn sub" id="btnReadDate">📅 日付：日報のとおり ▾</button>
         <button class="btn ghost" id="btnStop" hidden>中止</button>
         <button class="btn ghost" id="btnClear" hidden>選び直す</button>
       </div>
@@ -1036,8 +1037,8 @@ const PROMPT = n => `あなたはタクシー乗務員日報（乗務記録）�
 添付の${n}枚の画像は、日報1ページの写真を上から順に縦に分割したものです（画像1が最上部。境目は少し重なっています）。重なり部分の行は1回だけ数えてください。
 
 明細表の列は左から「No｜乗車｜降車｜迎｜乗車地｜降車地｜経由地｜営業km｜男｜女｜合計金額｜現収｜未収｜備考」です。
-No列が数字の行は「ride」、No列が○休なら「break」、○回なら「deadhead」、○出なら「out」、○入なら「in」です。
-表の下にある「休憩時間・休憩場所」の一覧は rows に入れないでください（明細の○休の行だけを使う）。
+No列が数字の行は「ride」、○回なら「deadhead」、○出なら「out」、○入なら「in」です。
+休憩は読み取りません。No列が○休の行と、表の下にある「休憩時間・休憩場所」の一覧は rows に入れないでください。
 
 次のJSONだけを返してください（説明文は不要）:
 {"page":"1/2 など右上のページ番号。無ければnull",
@@ -1045,7 +1046,7 @@ No列が数字の行は「ride」、No列が○休なら「break」、○回な�
  "depart":"出庫日時 MM/DD HH:MM",
  "return":"入庫日時 MM/DD HH:MM",
  "printed_count":"上部の指数表の『営業回数』の差引の数値。無ければnull",
- "printed_total":"右上の『総営収』の数値。無ければnull",
+ "printed_total":"『営業収入総額』『総営収』『営収総額』の数値（その日の営業収入の合計）。無ければnull",
  "driver":"乗務員の名前（『乗務員』『氏名』などの欄。名字だけでも可）。無ければnull",
  "sales_inc":"売上合計の税込の金額（『税込』『営収合計』『売上合計』などの欄）。無ければnull",
  "sales_ex":"売上合計の税抜の金額（『税抜』『本体』などの欄）。無ければnull",
@@ -1053,7 +1054,8 @@ No列が数字の行は「ride」、No列が○休なら「break」、○回な�
  "rows":[{"type":"ride|break|deadhead|out|in","no":数値またはnull,"on":"HH:MM","off":"HH:MM","pickup":迎の列に1があればtrue,"from":"乗車地","to":"降車地","via":"経由地。空欄なら空文字","km":数値,"fare":合計金額の数値}]}
 
 注意:
-- fare は「合計金額」の列です（現収・未収ではありません）。break/deadhead/out/in の fare は null。
+- fare は「合計金額」の列です（現収・未収ではありません）。deadhead/out/in の fare は null。
+- ride の行は1行も飛ばさず、重なり部分の同じ行は1回だけにしてください。ride の fare を全部足すと、ふつうは営業収入総額と同じになります。
 - 時刻はHH:MMの24時間表記。数字や地名は見えるとおりに書き、読めない値は推測せずnull。
 - 売上の税込・税抜は、日報に印字されている数値だけを入れてください（自分で計算しない）。
 - 画像に写っていないヘッダー項目はnull。rowsは表の上から順に。`;
@@ -1071,24 +1073,59 @@ function parseLoose(text){
   }
   throw {code:"invalid_json"};
 }
+/* 読み取った明細の金額の合計と、日報の営業収入総額 */
+const num0=v=>{ const n=parseInt(String(v??"").replace(/[^\d]/g,"")); return isFinite(n)&&n>0?n:null; };
+function rowsSum(res){ return (Array.isArray(res&&res.rows)?res.rows:[]).filter(r=>String(r.type||"").toLowerCase()==="ride").reduce((a,r)=>a+(num0(r.fare)||0),0); }
+const resTotal=res=>num0(res&&res.printed_total)||num0(res&&res.sales_inc);
+const onePage=res=>{ const p=String(res&&res.page||""); const m=p.match(/(\d+)\s*\/\s*(\d+)/); return !m||m[2]==="1"; };
 async function readOne(file, signal){
   const maxN = imgLimits?.maxCount || 4;
   let strips = await makeStrips(file, maxN);
   try{
     const {text} = await sample(PROMPT(strips.length), {images:strips, modelTier:settings.tier||"default", signal});
-    return parseLoose(text);
+    let res=parseLoose(text);
+    // 1枚で1日分の日報なのに、明細の合計が営業収入総額と合わないときは、合計を伝えて1回だけ読み直す
+    const tot=resTotal(res), sum=rowsSum(res);
+    if(tot&&onePage(res)&&sum!==tot){
+      try{
+        const rides=(res.rows||[]).filter(r=>String(r.type||"").toLowerCase()==="ride");
+        const fix=`前回の読み取りでは、ride の行が ${rides.length}行で、fare（合計金額）を全部足すと ${sum}円でした。ところが日報の営業収入総額は ${tot}円で、${Math.abs(sum-tot)}円${sum>tot?"多い":"少ない"}です。
+画像をもう一度よく見て、ride の行の読み漏れ・二重読み（画像の重なり部分）・合計金額の数字の読み違いを直してください。前回の rows：${JSON.stringify(rides).slice(0,6000)}
+合わせるために数字を作らず、見えるとおりの値を入れてください。最初と同じ形のJSONだけを返してください。
+
+`;
+        const r2=parseLoose((await sample(fix+PROMPT(strips.length), {images:strips, modelTier:settings.tier||"default", signal})).text);
+        const s2=rowsSum(r2);
+        if(Array.isArray(r2.rows)&&r2.rows.length&&Math.abs(s2-tot)<Math.abs(sum-tot)){ for(const k of ["date","depart","return","printed_count","printed_total","driver","sales_inc","sales_ex","distance","page"]) if(r2[k]==null&&res[k]!=null) r2[k]=res[k]; res=r2; }
+      }catch(e){ if(e&&e.code==="cancelled") throw e; }
+    }
+    return res;
   } finally { strips.length=0; strips=null; }
 }
 async function saveResult(res){
   const d = mergePages([res]);
+  const fd=readDateGet();   // 日付を指定して読み込むとき
+  if(fd){ if(d.date&&d.returnDate&&d.date!==fd){ const k=Math.round((new Date(d.returnDate)-new Date(d.date))/864e5); d.returnDate=addDays(fd,k); } d.date=fd; }
   if(!d.date) throw {code:"no_date"};
-  if(!d.rides.length && !d.breaks.length) throw {code:"no_rows"};
+  if(!d.rides.length) throw {code:"no_rows"};
   const old = reports[d.date];
   const final = old ? mergeInto(old, d) : d;
   delete final._orig;
   await saveReport(final); autoBackupSoon(); nippoSyncSoon(); try{ tkMatchAll(); }catch(e){}
-  return {date:d.date, rides:d.rides.length, merged:!!old};
+  return {date:d.date, rides:d.rides.length, merged:!!old, diff:totalDiff(reports[d.date]||final)};
 }
+/* 日報の営業収入総額と、読み取った明細の合計の差（合っていれば0、総額が読めていなければnull） */
+function totalDiff(r){ if(!r) return null; const t=r.printedTotal||r.salesInc; if(!t) return null; const s=(r.rides||[]).reduce((a,x)=>a+(+x.fare||0),0); return s-t; }
+/* 📅 日付を指定して読み込む（指定しないときは、日報に書いてある処理日付） */
+const RD_LS="out-nippo-readdate";
+function readDateGet(){ try{ const v=localStorage.getItem(RD_LS)||""; return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:""; }catch(e){ return ""; } }
+function readDateBtn(){ const b=$("#btnReadDate"); if(!b) return; const v=readDateGet(); b.textContent=v?`📅 ${md(v)}(${WD[wday(v)]})に読み込む ▾`:"📅 日付：日報のとおり ▾"; b.classList.toggle("sub",!v); }
+function readDateSheet(){ const v=readDateGet(); let pick=v||bizToday();
+  openSheet("📅 読み込む日付",`<div class="muted" style="line-height:1.6;margin-bottom:8px">日付を選ぶと、読み取った日報をその日に入れます（日報の処理日付が読めないときや、違う日に入れたいとき）。<br>今：<b>${v?`${md(v)}(${WD[wday(v)]})`:"日報に書いてある日付"}</b></div><input id="rdIn" type="date" class="t" value="${pick}" style="width:100%;font-size:18px">`,[
+    {label:"この日付で読み込む",fn:()=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(pick)){ toast("日付を選んでください"); return; } try{ localStorage.setItem(RD_LS,pick); }catch(e){} readDateBtn(); toast(`${md(pick)}に読み込みます`); }},
+    {label:"日報に書いてある日付で読み込む",cls:"sub",fn:()=>{ try{ localStorage.removeItem(RD_LS); }catch(e){} readDateBtn(); toast("日報に書いてある日付で読み込みます"); }},
+    {label:"やめる",cls:"ghost"}]);
+  const i=$("#rdIn"); if(i){ i.oninput=i.onchange=()=>{ pick=i.value; }; } }
 function errText(e){
   const c=e?.code;
   return c==="bad_key" ? "APIキーが正しくありません（設定を確認）" :
@@ -1125,7 +1162,7 @@ async function runQueue(ids){
       if(ocr) q.raw=res._raw||"";
       const r = await saveResult(res);
       removeItem(q.id); ok++;   // 成功した写真だけ削除
-      toast(`${md(r.date)}に${r.rides}件反映${r.merged?"（既存の日報にまとめました）":""}${ocr?"。アプリの中の読み取りは読み違いがあるので、集計一覧の日付を開いて確かめてください":""}`);
+      toast(`${md(r.date)}に${r.rides}件反映${r.merged?"（既存の日報にまとめました）":""}${r.diff?`。⚠ 営業収入総額と明細の合計が${yen(Math.abs(r.diff))}円違います（集計一覧の 📋 で確かめてください）`:""}${ocr?"。アプリの中の読み取りは読み違いがあるので、集計一覧の日付を開いて確かめてください":""}`);
       if(!$("#v-list").hidden) renderList();
       geocode(addrsOf(reports[r.date])).catch(()=>{});
     }catch(e){
@@ -1143,6 +1180,7 @@ async function runQueue(ids){
   renderQueue();
 }
 $("#btnTax").onclick=taxSheet; setTimeout(taxBtn,0);
+$("#btnReadDate").onclick=readDateSheet; setTimeout(readDateBtn,0);
 $("#btnRead").onclick = ()=>runQueue(null);
 $("#btnStop").onclick = ()=>{ ctl?.abort(); };
 
@@ -1267,8 +1305,7 @@ function mergePages(results){
           km: row.km==null||row.km===""?null:Number(String(row.km).replace(/[^\d.]/g,"")),
           fare: row.fare==null||row.fare===""?null:Number(String(row.fare).replace(/[^\d]/g,""))});
       } else if(t==="break"){
-        const b={start:normTime(row.on), end:normTime(row.off), place:row.from||""};
-        addBreak(d.breaks, b);
+        /* 休憩は読み取らない（取り込まない） */
       } else if(t==="out" && !d.departTime){ d.departTime=normTime(row.on||row.off);
       } else if(t==="in" && !d.returnTime){ d.returnTime=normTime(row.off||row.on); }
     }
@@ -1311,8 +1348,7 @@ function renderReview(){
     warn+=`<div class="warn">日報の営業回数は ${d.printedCount}回ですが、読み取れた乗車は ${d.rides.length}件です。写真の不足や読み漏れがないか確認してください。</div>`;
   const miss = d.rides.filter(r=>!r.on||!r.off||r.fare==null||r.km==null).length;
   if(miss) warn+=`<div class="warn">読めなかった項目がある乗車が ${miss}件あります（空欄の箇所）。</div>`;
-  if(d.printedTotal && s.fare && d.printedTotal!==s.fare)
-    warn+=`<div class="warn" style="background:#eef3ff;color:#1e3a8a">明細の合計 ${yen(s.fare)}円 と日報の総営収 ${yen(d.printedTotal)}円 の差は ${yen(s.fare-d.printedTotal)}円です（定額運賃の調整などで差が出ることがあります）。</div>`;
+  { const x=totalDiff(d); if(x) warn+=`<div class="warn">明細の合計 ${yen(s.fare)}円 と日報の営業収入総額 ${yen(d.printedTotal||d.salesInc)}円 が ${yen(Math.abs(x))}円違います。読み漏れ・読み違いの行がないか確かめて直してください。</div>`; }
 
   v.innerHTML = `
   <div class="card">
@@ -2172,9 +2208,8 @@ function renderSummary(){
     sh.querySelectorAll("[data-on]").forEach(c=>c.onclick=e=>{ e.stopPropagation(); const tb=ag.tabs[+c.dataset.on]; tb.on=!tb.on; saveAg(); renderSummary(); aggSheet(); });
     sh.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{ const v=b.dataset.tab; if(v==="n") ag.view="nippo"; else { ag.view="agg"; ag.active=+v; } saveAg(); closeSheet(); renderSummary(); $("#lvMid").scrollTop=0; });
   };
-  const saveSheet=()=>openSheet("💾 保存・読み込み・同期",`<div class="muted" style="line-height:1.6">${esc($("#listNote").textContent||"")}</div>`,
-    [{label:"📤 書き出し（バックアップ・CSV）",fn:()=>setTimeout(()=>$("#btnExport").click(),60)},{label:"📥 読み込み",cls:"sub",fn:()=>setTimeout(()=>$("#btnImport").click(),60)},
-     {label:"🔄 今すぐ同期（GitHub版 ⇄ マッキー版）",cls:"sub",keep:true,fn:()=>syncNow()},{label:"閉じる",cls:"ghost"}]);
+  const saveSheet=()=>openSheet("💾 保存・読み込み",`<div class="muted" style="line-height:1.6">${esc($("#listNote").textContent||"")}</div>`,
+    [{label:"💾 保存する（何を・どこへ を選ぶ）",fn:()=>setTimeout(saveFlow,60)},{label:"📥 読み込み",cls:"sub",fn:()=>setTimeout(()=>$("#btnImport").click(),60)},{label:"閉じる",cls:"ghost"}]);
   { const c=bot.querySelector("#agExTax"); if(c) c.onchange=()=>{ ag.exTax=c.checked; saveAg(); renderSummary(); }; }
   bot.querySelectorAll("[data-av]").forEach(b=>b.onclick=()=>{ const v=b.dataset.av;
     if(v==="pick") return aggSheet(); if(v==="save") return saveSheet();
@@ -2291,7 +2326,7 @@ function renderList(){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
       html+=`<div class="card day" data-d="${dt}">
-        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円<button class="dBtn" data-dat="${dt}" title="取り込んだデータを見る・直す">📋</button><button class="dBtn" data-del="${dt}" title="この日報を削除">🗑</button></span></div>${r.driver?`<div class="muted" style="font-size:calc(12px*var(--fs,1))">👤 ${esc(r.driver)}</div>`:""}
+        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円<button class="dBtn" data-dat="${dt}" title="取り込んだデータを見る・直す">📋</button><button class="dBtn" data-del="${dt}" title="この日報を削除">🗑</button></span></div>${r.driver?`<div class="muted" style="font-size:calc(12px*var(--fs,1))">👤 ${esc(r.driver)}</div>`:""}${(x=>x?`<div style="font-size:calc(12px*var(--fs,1));color:#b45309">⚠ 営業収入総額 ${yen(r.printedTotal||r.salesInc)}円と明細の合計が${yen(Math.abs(x))}円違います（📋 で直せます）</div>`:"")(totalDiff(r))}
         <div class="d2">${esc(r.departTime||"—")} 出庫 → ${esc(ret||"—")} 入庫<br>
         拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・営業${s.km}km${r.distKm!=null?`・走行${r.distKm}km`:""}${salesLine(r)?`<br>${salesLine(r)}`:""}</div>${wxLine(r)}</div>`;
     }
@@ -2371,20 +2406,20 @@ function delNameSheet(k){ const ds=Object.keys(reports).filter(d=>{ const n=name
     {label:"やめる",cls:"ghost"}]); }
 /* ---------- 📋 取り込んだデータ：日報ごとに、読み取った中身を一覧で見て、1つずつ直す ---------- */
 let dsW=null, dsDt=null, dsDirty=false;
-const DS_HEAD=[["date","乗務日","date"],["driver","名前","text"],["departTime","出庫","time"],["returnDate","入庫日","date"],["returnTime","入庫","time"],["salesInc","売上（税込）","num"],["salesEx","売上（税抜）","num"],["distKm","走行距離（km）","num"]];
+const DS_HEAD=[["date","乗務日","date"],["driver","名前","text"],["printedTotal","営業収入総額（円）","num"],["departTime","出庫","time"],["returnDate","入庫日","date"],["returnTime","入庫","time"],["salesInc","売上（税込）","num"],["salesEx","売上（税抜）","num"],["distKm","走行距離（km）","num"]];
 const DS_RIDE=[["no","No","num"],["on","乗車","time"],["off","降車","time"],["from","乗車地","text"],["to","降車地","text"],["via","経由地","text"],["km","距離（km）","num"],["fare","金額（円）","num"]];
 const DS_BRK=[["start","休憩の始め","time"],["end","休憩の終わり","time"],["place","場所","text"]];
 const dsV=v=>v==null||v===""?"—":String(v);
 function dataSheet(dt){
   if(dt!==undefined){ if(!reports[dt]) return; dsDt=dt; dsW=JSON.parse(JSON.stringify(reports[dt])); dsW.rides=dsW.rides||[]; dsW.breaks=dsW.breaks||[]; dsDirty=false; }
   if(!dsW) return; const W=dsW;
-  const known=new Set([...DS_HEAD.map(x=>x[0]),"rides","breaks","updatedAt","_orig"]);
+  const known=new Set([...DS_HEAD.map(x=>x[0]),"rides","breaks","updatedAt","_orig","printedCount"]);
   const other=Object.keys(W).filter(k=>!known.has(k)&&(W[k]==null||typeof W[k]!=="object"));
   const row=(id,lb,v)=>`<button class="btn sub block dsr" data-ds="${id}" style="text-align:left;margin-top:4px;padding:7px 10px"><span class="muted" style="font-size:calc(11px*var(--fs,1))">${esc(lb)}</span><br>${esc(v)}</button>`;
-  const html=`<div class="muted" style="line-height:1.6;margin-bottom:6px">写真から読み取って取り込んだ中身です。押すと1つずつ直せます。直したら下の「保存する」を押してください。${dsDirty?`<br><b style="color:#c0392b">まだ保存していない直しがあります</b>`:""}</div>
+  const html=`<div class="muted" style="line-height:1.6;margin-bottom:6px">写真から読み取って取り込んだ中身です。押すと1つずつ直せます。直したら下の「保存する」を押してください。${(x=>x?`<br><b style="color:#b45309">⚠ 営業収入総額 ${yen(W.printedTotal||W.salesInc)}円に対して、明細の合計は ${yen((W.rides||[]).reduce((a,y)=>a+(+y.fare||0),0))}円です（${yen(Math.abs(x))}円${x>0?"多い":"少ない"}）</b>`:W.printedTotal||W.salesInc?`<br>✓ 営業収入総額と明細の合計は合っています`:"")(totalDiff(W))}${dsDirty?`<br><b style="color:#c0392b">まだ保存していない直しがあります</b>`:""}</div>
     ${foldHtml("ds-head","基本の項目",DS_HEAD.map(([k,lb])=>row("h:"+k,lb,dsV(W[k]))).join("")+other.map(k=>row("o:"+k,k,dsV(W[k]))).join(""),false)}
     ${foldHtml("ds-ride",`乗車（${W.rides.length}件）`,W.rides.map((x,i)=>row("r:"+i,`${i+1}件目${x.no!=null?`（No.${x.no}）`:""}・${x.pickup?"迎車":"一般"}`,`${dsV(x.on)}→${dsV(x.off)}　${dsV(x.from)} → ${dsV(x.to)}${x.via?`（経由 ${x.via}）`:""}　${x.km!=null?x.km+"km":"—"}・${x.fare!=null?yen(x.fare)+"円":"—"}`)).join("")+`<button class="btn sub block" data-ds="r:new" style="margin-top:6px">＋ 乗車を足す</button>`,false)}
-    ${foldHtml("ds-brk",`休憩（${W.breaks.length}件）`,W.breaks.map((x,i)=>row("b:"+i,`${i+1}件目`,`${dsV(x.start)}〜${dsV(x.end)}　${dsV(x.place)}`)).join("")+`<button class="btn sub block" data-ds="b:new" style="margin-top:6px">＋ 休憩を足す</button>`,false)}`;
+    ${W.breaks.length?"":"<!-- 休憩は読み取りません -->"}${foldHtml("ds-brk",`休憩（${W.breaks.length}件・読み取りはしません。入れるときは手で足します）`,W.breaks.map((x,i)=>row("b:"+i,`${i+1}件目`,`${dsV(x.start)}〜${dsV(x.end)}　${dsV(x.place)}`)).join("")+`<button class="btn sub block" data-ds="b:new" style="margin-top:6px">＋ 休憩を足す</button>`,false)}`;
   openSheet(`📋 ${md(dsDt)}(${WD[wday(dsDt)]}) の取り込んだデータ`,html,[
     {label:dsDirty?"保存する":"保存する（直したところはありません）",cls:dsDirty?"":"sub",keep:!dsDirty,fn:()=>{ if(dsDirty) dsSave(); }},
     {label:dsDirty?"やめる（直したところを捨てる）":"閉じる",cls:"ghost",fn:()=>{ dsW=null; }}]);
@@ -2729,7 +2764,31 @@ async function syncNow(b){
   return asState.ok; }
 $("#btnSync").onclick=()=>syncNow($("#btnSync"));
 $("#btnImport").onclick=()=>openImport();
-$("#btnExport").onclick=()=>{
+/* 💾 保存：何を保存するか選び、そのあと保存先を選ぶ（選んだものは次も覚えておく） */
+const svUi=k=>{ try{ return JSON.parse(localStorage.getItem("out-nippo-ui")||"{}")[k]; }catch(e){ return undefined; } };
+const SV_KIND=[["zip","全部まとめて（ZIP：乗車明細・日別集計・全データ）"],["json","全データ（JSON・バックアップ用。設定も入ります）"],["rides","乗車明細（CSV：1乗車1行）"],["days","日別集計（CSV：1乗務1行）"]];
+function saveFlow(){ if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
+  const last=svUi("svKind");
+  openSheet("💾 何を保存しますか？",`<div class="muted" style="line-height:1.6">選ぶと、次に保存先を選べます。</div>`,[
+    ...SV_KIND.map(([k,lb])=>({label:(last===k?"✓ ":"")+lb,cls:last===k||(!last&&k==="zip")?"":"sub",fn:()=>{ uiSave("svKind",k); setTimeout(()=>saveDest(k),60); }})),
+    {label:"やめる",cls:"ghost"}]); }
+async function saveData(k){
+  if(k==="zip"){ const Z=await zipAllBlob(); return {name:Z.name,data:Z.blob,text:null}; }
+  if(k==="json"){ if(!geoLoaded) await loadGeo(); const t=backupText(); return {name:`かいタクマップ_全データ_${fileStamp()}.json`,data:t,text:t}; }
+  const t=k==="rides"?csvRides():csvDays(); return {name:`かいタクマップ_${k==="rides"?"乗車明細":"日別集計"}_${fileStamp()}.csv`,data:csvFile(t),text:t}; }
+function saveDest(k){ const lb=(SV_KIND.find(x=>x[0]===k)||[,""])[1], last=svUi("svDest");
+  const D=[["file","📥 ファイルに保存（iPhone・iPadの「ファイル」・iCloud Drive・AirDropでMacへ）"],...(k==="zip"?[]:[["copy","📋 コピー（メモやメールに貼り付け）"]]),["sync","🔄 GitHub版・マッキー版の両方に保存（同期）"]];
+  openSheet("💾 保存先を選んでください",`<div class="muted" style="line-height:1.6">保存するもの：<b>${esc(lb)}</b></div>`,[
+    ...D.map(([d,dl])=>({label:(last===d?"✓ ":"")+dl,cls:last===d||(!last&&d==="file")?"":"sub",keep:true,fn:async()=>{ uiSave("svDest",d);
+      try{ if(d==="sync"){ await syncNow(); return; }
+        const x=await saveData(k);
+        if(d==="file") await saveFile(x.name,x.data);
+        else { try{ await navigator.clipboard.writeText(x.text); toast("コピーしました"); }catch(e){ toast("コピーできませんでした。ファイルに保存を使ってください"); } } }
+      catch(e){ toast("保存できませんでした"); } }})),
+    ...(k==="zip"?[{label:`日報を取り込んだら自動で保存：${abOn()?"オン":"オフ"}`,cls:"sub",keep:true,fn:()=>{ const on=!abOn(); try{ localStorage.setItem(AB_LS,on?"on":"off"); }catch(e){} toast(on?"取り込んだら自動で保存します":"自動保存をやめました"); saveDest(k); }}]:[]),
+    {label:"もどる（保存するものを選び直す）",cls:"ghost",fn:()=>setTimeout(saveFlow,60)}]); }
+$("#btnExport").onclick=()=>saveFlow();
+const _exportOld=()=>{
   if(!Object.keys(reports).length){ toast("まだ日報がありません"); return; }
   openSheet("書き出す内容を選んでください",`<div class="muted" style="line-height:1.6;margin-bottom:8px">どれもファイルとしてiPhone・iPad・Macに保存したり、コピーしたりできます。表計算アプリで使うならCSV、別の端末に移すならJSONを選んでください。</div>`,[
     {label:"乗車明細（1乗車1行）",fn:()=>exportCsv("rides")},
