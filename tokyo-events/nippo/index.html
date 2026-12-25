@@ -231,6 +231,11 @@ html.mapfix #mapDock details.mfold>summary{padding:6px 2px}
 #v-map .mapwrap.stk,#v-map #anaFrame.stk{position:sticky;top:calc(var(--hdr,96px) + 4px);z-index:30}
 .mapwrap{position:relative;border-radius:14px;overflow:hidden;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #mapSvg{display:block;width:100%;height:58vh;min-height:300px;touch-action:none;user-select:none}
+/* 地図の全画面：地図の何もない所をタップで全画面、もう一度タップで元に戻す（ポップアップ・速報は上に出る） */
+html.mapfull,html.mapfull body{overflow:hidden}
+html.mapfull #mapWrap{position:fixed;left:0;right:0;top:0;bottom:0;z-index:700;border-radius:0;padding-top:env(safe-area-inset-top);background:var(--chip)}
+html.mapfull #mapSvg{height:calc(100vh - env(safe-area-inset-top))!important;height:calc(100dvh - env(safe-area-inset-top))!important;min-height:0!important}
+html.mapfull #mapDock{visibility:hidden}
 .sl{width:100%;margin:4px 0 2px;accent-color:var(--acc);height:26px}
 #anaFrame{display:block;width:100%;height:58vh;min-height:300px;border:0;border-radius:14px;background:var(--chip);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #anaFrame[hidden]{display:none}
@@ -790,6 +795,7 @@ function show(view){
   if(view!=="map" && typeof stopPlay==="function" && mp.playing) stopPlay();
   const lk=view==="list"||view==="ev"||view==="hnd"||view==="trn"||view==="map";
   document.documentElement.classList.toggle("mapfix", view==="map"); if(view==="map") setTimeout(mapLayout,0);
+  if(view!=="map") document.documentElement.classList.remove("mapfull");
   // 一覧・イベントは画面の中だけが動く。前のタブで下までずらしていても、上のタイトルが隠れないよう一番上に戻す
   if(lk) window.scrollTo(0,0);
   document.body.classList.toggle("lock", lk); document.documentElement.classList.toggle("lock", lk); setHdr();
@@ -3663,12 +3669,15 @@ $("#mapIn").onclick=()=>zoom(0.7); $("#mapOut").onclick=()=>zoom(1/0.7);
       const f=startDist/d; const m=startMid; const v=startVb; const cx=v.x+(m[0]-r.left)/r.width*v.w, cy=v.y+(m[1]-r.top)/r.height*v.h;
       mp.vb={x:cx-(cx-v.x)*f, y:cy-(cy-v.y)*f, w:v.w*f, h:v.h*f}; drawMap(); } });
   const up=e=>{ pts.delete(e.pointerId); if(pts.size<2){ startDist=0; } startVb={...mp.vb};
+    // 印（乗せた場所・イベント・番号・解析の町）以外をタップしたときだけ全画面を切り替える
+    const hitAny=!!(mp.mode==="biz"?(downEv||downSpot):mp.mode==="ana"?downTown:(downNo!=null&&downNo!==""));
     if(!moved && mp.mode==="biz" && downEv){ const k=downEv, pe=k.startsWith("pe:")?+k.slice(3):null, w=k.startsWith("bw:")||k.startsWith("pk:")?k.slice(3):((mp.bizPk||[])[pe]||{}).w;
       if(pe!=null){ mp.bizEvSel=k; drawMap(); bizInfo(); } bizEvPop(w, pe); downEv=null; return; }
     if(!moved){ const P=$("#bizEvPop"); if(P&&!P.hidden){ P.hidden=true; downSpot=downTown=null; downNo=null; return; } }
     if(!moved && mp.mode==="biz" && downSpot){ mp.bizSel=mp.bizSel===downSpot?null:downSpot; drawMap(); bizInfo(); downSpot=null; return; }
     if(!moved && mp.mode==="ana" && downTown){ mp.anaSel=mp.anaSel===downTown?null:downTown; mp.destQ=""; anaInfo(); destShow(); downTown=null; return; }
-    if(!moved && downNo!=null && downNo!==""){ mp.sel=mp.sel===+downNo?null:+downNo; stopPlay(); drawMap(); } downNo=null; };
+    if(!moved && downNo!=null && downNo!==""){ mp.sel=mp.sel===+downNo?null:+downNo; stopPlay(); drawMap(); } downNo=null;
+    if(!moved && !hitAny && e.type==="pointerup" && pts.size===0) mapFull(); };
   svg.addEventListener("pointerup",up); svg.addEventListener("pointercancel",up);
   svg.addEventListener("wheel",e=>{ e.preventDefault(); const [cx,cy]=toSvg(e.clientX,e.clientY); zoom(e.deltaY>0?1.15:1/1.15,cx,cy); },{passive:false});
 })();
@@ -4926,7 +4935,7 @@ map:["地図",`
 <li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。地図を拡大すると、町の名前が出ます。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
-<h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
+<h3>⛶ 全画面</h3><ul><li>地図の何もない所をタップすると全画面になり、もう一度タップすると元に戻ります（乗せた場所の丸・イベントの吹き出しなどをタップしたときは、今までどおりその情報が出ます）。</li></ul><h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🤖 お任せ・🎯 狙う（営業ナビ）</h3><ul>
 <li>営業モードの地図の左下「🤖 お任せ」→「🧭 これから90分の詳しい分析」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「お任せ」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li><li><b>🤖 お任せ</b>（営業モードの地図の左下。🎯狙うの一番上からも開けます）：今の売上（税込）と目標（初めは15万円）、出庫・帰庫、これから取る休憩を入れると、あといくら・1時間あたりの必要なペース・いつもどおりなら届くかを出します。休憩はいつも売上が少ない時間に入れる案と、自分の日報での「休憩の長さと売上」の表も出します。足りないときは高単価の地域を出します。「🤖 AIに作戦を聞く」で文章の作戦も出せます（マッキー版）。出庫・帰庫は設定にも残ります。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
@@ -6170,8 +6179,15 @@ function tkMergeStr(curS, inS){ const a=(()=>{ try{ return JSON.parse(curS||"[]"
   const M={}; for(const r of [...a,...b]){ if(!r||!r.id||del[r.id]) continue; if(!M[r.id]||(r.u||"")>(M[r.id].u||"")) M[r.id]=r; }
   return JSON.stringify(Object.values(M).sort((x,y)=>(x.s&&x.s.t||"").localeCompare(y.s&&y.s.t||"")).slice(-800)); }
 
+// 地図の全画面の切り替え（on を省くと入れ替え）
+function mapFull(on){ const h=document.documentElement, v=on??!h.classList.contains("mapfull");
+  if(v && ($("#v-map").hidden || !$("#mapWrap").offsetParent)) return;
+  h.classList.toggle("mapfull",v); const sv=$("#mapSvg"); if(!v&&sv){ sv.style.height=""; mapLayout.dh=0; }
+  setTimeout(()=>{ try{ drawMap(); }catch(e){} try{ bannerLayout(); }catch(e){} try{ mapLayout(); }catch(e){} },30); }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&document.documentElement.classList.contains("mapfull")&&$("#sheetBg").hidden) mapFull(false); });
 function mapLayout(){
   const v=$("#v-map"), dock=$("#mapDock"); if(!v||v.hidden||!dock||!document.documentElement.classList.contains("mapfix")) return;
+  if(document.documentElement.classList.contains("mapfull")) return;   // 全画面の間は大きさをCSSに任せる
   const vr=v.getBoundingClientRect(); dock.style.left=vr.left+"px"; dock.style.width=vr.width+"px";
   const big=!!dock.querySelector("details[open]"); dock.classList.toggle("big",big);
   if(v.classList.contains("det")) return;
