@@ -295,6 +295,10 @@ details.mfold>.mfb{padding-bottom:4px}
 .mbanner.big .bl{max-height:none}
 .mbanner .bl.lv{padding:4px 10px}.mbanner .bl.lv .bm{-webkit-line-clamp:1;font-size:.92em}
 .mbanner.big .bl.lv .bx{display:block}.mbanner.big .bl.lv .bfull{display:none}
+.mbanner .bl.lv{touch-action:pan-y}
+.mbanner .bl.fold{align-self:flex-start;margin-left:-10px;padding:5px 9px 5px 8px;border-radius:0 12px 12px 0;font-weight:800;font-size:.86em;white-space:nowrap;border-left:none;box-shadow:0 1px 4px rgba(0,0,0,.35),inset 4px 0 0 var(--c)}
+.mbanner .bl.fold.fr{align-self:flex-end;margin-right:0;margin-left:0;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.35),inset -4px 0 0 var(--c)}
+.mbanner .bl.fold .fa{margin-left:5px;opacity:.7}.mbanner .bl.fold.fr .fa{margin-left:0;margin-right:5px;float:left}
 .mbanner .bclr{margin-top:6px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;padding:5px 10px;font-size:.9em}
 .mbanner.big{bottom:auto;max-height:calc(100% - 20px);overflow:auto}
 
@@ -4933,7 +4937,7 @@ map:["地図",`
 <li>空車で流した道や他の車の多さは日報にないので入っていません。日報が増えるほど当たりやすくなります。運転中は操作しないでください。</li></ul>
 <h3>営業モードの表示</h3><ul>
 <li>📋 下の「乗せた場所」の一覧は、<b>期待値の大きい順</b>（乗せられる見込み×平均単価。今の時刻に近い乗車・同じ曜日の種類・同じ天気ほど重く数えます）。「並び順」で回数順・近い順にも変えられます。</li>
-<li>✈🚃 上のバナーに羽田（これから1時間の到着便数・遅れ便）と電車（遅れ・見合わせ）の行が出て、くわしい情報は横に流れます。その行をタップすると一覧が出ます。</li>
+<li>✈🚃 上のバナーに羽田（これから1時間の到着便数・遅れ便）と電車（遅れ・見合わせ）の行が出て、くわしい情報は横に流れます。その行をタップすると一覧が出ます。横にスライドすると画面の端へ畳み、畳んだつまみをタップすると元に戻ります。</li>
 <li>🎫 緑の吹き出し：3時間以内に終わる今日のイベント。タップで詳細。</li>
 <li>✈ 左下の羽田ボタン：今から1時間の羽田の到着便数（国内・国際）と乗客の目安。タップで1時間ごとの時間帯の表が出ます。1時間に10便以上の時間帯があると、ポップアップでお知らせします（1時間に1回まで）。</li>
 <li>📍 で現在地を出せます。</li></ul>
@@ -6306,6 +6310,9 @@ try{ speechSynthesis&&speechSynthesis.getVoices(); }catch(e){}
 /* ---------- 地図のバナー：🧭行きたい・🎯狙う・🤖お任せ で決めた「向かう地域」を出す ----------
    1行目に向かう地域、2行目に追加の情報を横に流して表示（繰り返す）。文字の大きさの設定に合わせる。タップで大きく展開、もう一度タップで元に戻す */
 let bnBig=false;
+// 羽田・電車の行は、横にスライドすると画面の端へ畳む（端の小さなつまみをタップで元に戻す）。畳んだ向きはこの端末に覚える
+let bnFold=(()=>{ try{ return JSON.parse(localStorage.getItem("out-nippo-bnfold")||"{}")||{}; }catch(e){ return {}; } })();
+const bnFoldSave=()=>{ try{ localStorage.setItem("out-nippo-bnfold",JSON.stringify(bnFold)); }catch(e){} };
 const bnKm=km=>km==null?"":km<1?`約${Math.round(km*10)*100}m`:`約${km.toFixed(1)}km`;
 const bnShort=a=>{ const s=normAddr(a).replace(/^東京都/,""); return s; };
 function bannerItems(){
@@ -6338,7 +6345,7 @@ function bannerLive(){ const L=[];
   if(hd.data && !hdStale()){ const S=hsSlots(6), o=S[0], n=o.D+o.I, now=Math.floor(Date.now()/60000);
     const dly=hd.data.flights.filter(f=>!f.c&&!f.ar&&!f.a&&hdMin(f.e)!=null&&hdMin(f.s)!=null&&hdMin(f.e)-hdMin(f.s)>=30&&hdMin(f.e)>=now&&hdMin(f.e)<now+180).sort((p,q)=>hdMin(p.e)-hdMin(q.e));
     const cx=hd.data.flights.filter(f=>f.c&&hdMin(f.s)!=null&&hdMin(f.s)>=now-60&&hdMin(f.s)<now+360).length;
-    L.push({k:"hnd",live:1,c:"#0284c7",m:`✈ 羽田 1時間で${n}便（国内${o.D}・国際${o.I}${(o.kD||o.kI)?`・約${(o.pD+o.pI).toLocaleString()}人`:""}）${n>=HS_ALERT?" 🔥多い":""}`,
+    L.push({k:"hnd",live:1,c:"#0284c7",sh:`✈ ${n}便`,m:`✈ 羽田 1時間で${n}便（国内${o.D}・国際${o.I}${(o.kD||o.kI)?`・約${(o.pD+o.pI).toLocaleString()}人`:""}）${n>=HS_ALERT?" 🔥多い":""}`,
       x:[...S.slice(1).filter(s=>s.D+s.I>0).map(s=>`${hsHM(s.a)}〜 ${s.D+s.I}便（国内${s.D}・国際${s.I}）${s.D+s.I>=HS_ALERT?"🔥":""}`),
          ...dly.slice(0,6).map(f=>`遅れ ${hhmmOf(f.e)}着 ${f.o}${f.k==="I"?"（国際）":""} 定刻${hhmmOf(f.s)}`),
          cx?`欠航 ${cx}便`:""].filter(Boolean)}); }
@@ -6346,7 +6353,7 @@ function bannerLive(){ const L=[];
   if(T&&T.data){ const D=T.data, age=Math.round(Date.now()/60000-hdMin(D.updated));
     if(IS_PAGES||age<=150){ const I=(D.items||[]).slice().sort((a,b)=>trCls(a.status||"")-trCls(b.status||"")), F=(D.focus||[]).filter(x=>trCls(x.status||"")<2);
       const nS=I.filter(x=>trCls(x.status||"")===0).length, nD=I.filter(x=>trCls(x.status||"")===1).length;
-      L.push({k:"trn",live:1,c:nS?"#dc2626":nD?"#ea580c":"#16a34a",m:I.length?`🚃 電車 ${nS?`見合わせ${nS}・`:""}遅延${nD}${I.length-nS-nD?`・ほか${I.length-nS-nD}`:""}${F.length?`（★京急・成田・新幹線 ${F.length}）`:""}`:`🚃 電車 関東の遅れ・見合わせなし`,
+      L.push({k:"trn",live:1,c:nS?"#dc2626":nD?"#ea580c":"#16a34a",sh:nS||nD?`🚃 ${nS?"止"+nS:""}${nS&&nD?"・":""}${nD?"遅"+nD:""}`:"🚃 ○",m:I.length?`🚃 電車 ${nS?`見合わせ${nS}・`:""}遅延${nD}${I.length-nS-nD?`・ほか${I.length-nS-nD}`:""}${F.length?`（★京急・成田・新幹線 ${F.length}）`:""}`:`🚃 電車 関東の遅れ・見合わせなし`,
         x:[...F.map(x=>`★${x.line} ${x.status||""}`), ...I.filter(x=>!F.some(f=>f.line===x.line)).map(x=>`${x.line} ${x.status||""}`)].slice(0,14)}); } }
   return L;
 }
@@ -6370,19 +6377,36 @@ function bannerRender(){
   if(mp.mode!=="biz"||$("#v-map").hidden){ el.hidden=true; el._k=""; return; }
   let L=[]; try{ L=bannerItems(); }catch(e){ L=[{k:"",c:"#ca8a04",m:"💰 バナーを作れませんでした",x:[String(e&&e.message||e)],full:""}]; }
   if(!L.length){ el.hidden=true; el.innerHTML=""; el._k=""; return; }
-  const key=JSON.stringify(L)+bnBig; if(el._k===key&&!el.hidden) return; el._k=key;
+  if(el._drag) return;   // スライド中は描き直さない
+  const key=JSON.stringify(L)+bnBig+JSON.stringify(bnFold); if(el._k===key&&!el.hidden) return; el._k=key;
   el.hidden=false; el.classList.toggle("big",bnBig); try{ vcAutoBanner(L.filter(o=>!o.live)); }catch(e){}
-  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl${o.live?" lv":""}" style="--c:${o.c}"${o.live?` data-bk="${o.k}"`:""}><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}${o.k&&!o.live?`<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div>`:""}</div></div>`; }).join("");
+  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　");
+    if(o.live&&bnFold[o.k]) return `<div class="bl lv fold ${bnFold[o.k]==="r"?"fr":"fl"}" style="--c:${o.c}" data-bunfold="${o.k}" title="タップで開く">${esc(o.sh||"")}<span class="fa">${bnFold[o.k]==="r"?"‹":"›"}</span></div>`;
+    return `<div class="bl${o.live?" lv":""}" style="--c:${o.c}"${o.live?` data-bk="${o.k}"`:""}><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}${o.k&&!o.live?`<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div>`:""}</div></div>`; }).join("");
+  el.querySelectorAll(".bl.lv:not(.fold)").forEach(bnSwipe);
   el.querySelectorAll("[data-bclr]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.bclr;
     if(k==="dest") mp.bizDest=[]; else if(k==="aim") mp.aim=null; else mp.omkB=null; saveAna(); bnHC.at=0; drawMap(); bizInfo(); bannerRender(); });
   bannerLayout();
+}
+function bnSwipe(row){ let x0=null,y0=0,dx=0,on=false; const el=$("#mapBanner");
+  row.addEventListener("pointerdown",e=>{ x0=e.clientX; y0=e.clientY; dx=0; on=false; el._drag=true; });   // 押している間は描き直さない
+  row.addEventListener("pointermove",e=>{ if(x0==null) return; dx=e.clientX-x0; const dy=e.clientY-y0;
+    if(!on && Math.abs(dx)>12 && Math.abs(dx)>Math.abs(dy)*1.3){ on=true; el._drag=true; try{ row.setPointerCapture(e.pointerId); }catch(_){} }
+    if(on){ row.style.transition="none"; row.style.transform=`translateX(${dx}px)`; row.style.opacity=String(Math.max(.3,1-Math.abs(dx)/260)); } });
+  const end=()=>{ if(x0==null) return; x0=null; el._drag=false; if(!on){ return; }
+    row._swiped=Date.now(); row.style.transition="transform .18s, opacity .18s";
+    if(Math.abs(dx)>70){ bnFold[row.dataset.bk]=dx>0?"r":"l"; bnFoldSave(); row.style.transform=`translateX(${dx>0?"110%":"-110%"})`; row.style.opacity="0"; setTimeout(()=>{ el._k=""; bannerRender(); },180); }
+    else { row.style.transform=""; row.style.opacity=""; } };
+  row.addEventListener("pointerup",end); row.addEventListener("pointercancel",end);
 }
 function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-map .mapclock.biz-only"); if(!el||el.hidden) return;
   if(bnBig){ el.style.top="10px"; return; } el.style.top=((c&&c.offsetParent?c.offsetTop+c.offsetHeight:0)+8)+"px"; }
 { const el=$("#mapBanner");
   ["pointerdown","touchstart","mousedown","pointerup","click"].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
   el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return;
-    const lv=e.target.closest("[data-bk]"); if(lv){ if(lv.dataset.bk==="hnd") hsSheet(); else trSheet(); return; }   // 羽田・電車の行はタップで一覧
+    const uf=e.target.closest("[data-bunfold]"); if(uf){ delete bnFold[uf.dataset.bunfold]; bnFoldSave(); el._k=""; bannerRender(); return; }   // 畳んだつまみはタップで開く
+    const lv=e.target.closest("[data-bk]"); if(lv&&lv._swiped&&Date.now()-lv._swiped<400) return;   // スライドした直後のタップは無視
+    if(lv){ if(lv.dataset.bk==="hnd") hsSheet(); else trSheet(); return; }   // 羽田・電車の行はタップで一覧
     bnBig=!bnBig; el._k=""; bannerRender(); }); }
 every(2000,bannerRender); window.addEventListener("resize",bannerLayout);
 $("#bizDest").onclick=e=>{ e.stopPropagation(); destSheet(); };
