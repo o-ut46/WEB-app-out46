@@ -2131,6 +2131,48 @@ def ltike():
                 out.append(e); d0 += dt.timedelta(days=1)
     return out
 
+# ---- 重複の整理：同じ日・同じ場所・同じ開始時刻で、タイトルが同じ（片方がもう片方を含む）ものは同じ情報なので1件だけ残す ----
+#      手入力や情報元さがしで足した分にも効くよう、読み込んだあと・書き出す前に必ず通す
+def _dk_title(t):
+    t = re.sub(r"<br\s*/?>", " ", unicodedata.normalize("NFKC", t or ""), flags=re.I).lower()
+    t = re.sub(r"20\d\d", "", t)                      # 「2026」など年だけの違いは同じとみなす
+    return re.sub(r"[^0-9a-z\u3040-\u30fa\u30fc-\u30ff\u4e00-\u9fff]", "", t)   # 「・」も外す
+def _dk_venue(v): return re.sub(r"[^0-9a-z\u3040-\u30fa\u30fc-\u30ff\u4e00-\u9fff]", "", unicodedata.normalize("NFKC", v or "").lower())
+def _dk_dice(a, b):
+    A = {}; B = {}
+    for i in range(len(a) - 1): A[a[i:i + 2]] = A.get(a[i:i + 2], 0) + 1
+    for i in range(len(b) - 1): B[b[i:i + 2]] = B.get(b[i:i + 2], 0) + 1
+    n = sum(A.values()) + sum(B.values())
+    return 2 * sum(min(c, B.get(k, 0)) for k, c in A.items()) / n if n else 0
+# 展示場・大きな複合会場・屋形船は、同じ時刻に別の催しが並ぶので、似ているだけではまとめない
+_DK_MULTI = re.compile(r"ビッグサイト|幕張|フォーラム|屋形船|ホテル|マーケット")
+def _dk_same(a, b, multi=False):
+    if a == b: return bool(a)
+    s, l = (a, b) if len(a) <= len(b) else (b, a)
+    if len(s) >= 3 and s in l: return True
+    return not multi and _dk_dice(a, b) >= 0.7
+def _dk_score(e):
+    st = e.get("st", "")
+    return (2 if st in ("中止", "延期") else 0 if st == "掲載なし" else 1, sum(1 for v in e.values() if v not in ("", None, [], {})), len(e.get("t", "")))
+def dedup_events(events):
+    groups, out = {}, []
+    for e in events:
+        key = (e.get("d"), e.get("s", ""), _dk_venue(e.get("v")))
+        L = groups.setdefault(key, [])
+        tk = _dk_title(e.get("t"))
+        multi = bool(_DK_MULTI.search(e.get("v", "") or "")) or e.get("k") in ("bigsight", "forum", "yakata", "walker")
+        hit = next((g for g in L if _dk_same(g[0], tk, multi)), None)
+        if hit is None: L.append([tk, len(out)]); out.append(e); continue
+        keep = out[hit[1]]
+        if _dk_score(e) > _dk_score(keep):            # 情報の多い方（中止・延期の印があればそちら）を残す
+            for k, v in keep.items():
+                if v not in ("", None) and not e.get(k) and k not in ("st", "od"): e[k] = v
+            out[hit[1]] = e; hit[0] = tk if len(tk) > len(hit[0]) else hit[0]
+        else:
+            for k, v in e.items():
+                if v not in ("", None) and not keep.get(k) and k not in ("st", "od"): keep[k] = v
+    return out, len(events) - len(out)
+
 def main():
     prev = {}
     if os.path.exists(OUT):
@@ -2218,7 +2260,7 @@ def main():
     if src.get("port"): src["cruise"] = []; old["cruise"] = []
     ORDER = ["bigsight", "dome", "hall", "ariake", "garden", "forum", "zepp", "dinner", "pia", "ltike", "hotel", "hev", "bus", "venue", "tat", "enjoy", "theater", "tdchall", "stage", "sports", "jleague", "npb", "rugby", "bleague", "svleague", "sumo", "walker", "cruise", "port", "keisen", "yakata", "boat"]
     # 一覧にない情報源（会場の公式サイトなど、あとから足したもの）も必ず出力に入れる
-    ORDER += [n for n in list(src) + list(old) if n and n not in ORDER]
+    ORDER += list(dict.fromkeys(n for n in list(src) + list(old) if n and n not in ORDER))   # 同じ名前を2回入れない
     for name in ORDER:
         r = src.get(name)
         if name == "ltike": r = r or []          # 手入力の一覧：前回分は使わない（重なりを外した結果が正）
@@ -2279,6 +2321,7 @@ def main():
     except Exception as ex: log("  toho endtimes NG", ex)
     # 過去は1週間前まで（終了日で判定）
     events = [e for e in events if e["e"] >= KEEP_FROM.isoformat() and e["t"]]
+    events, ndup = dedup_events(events); log("  dedup", ndup)
     events.sort(key=lambda e: (e["d"], e["s"] or "99", e["t"]))
     data = {"updated": dt.datetime.now(JST).isoformat(timespec="minutes"), "keepFrom": KEEP_FROM.isoformat(),
             "count": len(events), "events": events, "cache": {"walker": wcache, "cruise": ccache, "pia": pcache, "hev": hcache, "bus": bcache}}
@@ -2298,6 +2341,11 @@ def main():
         json.dump({"updated": data["updated"], "count": len(items), "items": items}, f, ensure_ascii=False, separators=(",", ":"))
     log("total", len(events), {k: len(v) for k, v in src.items()})
 
+if __name__ == "__main__" and sys.argv[1:2] == ["--dedup"]:
+    # すでにある data/tokyo-events.json の重複だけを整理する（手入力・情報元さがしのあとに使う）
+    j = json.load(open(OUT, encoding="utf-8")); j["events"], n = dedup_events(j["events"]); j["count"] = len(j["events"])
+    with open(OUT, "w", encoding="utf-8") as f: json.dump(j, f, ensure_ascii=False, separators=(",", ":"))
+    print("dedup", n); sys.exit(0)
 if __name__ == "__main__":
     if os.environ.get("ONLY"):   # 動作確認用：指定した情報源だけを取得して表示する
         res = {}
