@@ -293,6 +293,8 @@ details.mfold>.mfb{padding-bottom:4px}
 .mbanner.big .bm{-webkit-line-clamp:unset;display:block}
 .mbanner.big .bx{display:none}.mbanner.big .bfull{display:block}
 .mbanner.big .bl{max-height:none}
+.mbanner .bl.lv{padding:4px 10px}.mbanner .bl.lv .bm{-webkit-line-clamp:1;font-size:.92em}
+.mbanner.big .bl.lv .bx{display:block}.mbanner.big .bl.lv .bfull{display:none}
 .mbanner .bclr{margin-top:6px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;padding:5px 10px;font-size:.9em}
 .mbanner.big{bottom:auto;max-height:calc(100% - 20px);overflow:auto}
 
@@ -4451,7 +4453,7 @@ function applyMapMode(){
   const ab=$("#anaMap"); if(ab) ab.textContent = detail ? "🗺 詳しい地図 ▼" : "簡易地図 ▼";
   $("#mapMode").textContent = ana ? "📊 解析（Claude）▼" : biz ? "🚕 営業 GPS（GitHub）▼" : "▶ 再生（Claude）▼";
   if(typeof bizButtons==="function") bizButtons();
-  if(biz) setTimeout(()=>{ try{ hsBtn(); hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); }catch(e){} },0);
+  if(biz) setTimeout(()=>{ try{ hsBtn(); hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); trnLoad(false).then(()=>bannerRender()); }catch(e){} },0);
   if(typeof fButtons==="function") fButtons();
   $("#anaKind").textContent = `対象：${anaKindName()} ▾`;
   $("#anaMet").textContent = `色：${ANA_MET[mp.anaMet||"n"]} ▾`;
@@ -4931,6 +4933,7 @@ map:["地図",`
 <li>空車で流した道や他の車の多さは日報にないので入っていません。日報が増えるほど当たりやすくなります。運転中は操作しないでください。</li></ul>
 <h3>営業モードの表示</h3><ul>
 <li>📋 下の「乗せた場所」の一覧は、<b>期待値の大きい順</b>（乗せられる見込み×平均単価。今の時刻に近い乗車・同じ曜日の種類・同じ天気ほど重く数えます）。「並び順」で回数順・近い順にも変えられます。</li>
+<li>✈🚃 上のバナーに羽田（これから1時間の到着便数・遅れ便）と電車（遅れ・見合わせ）の行が出て、くわしい情報は横に流れます。その行をタップすると一覧が出ます。</li>
 <li>🎫 緑の吹き出し：3時間以内に終わる今日のイベント。タップで詳細。</li>
 <li>✈ 左下の羽田ボタン：今から1時間の羽田の到着便数（国内・国際）と乗客の目安。タップで1時間ごとの時間帯の表が出ます。1時間に10便以上の時間帯があると、ポップアップでお知らせします（1時間に1回まで）。</li>
 <li>📍 で現在地を出せます。</li></ul>
@@ -6327,7 +6330,36 @@ function bannerItems(){
       L.push({k:"",c:"#ca8a04",m:`💰 15分以内で高単価：${townShort(b.t)||b.t} 約${b.min}分・平均${yen(b.avg)}円`,
         x:[`見込み ${Math.round(b.rate*100)}%（${b.n}回）`, `最高${yen(b.max)}円`, ...H.slice(1).map((a,i)=>`${i+2}位 ${townShort(a.t)||a.t} 約${a.min}分・平均${yen(a.avg)}円`), "🧭 行きたい・🎯 狙う・🤖 お任せ で行き先を決めると切り替わります"],
         full:H.map((a,i)=>`${i+1}. ${esc(a.t)}　約${a.min}分・平均${yen(a.avg)}円・見込み${Math.round(a.rate*100)}%（${a.n}回）`).join("<br>")+`<div style="opacity:.75;margin-top:4px">今の時刻・曜日の種類・天気が近い日報から、5,000円以上の乗車だけで計算（15分以内で行ける町）</div>`}); } }
+  try{ L.push(...bannerLive()); }catch(e){}
   return L;
+}
+// 羽田・電車の行：情報は横に流して表示、タップで一覧（ポップアップ）を出す
+function bannerLive(){ const L=[];
+  if(hd.data && !hdStale()){ const S=hsSlots(6), o=S[0], n=o.D+o.I, now=Math.floor(Date.now()/60000);
+    const dly=hd.data.flights.filter(f=>!f.c&&!f.ar&&!f.a&&hdMin(f.e)!=null&&hdMin(f.s)!=null&&hdMin(f.e)-hdMin(f.s)>=30&&hdMin(f.e)>=now&&hdMin(f.e)<now+180).sort((p,q)=>hdMin(p.e)-hdMin(q.e));
+    const cx=hd.data.flights.filter(f=>f.c&&hdMin(f.s)!=null&&hdMin(f.s)>=now-60&&hdMin(f.s)<now+360).length;
+    L.push({k:"hnd",live:1,c:"#0284c7",m:`✈ 羽田 1時間で${n}便（国内${o.D}・国際${o.I}${(o.kD||o.kI)?`・約${(o.pD+o.pI).toLocaleString()}人`:""}）${n>=HS_ALERT?" 🔥多い":""}`,
+      x:[...S.slice(1).filter(s=>s.D+s.I>0).map(s=>`${hsHM(s.a)}〜 ${s.D+s.I}便（国内${s.D}・国際${s.I}）${s.D+s.I>=HS_ALERT?"🔥":""}`),
+         ...dly.slice(0,6).map(f=>`遅れ ${hhmmOf(f.e)}着 ${f.o}${f.k==="I"?"（国際）":""} 定刻${hhmmOf(f.s)}`),
+         cx?`欠航 ${cx}便`:""].filter(Boolean)}); }
+  let T=null; try{ T=tr; }catch(e){}
+  if(T&&T.data){ const D=T.data, age=Math.round(Date.now()/60000-hdMin(D.updated));
+    if(IS_PAGES||age<=150){ const I=(D.items||[]).slice().sort((a,b)=>trCls(a.status||"")-trCls(b.status||"")), F=(D.focus||[]).filter(x=>trCls(x.status||"")<2);
+      const nS=I.filter(x=>trCls(x.status||"")===0).length, nD=I.filter(x=>trCls(x.status||"")===1).length;
+      L.push({k:"trn",live:1,c:nS?"#dc2626":nD?"#ea580c":"#16a34a",m:I.length?`🚃 電車 ${nS?`見合わせ${nS}・`:""}遅延${nD}${I.length-nS-nD?`・ほか${I.length-nS-nD}`:""}${F.length?`（★京急・成田・新幹線 ${F.length}）`:""}`:`🚃 電車 関東の遅れ・見合わせなし`,
+        x:[...F.map(x=>`★${x.line} ${x.status||""}`), ...I.filter(x=>!F.some(f=>f.line===x.line)).map(x=>`${x.line} ${x.status||""}`)].slice(0,14)}); } }
+  return L;
+}
+const hhmmOf=t=>String(t||"").slice(11,16);
+function trSheet(){ let T=null; try{ T=tr; }catch(e){} const D=T&&T.data; if(!D){ toast("電車の情報を読み込み中です"); return; }
+  const I=(D.items||[]).slice().sort((a,b)=>trCls(a.status||"")-trCls(b.status||"")), F=(D.focus||[]).filter(x=>trCls(x.status||"")<2), age=Math.round(Date.now()/60000-hdMin(D.updated));
+  const h=(F.length?`<div class="trgh">★ 京急線・成田エクスプレス・新幹線</div>`+F.map((it,i)=>trCard(it,"f"+(D.focus||[]).indexOf(it),true)).join(""):"")
+    +`<div class="trgh">関東の運行情報（${I.length}件）</div>`+(I.length?I.map(it=>trCard(it,(D.items||[]).indexOf(it),true)).join(""):`<div class="muted" style="padding:8px 4px">いま関東の鉄道に遅延・運転見合わせなどの情報はありません。</div>`)
+    +`<div class="muted" style="font-size:calc(11px*var(--fs,1));margin-top:8px">Yahoo!路線情報（情報提供：レスキューナウ）・${age<=1?"いま":age+"分前"}に検索。タップで詳しく。</div>`;
+  openSheet("🚃 電車の運行情報",`<div id="trSheetL">${h}</div>`,[{label:"電車タブで見る",cls:"sub",fn:()=>$("#tab-trn").click()},{label:"閉じる",cls:"ghost"}]);
+  const box=$("#trSheetL"); if(box) box.querySelectorAll(".tc").forEach(el=>el.onclick=()=>{ const k=String(el.dataset.i), it=k[0]==="f"?(D.focus||[])[+k.slice(1)]:(D.items||[])[+k]; if(!it) return;
+    openSheet(`${it.line}（${it.status||""}）`,`<div style="line-height:1.7">${esc(it.text||it.short||"")}</div><div class="muted" style="font-size:calc(12px*var(--fs,1));margin-top:6px">${esc(it.company||"")}。最新は各鉄道会社の案内で確かめてください。</div>`,
+      [{label:"Yahoo!路線情報で見る",cls:"sub",fn:()=>window.open(it.url,"_blank")},{label:"↩ 一覧へ戻る",cls:"sub",fn:trSheet},{label:"閉じる",cls:"ghost"}]); });
 }
 let bnHC={at:0,v:null};
 function bnHigh(){ if(Date.now()-bnHC.at<(bnHC.v===null?3000:60000)) return bnHC.v;
@@ -6339,8 +6371,8 @@ function bannerRender(){
   let L=[]; try{ L=bannerItems(); }catch(e){ L=[{k:"",c:"#ca8a04",m:"💰 バナーを作れませんでした",x:[String(e&&e.message||e)],full:""}]; }
   if(!L.length){ el.hidden=true; el.innerHTML=""; el._k=""; return; }
   const key=JSON.stringify(L)+bnBig; if(el._k===key&&!el.hidden) return; el._k=key;
-  el.hidden=false; el.classList.toggle("big",bnBig); try{ vcAutoBanner(L); }catch(e){}
-  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl" style="--c:${o.c}"><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}${o.k?`<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div>`:""}</div></div>`; }).join("");
+  el.hidden=false; el.classList.toggle("big",bnBig); try{ vcAutoBanner(L.filter(o=>!o.live)); }catch(e){}
+  el.innerHTML=L.map(o=>{ const xs=o.x.join("　／　"); return `<div class="bl${o.live?" lv":""}" style="--c:${o.c}"${o.live?` data-bk="${o.k}"`:""}><div class="bm">${esc(o.m)}</div>${xs?`<div class="bx"><span style="--d:${Math.max(8,Math.round([...xs].length*0.28))}s">${esc(xs)}</span></div>`:""}<div class="bfull">${o.full||""}${o.k&&!o.live?`<div><button class="bclr" data-bclr="${o.k}">✕ この${o.k==="dest"?"方面":o.k==="aim"?"狙い":"お任せ"}を消す</button></div>`:""}</div></div>`; }).join("");
   el.querySelectorAll("[data-bclr]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.bclr;
     if(k==="dest") mp.bizDest=[]; else if(k==="aim") mp.aim=null; else mp.omkB=null; saveAna(); bnHC.at=0; drawMap(); bizInfo(); bannerRender(); });
   bannerLayout();
@@ -6349,7 +6381,9 @@ function bannerLayout(){ const el=$("#mapBanner"), c=document.querySelector("#v-
   if(bnBig){ el.style.top="10px"; return; } el.style.top=((c&&c.offsetParent?c.offsetTop+c.offsetHeight:0)+8)+"px"; }
 { const el=$("#mapBanner");
   ["pointerdown","touchstart","mousedown","pointerup","click"].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
-  el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return; bnBig=!bnBig; el._k=""; bannerRender(); }); }
+  el.addEventListener("click",e=>{ if(e.target.closest("[data-bclr]")) return;
+    const lv=e.target.closest("[data-bk]"); if(lv){ if(lv.dataset.bk==="hnd") hsSheet(); else trSheet(); return; }   // 羽田・電車の行はタップで一覧
+    bnBig=!bnBig; el._k=""; bannerRender(); }); }
 every(2000,bannerRender); window.addEventListener("resize",bannerLayout);
 $("#bizDest").onclick=e=>{ e.stopPropagation(); destSheet(); };
 // 📍 現在地：GitHub版は端末のGPS、マッキー版はGitHub版が送った現在地を取り直して、地図をそこへ
@@ -6367,7 +6401,7 @@ document.querySelectorAll('details[data-fold="biztime"],details[data-fold^="help
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizNav").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
 $("#bizHnd").onclick=e=>{ e.stopPropagation(); hsSheet(); };
 ["pointerdown","touchstart","mousedown"].forEach(t=>$("#bizHnd").addEventListener(t,e=>e.stopPropagation(),{passive:true}));
-every(30000,()=>{ if(mp.mode!=="biz" || $("#v-map").hidden) return; hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); hsBtn(); });
+every(30000,()=>{ if(mp.mode!=="biz" || $("#v-map").hidden) return; hndLoad(false).then(()=>{ hsBtn(); hsCheck(); }); hsBtn(); try{ trnLoad(false); }catch(e){} });
 // 羽田・電車のデータを読む（中継があれば2分、なければ5分は読み直さない）。新しい方だけ使う
 async function liveLoad(S, kind, file, key, view, render, force){
   if(S.loading) return; if(!force && S.data && Date.now()-S.at<(relayUrl()?2:5)*60000) return;
