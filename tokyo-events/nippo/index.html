@@ -2924,7 +2924,9 @@ function prefsObj(){ const ls={}; for(const k of PREF_LS){ try{ const v=localSto
 let prefsT=null, prefsLive=false;   // 起動直後の自動の保存では「変更した」扱いにしない（新しい端末で保存済みの設定を上書きしないため）
 setTimeout(()=>{ if(typeof store==="undefined"||store!=="db") prefsLive=true; },4000);
 function prefsTouch(force){ if(!prefsLive&&!force) return; try{ localStorage.setItem(PREF_AT,new Date().toISOString()); }catch(e){} clearTimeout(prefsT); prefsT=setTimeout(prefsPush,1500); try{ if(typeof autoSyncSoon==="function") autoSyncSoon(); }catch(e){} }
+let prefsSynced=false;   // 保存データ（アカウント）の設定を一度読み込んで合わせるまでは、保存先へ書かない（端末の保存が消えていたとき、空の設定で上書きしないため）
 async function prefsPush(){ clearTimeout(prefsT); prefsT=null; if(typeof store==="undefined"||store!=="db") return;
+  if(!prefsSynced){ prefsT=setTimeout(prefsPush,2000); return; }
   try{ await col().doc("_prefs").set({...prefsObj(), updatedAt:new Date().toISOString()}); }catch(e){} }
 // 受け取った設定を、項目ごとに「後から変えた方」だけ取り込む。戻り値：{changed:取り込んだ, mine:こちらの方が新しい項目がある}
 function prefsMerge(P, myAt){
@@ -2981,15 +2983,16 @@ let unsub=null;
 function canAccount(){ return !!(db && uid); }
 function startAccount(){
   if(unsub){ unsub(); unsub=null; }
-  store="db"; reports={}; geoLoaded=false;
+  store="db"; reports={}; geoLoaded=false; prefsSynced=false;
   let first=true;
   const timer=setTimeout(()=>{ if(first) $("#listNote").textContent="保存データにまだ接続できていません…"; },10000);
   unsub = col().onSnapshot(snap=>{
     if(!snap.metadata.fromCache){ clearTimeout(timer); }
     first=false;
     const next={}; let P=null; snap.docs.forEach(doc=>{ const v=doc.data(); if(doc.id==="_prefs") P=v; else if(v && v.date) next[doc.id]=v; });
-    if(P){ const r=prefsMerge(JSON.parse(JSON.stringify(P))); if(r.mine) prefsPush(); if(r.changed) prefsRefresh(); }
-    else prefsPush();
+    const fresh=!(snap.metadata&&snap.metadata.fromCache);   // 保存先から届いた（端末の控えではない）
+    if(P){ const r=prefsMerge(JSON.parse(JSON.stringify(P))); if(fresh) prefsSynced=true; if(r.mine&&prefsSynced) prefsPush(); if(r.changed) prefsRefresh(); }
+    else if(fresh){ prefsSynced=true; prefsPush(); }
     prefsLive=true;
     reports=next;
     if(!$("#v-list").hidden) renderList();
