@@ -2893,7 +2893,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
    APIキー・トークンのような秘密の値は入れない */
 const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del","out-hnd-dmin","out-nippo-autosync","out-nippo-autozip","out-nippo-navplan"];
 /* 設定を「中の項目ごと」に合わせる道具：一方の端末で1つ変えても、もう一方で変えたほかの項目は消さない */
-const PREF_OWN=["out-nippo-del","out-nippo-tsuke","out-nippo-tsuke-del","out-nippo-shift","out-nippo-agg2"];   // それぞれ専用の合わせ方があるもの
+const PREF_OWN=["out-nippo-del","out-nippo-tsuke","out-nippo-tsuke-del","out-nippo-shift"];   // 集計（out-nippo-agg2）は項目ごと（チェック・表示・指標など）に、後から変えた方を残す   // それぞれ専用の合わせ方があるもの
 const PREF_DEV=new Set(["out-nippo-ana|mode"]);   // 端末ごとの画面の状態（同期で動かさない）
 const pjo=s=>{ try{ const o=typeof s==="string"?JSON.parse(s):s; return o&&typeof o==="object"&&!Array.isArray(o)?o:null; }catch(e){ return null; } };
 const pflat=o=>{ const r={}; for(const [a,v] of Object.entries(o||{})){ if(v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length) for(const [b,w] of Object.entries(v)) r[a+"|"+b]=w; else r[a]=v; } return r; };
@@ -2911,9 +2911,15 @@ const PREF_KA="out-nippo-prefs-keyat";   // 項目ごとの「最後に変えた
 const kaGet=()=>{ try{ return JSON.parse(localStorage.getItem(PREF_KA)||"{}")||{}; }catch(e){ return {}; } };
 let userAct=0; ["pointerdown","keydown","touchstart"].forEach(t=>document.addEventListener(t,()=>{ userAct=Date.now(); },{capture:true,passive:true}));
 function kaStamp(keys){ if(!keys.length) return; const K=kaGet(), now=new Date().toISOString(); keys.forEach(k=>K[k]=now); try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); }catch(e){} }
-try{ const _set=Storage.prototype.setItem; Storage.prototype.__set=_set;
+/* 端末の保存（localStorage）がいっぱいで書けないとき、設定は画面を開いている間だけ覚えておき、保存データ（アカウント）へは送る（開き直したら保存データから戻る） */
+const lsMem=new Map();
+try{ const _get=Storage.prototype.getItem, _rm=Storage.prototype.removeItem;
+  Storage.prototype.getItem=function(k){ if(this===window.localStorage&&lsMem.has(String(k))) return lsMem.get(String(k)); return _get.call(this,k); };
+  Storage.prototype.removeItem=function(k){ if(this===window.localStorage) lsMem.delete(String(k)); return _rm.call(this,k); };
+}catch(e){}
+try{ const _set=Storage.prototype.setItem; Storage.prototype.__set=function(k,v){ try{ _set.call(this,k,v); if(this===window.localStorage) lsMem.delete(String(k)); }catch(e){ if(this===window.localStorage&&(String(k)===SET_KEY||PREF_LS.includes(String(k))||String(k)===PREF_KA||String(k)===PREF_AT)) lsMem.set(String(k),String(v)); else throw e; } };
   Storage.prototype.setItem=function(k,v){ let old=null; try{ old=this.getItem(k); }catch(e){}
-    _set.call(this,k,v);
+    Storage.prototype.__set.call(this,k,v);
     if(!prefsQuiet && this===window.localStorage && old!==String(v) && (k===SET_KEY||PREF_LS.includes(k))){
       // 起動直後の自動の保存は数えない（ただし、その間に自分で操作して変えたものは数える）
       const live=(typeof prefsLive!=="undefined"&&prefsLive)||Date.now()-userAct<4000;
@@ -2946,7 +2952,8 @@ function prefsMerge(P, myAt){
     if(newer("st:"+f, f in settings)){ if(JSON.stringify(settings[f])!==JSON.stringify(v)){ Q.settings[f]=v; n++; } if(R["st:"+f]) K["st:"+f]=R["st:"+f]; } }
   if(P.ls&&typeof P.ls==="object") for(const [k,v] of Object.entries(P.ls)){ if(!PREF_LS.includes(k)||typeof v!=="string") continue; let cur=null; try{ cur=localStorage.getItem(k); }catch(e){}
     if(!PREF_OWN.includes(k)&&pjo(cur)&&pjo(v)){ const m=pmerge(pjo(cur),pjo(v),"ls:"+k,K,R,newer("ls:"+k,true),p=>PREF_DEV.has(k+"|"+p)); if(m){ const s=JSON.stringify(m); if(s!==cur){ Q.ls[k]=s; n++; } } if((R["ls:"+k]||"")>(K["ls:"+k]||"")) K["ls:"+k]=R["ls:"+k]; continue; }
-    if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||k==="out-nippo-shift"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k]; } }
+    if(k==="out-nippo-del"||k==="out-nippo-tsuke"||k==="out-nippo-tsuke-del"||k==="out-nippo-shift"||newer("ls:"+k, cur!=null)){ if(cur!==v){ Q.ls[k]=v; n++; } if(R["ls:"+k]) K["ls:"+k]=R["ls:"+k];
+      for(const [rk,rt] of Object.entries(R)) if(rk.startsWith("ls:"+k+"|")&&rt>(K[rk]||"")) K[rk]=rt; } }   // 中の項目ごとの時刻も受け取る（次に合わせるとき、こちらで変えた項目だけが勝つように）
   for(const [k,t] of Object.entries(K)) if(t>(R[k]||"")){ mine=true; break; }
   if(n){ prefsApply(Q); }
   try{ Storage.prototype.__set.call(localStorage,PREF_KA,JSON.stringify(K)); localStorage.setItem(PREF_AT,Q.at||""); }catch(e){}
@@ -2962,10 +2969,10 @@ function prefsApply0(P){
     if(k==="out-nippo-tsuke"){ localStorage.setItem(k, tkMergeStr(localStorage.getItem(k), v)); }
     else if(k==="out-nippo-tsuke-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
     else if(k==="out-nippo-del"){ const m=JSON.parse(localStorage.getItem(k)||"{}"), n=JSON.parse(v||"{}"); for(const [d,t] of Object.entries(n)) if(!m[d]||m[d]<t) m[d]=t; localStorage.setItem(k,JSON.stringify(m)); }
-    else if(k==="out-nippo-agg2"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(n&&(!m||(n.at||"")>(m.at||"")||(!n.at&&!m.at))) localStorage.setItem(k,v); }
+    else if(k==="out-nippo-agg2"){ const n=JSON.parse(v||"null"); if(n&&Array.isArray(n.tabs)) localStorage.setItem(k,v); }   // 項目ごとに合わせ終わったもの
     else if(k==="out-nippo-shift"){ const m=JSON.parse(localStorage.getItem(k)||"null"), n=JSON.parse(v||"null"); if(!n) continue; const out=m?JSON.stringify(shiftMerge(m,n)):v; localStorage.setItem(k,out); if(m&&out!==v) setTimeout(()=>{ try{ prefsTouch(true); }catch(e){} },800); } /* 出番は日ごとに合わせる（どちらの端末で入れた出番・時間も消さない） */
     else localStorage.setItem(k,v); }catch(e){}
-  try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"&&(v.at||"")>=(ag.at||"")){ ag=v; agFix(); } }catch(e){}
+  try{ const v=JSON.parse(localStorage.getItem("out-nippo-agg2")||"null"); if(P.ls&&("out-nippo-agg2" in P.ls)&&v&&Array.isArray(v.tabs)&&v.tabs.length>=3&&typeof ag!=="undefined"){ ag=v; agFix(); } }catch(e){}
   try{ localStorage.setItem(PREF_AT,P.at||new Date().toISOString()); }catch(e){}
   try{ applyFont(); }catch(e){} try{ applyTabFonts(); ifsApply(); }catch(e){}
   prefsReload();
@@ -2997,7 +3004,7 @@ function startAccount(){
     first=false;
     const next={}; let P=null; snap.docs.forEach(doc=>{ const v=doc.data(); if(doc.id==="_prefs") P=v; else if(v && v.date) next[doc.id]=v; });
     const fresh=!(snap.metadata&&snap.metadata.fromCache);   // 保存先から届いた（端末の控えではない）
-    if(P){ const r=prefsMerge(JSON.parse(JSON.stringify(P))); if(fresh) prefsSynced=true; if(r.mine&&prefsSynced) prefsPush(); if(r.changed) prefsRefresh(); }
+    if(P){ const r=prefsMerge(JSON.parse(JSON.stringify(P))); prefsSynced=true; if(r.mine&&prefsSynced) prefsPush(); if(r.changed) prefsRefresh(); }
     else if(fresh){ prefsSynced=true; prefsPush(); }
     prefsLive=true;
     reports=next;
