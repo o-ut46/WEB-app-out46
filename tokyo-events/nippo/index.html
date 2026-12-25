@@ -845,7 +845,16 @@ function openSheet(title, html, actions){
   $("#sheetBg").hidden=false;
 }
 function closeSheet(){ $("#sheetBg").hidden=true; $("#sheet").innerHTML=""; }
-$("#sheetBg").addEventListener("click", e=>{ if(e.target.id==="sheetBg") closeSheet(); });
+// タップで出した一覧・表・グラフ（ポップアップ）は、もう一度タップすると閉じる。
+// ボタン・リンク・入力欄・タップで動く項目を押したときと、入力欄のあるポップアップ・文字を選んだときは閉じない
+function sheetTapClose(t){ const s=$("#sheet"); if(!s||!s.contains(t)) return false;
+  if(s.querySelector("input,textarea,select,[contenteditable]")) return false;
+  try{ if(String(getSelection()||"").length) return false; }catch(e){}
+  for(let n=t; n&&n!==s; n=n.parentElement){ if(n.matches&&n.matches("button,a,input,select,textarea,label,summary,details,[data-tip],[role=button],.tc")) return false; if(n.onclick) return false;
+    if(n.dataset&&Object.keys(n.dataset).length) return false;   // data-◯◯ の付いた項目はタップで動くものとして扱う
+    if(getComputedStyle(n).cursor==="pointer") return false; }
+  return true; }
+$("#sheetBg").addEventListener("click", e=>{ if(e.target.id==="sheetBg" || sheetTapClose(e.target)) closeSheet(); });
 
 /* ---------- 時刻・集計 ---------- */
 function normTime(t){
@@ -1845,9 +1854,10 @@ function chartMeasure(){ const top=$("#aggTop"); if(!top) return; const cw=top.q
 function chartTips(cw){
   const tip=cw.querySelector("#chartTip"); if(!tip) return;
   cw.querySelectorAll("[data-tip]").forEach(el=>{
-    const showTip=()=>{ const r=cw.getBoundingClientRect(), br=el.getBoundingClientRect(); tip.textContent=el.dataset.tip; tip.hidden=false;
+    const showTip=()=>{ const r=cw.getBoundingClientRect(), br=el.getBoundingClientRect(); tip.textContent=el.dataset.tip; tip.hidden=false; tip._el=el; tip._at=Date.now();
       const x=Math.min(cw.scrollLeft+r.width-tip.offsetWidth-4, Math.max(cw.scrollLeft+4, br.left-r.left+cw.scrollLeft+br.width/2-tip.offsetWidth/2)); tip.style.left=x+"px"; tip.style.top="2px"; };
-    el.addEventListener("pointerenter",showTip); el.addEventListener("click",showTip);
+    // 同じ棒・点をもう一度タップすると数字を消す（指で触れた直後のタップは、出すほうとして数える）
+    el.addEventListener("pointerenter",showTip); el.addEventListener("click",e=>{ if(!tip.hidden&&tip._el===el&&Date.now()-tip._at>350){ e.stopPropagation(); tip.hidden=true; tip._el=null; return; } showTip(); });
   });
   cw.addEventListener("pointerleave",()=>tip.hidden=true);
 }
@@ -4935,7 +4945,7 @@ map:["地図",`
 <li><b>📊 解析モード</b>：乗せた（降ろした）町ごとの回数を色分けで表示します。町は丁目の位置から「いちばん近い町」で区切るので、重ならず、境目は白い線でくっきり分かれます（吹き出しや数字は出さず、色だけ）。地図を拡大すると、町の名前が出ます。<b>色：回数／単価 ▾</b>で、回数か地域別単価（その町の平均料金）かを選べます。どちらも濃い青→青→水色→緑→黄色の順で、黄色ほど多い・高いです。地図で地域をタップすると、そこから送った先（「降ろした場所」なら、そこへ乗せてきた出発地）を<b>線</b>で結んで表示します。線が太いほど回数が多く、丸の数字が回数です。</li>
 <li><b>送り先分析</b>（解析モードの「対象 ▾」で選ぶ）：色の付いた地域（乗せた町）をタップするか、検索欄に町名・丁目・区（例：六本木、六本木6丁目、港区）を入れると、そこで乗せたお客さんを送った先を多い順に出します。区ごとの割合、送り先ごとの回数・割合・平均料金・丁目・平均kmが分かり、地図にはオレンジの丸と線で送り先を描きます。上の年・月・曜日・祝日の絞り込みも効きます。</li>
 <li><b>🚕 営業モード</b>：端末の時計に合わせて、これからの1時間に過去よく乗せた場所を数字の丸で表示します。右の縦のバーかスライダーで6時間先まで見られます。年・月・曜日・祝日で絞れます。</li></ul>
-<h3>⛶ 全画面</h3><ul><li>地図の何もない所をタップすると全画面になり、もう一度タップすると元に戻ります（乗せた場所の丸・イベントの吹き出しなどをタップしたときは、今までどおりその情報が出ます）。</li></ul><h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
+<h3>⛶ 全画面・開いたものを閉じる</h3><ul><li>地図の何もない所をタップすると全画面になり、もう一度タップすると元に戻ります（乗せた場所の丸・イベントの吹き出しなどをタップしたときは、今までどおりその情報が出ます）。</li><li>タップで開いた一覧・表・グラフは、もう一度タップすると閉じます（ボタンや、タップで詳しく見られる項目を押したときは閉じません）。グラフの数字も、同じ棒や点をもう一度タップすると消えます。</li></ul><h3>🚕 現在地</h3><ul><li>地図の「📍」で現在地を使うと、今いる場所に<b>車のマーク</b>が出ます。走ると進む向きに回り、なめらかに動きます。</li><li>営業モードの下の欄に「いま：○○区○○」と、今いる場所の名前（記録にある住所から近いもの）が出ます。</li><li>地図の右の<b>「◎」（現在地ボタン）</b>を押すと、今いる場所に地図を合わせます（引きすぎているときは少し寄ります）。現在地を使っていないときは、押すと使い始めます。詳しい地図では左下の「📍」が同じ働きで、長押しで設定が開きます。</li><li>「📍」の中の「車について地図を動かす」をオンにすると、車が画面の端に来たとき地図が自動で動きます。</li><li>GitHub版（ホーム画面に置いたもの）で使えます。マッキー版では位置情報が使えません。</li></ul>
 <h3>🤖 お任せ・🎯 狙う（営業ナビ）</h3><ul>
 <li>営業モードの地図の左下「🤖 お任せ」→「🧭 これから90分の詳しい分析」を押すと、<b>これから90分で行くと良いエリア</b>を3つ出します。自分の日報から、同じ時間帯に乗せた回数・乗せられる見込み・平均料金を出し、<b>期待値</b>（見込み×平均料金）が高く、現在地から近いほど上に並べます。同じ曜日の種類（平日／土日祝）・同じ天気・最近の記録ほど重く数えます。</li><li><b>🎯 狙う</b>（営業モード・「お任せ」の上）：今いる場所（GPSか選んだ場所）から、<b>何分で行けるか</b>（10分以内／20分以内／30分以内／それ以上）と<b>狙う単価</b>（3,000円未満〜20,000円以上、💰とにかく高単価）で、着いた頃に乗せやすい地域を出します。地域を押すと、着くまでの時間、Googleマップの最短ルート、<b>途中で乗せられそうな町</b>を通るルートと、その道でどこかで乗せられる見込みを出します。「地図に線を出す」で、この画面の地図に目的地（オレンジ）と途中の町（緑）の線を引きます。</li><li><b>🤖 お任せ</b>（営業モードの地図の左下。🎯狙うの一番上からも開けます）：今の売上（税込）と目標（初めは15万円）、出庫・帰庫、これから取る休憩を入れると、あといくら・1時間あたりの必要なペース・いつもどおりなら届くかを出します。休憩はいつも売上が少ない時間に入れる案と、自分の日報での「休憩の長さと売上」の表も出します。足りないときは高単価の地域を出します。「🤖 AIに作戦を聞く」で文章の作戦も出せます（マッキー版）。出庫・帰庫は設定にも残ります。</li>
 <li>イベントの終演（🎫）や羽田の到着便（✈）が重なるエリアは少し上げ、理由の欄に出します。</li>
