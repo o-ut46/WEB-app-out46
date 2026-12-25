@@ -2891,7 +2891,7 @@ function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(setti
 /* ---------- 設定・集計設定も一緒に保存する ----------
    日報を保存するとき（アカウント保存）や書き出し（JSON・ZIP）に、設定と集計設定・表示の好みも入れる。
    APIキー・トークンのような秘密の値は入れない */
-const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del","out-hnd-dmin","out-nippo-autosync","out-nippo-autozip","out-nippo-navplan"];
+const PREF_LS=["out-nippo-loccode","out-nippo-adminkey","out-nippo-shift","out-nippo-del","out-nippo-agg2","out-nippo-ana","out-nippo-filter","out-nippo-name","out-nippo-rain","out-nippo-mapkind","out-nippo-map-pref","out-nippo-bizsort","out-nippo-bizsort2","out-nippo-bizev","out-nippo-gps","out-nippo-map-gps","out-nippo-relay","out-hnd-alert","out-hnd-open","out-hnd-range","out-hnd-sort","out-hnd-term","out-hnd-arr","out-trn-kind","out-trn-tab","out-nippo-omk","out-nippo-locshare","out-nippo-ev","out-nippo-ui","out-nippo-tsuke","out-nippo-tsuke-del","out-hnd-dmin","out-nippo-autosync","out-nippo-autozip","out-nippo-navplan"];
 /* 設定を「中の項目ごと」に合わせる道具：一方の端末で1つ変えても、もう一方で変えたほかの項目は消さない */
 const PREF_OWN=["out-nippo-del","out-nippo-tsuke","out-nippo-tsuke-del","out-nippo-shift"];   // 集計（out-nippo-agg2）は項目ごと（チェック・表示・指標など）に、後から変えた方を残す   // それぞれ専用の合わせ方があるもの
 const PREF_DEV=new Set(["out-nippo-ana|mode"]);   // 端末ごとの画面の状態（同期で動かさない）
@@ -2983,7 +2983,7 @@ function prefsReload(){ const L=k=>{ try{ return localStorage.getItem(k); }catch
   try{ const f=J("out-nippo-filter",null); if(f) for(const k in F_DEF) mp.F[k]={...F_DEF[k],...(f[k]||{})}; }catch(e){}
   try{ nameSel=L("out-nippo-name")||"all"; }catch(e){} try{ rainSel=L("out-nippo-rain")||"all"; }catch(e){}
   try{ mapKind=L("out-nippo-mapkind")||"simple"; }catch(e){}
-  try{ mp.bizSort=L("out-nippo-bizsort")||"count"; mp.bizEvOn=L("out-nippo-bizev")!=="off"; }catch(e){}
+  try{ mp.bizSort=L("out-nippo-bizsort2")||"ev"; mp.bizEvOn=L("out-nippo-bizev")!=="off"; }catch(e){}
   try{ hd.range=L("out-hnd-range")||"3"; hd.term=L("out-hnd-term")||"all"; hd.sort=L("out-hnd-sort")||"late"; hd.showArr=L("out-hnd-arr")==="1"; const dm=L("out-hnd-dmin"); if(HD_DLY[dm]) hd.dmin=+dm;
     hdOpen.clear(); J("out-hnd-open",[]).forEach(x=>hdOpen.add(x)); }catch(e){}
   try{ tr.tab=L("out-trn-tab")==="focus"?"focus":"all"; tr.kind=L("out-trn-kind")||"all"; }catch(e){}
@@ -4580,13 +4580,17 @@ const bizDelta = (m,T) => ((m-T)%1440+1440)%1440;
 function bizHits(T){
   T = T ?? bizT();
   const out=[], dtNow=navDayType(bizToday()), wxNow=navNowWx();
+  // 期待値の分母：この時刻に乗務していた日（今日と同じ曜日の種類を重く）
+  let act=0; for(const d of bizDates()){ const r=reports[d]; if(r&&navCovers(r,T)) act+=navDayType(d)===dtNow?1:0.35; } act=Math.max(act,1);
   for(const s of mp.bizList||[]){
     const v=geo[s.a]; if(!v) continue;
     const h=s.rides.map(r=>({...r, dl:bizDelta(r.m,T)})).filter(r=>r.dl<=60).sort((p,q)=>p.dl-q.dl);
     // 単価：今日と同じ曜日の種類・同じ天気の乗車を重く数えた平均（税込）
-    let sw=0, sf=0; for(const o of h){ const f=+o.x.fare||0; if(!f) continue; const ch=calHour(reports[o.d]||{},o.x.on), cd=ch?ch.date:o.d, wx=ch?wxCond(wxAt(ch.date,ch.h)):null;
-      const w=(navDayType(cd)===dtNow?1:0.5)*(wxNow&&wx?(wx===wxNow?1:0.35):0.8); sw+=w; sf+=f*w; }
-    out.push({...s, p:prj(v[0],v[1]), h, r:h.length?1-h[0].dl/60:0, avg:sw?Math.round(sf/sw):null});
+    // 期待値：今の時刻に近い乗車ほど重く（60分先で半分）数えて「乗せられる見込み」を出し、×単価
+    let sw=0, sf=0, tw=0; for(const o of h){ const f=+o.x.fare||0; const ch=calHour(reports[o.d]||{},o.x.on), cd=ch?ch.date:o.d, wx=ch?wxCond(wxAt(ch.date,ch.h)):null;
+      const w=(navDayType(cd)===dtNow?1:0.5)*(wxNow&&wx?(wx===wxNow?1:0.35):0.8); tw+=w*(1-o.dl/120); if(!f) continue; sw+=w; sf+=f*w; }
+    const avg=sw?Math.round(sf/sw):null, rate=Math.min(1,tw/act);
+    out.push({...s, p:prj(v[0],v[1]), h, r:h.length?1-h[0].dl/60:0, avg, rate, ev:avg?Math.round(rate*avg):0});
   }
   return out;
 }
@@ -4731,8 +4735,9 @@ function destBind(box){
 function bizInfo(){
   const box=$("#mapInfo"); if(!box) return; try{ bannerRender(); }catch(e){}
   const T=bizT(), ds=bizDates();
-  const G=gps||{}; const near = mp.bizSort==="near" && G.pos;
-  const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).map(s=>({...s, km:gpsKm(s.p)})).sort(near ? (a,b)=>a.km-b.km||b.h.length-a.h.length : (a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
+  const G=gps||{}; const near = mp.bizSort==="near" && G.pos, byN = mp.bizSort==="count";
+  const hits=(mp.bizHit||bizHits(T)).filter(s=>s.h.length).map(s=>({...s, km:gpsKm(s.p)})).sort(near ? (a,b)=>a.km-b.km||b.h.length-a.h.length : byN ? (a,b)=>b.h.length-a.h.length||a.h[0].dl-b.h[0].dl : (a,b)=>(b.ev||0)-(a.ev||0)||b.h.length-a.h.length||a.h[0].dl-b.h[0].dl);
+  const sortName = near ? "近い順（現在地から）" : byN ? "回数順" : "期待値の大きい順";
   const total=hits.reduce((t,s)=>t+s.h.length,0);
   const pl=G.pos?gpsPlace():null;
   let h=(G.on&&GPS_OK)?`<div class="gpsnow">🚕 <b>いま：</b>${G.pos?(pl?esc(pl.name)+`<small class="muted">（記録の住所から約${Math.round(pl.d*1000)}m）</small>`:"近くに記録の住所がありません"):"現在地をさがしています…"}${G.pos&&G.acc?`<small class="muted">・精度約${Math.round(G.acc)}m</small>`:""}</div>`:GPS_OK?`<div class="gpsnow muted">🚕 地図の「📍」を押すと、今いる場所に車のマークが出ます。</div>`:"";
@@ -4757,16 +4762,17 @@ function bizInfo(){
     const ws=[...new Set(mp.bizPk.map(s=>s.w))];
     h+=`<div class="muted" style="font-size:calc(12px*var(--fs,1));margin:6px 0">🎫 3時間以内に終わるイベント：${mp.bizPk.length}件（${ws.map(esc).join("・")}）。地図の緑の吹き出しをタップすると、大きく出ます。</div>`;
   }
-  if(hits.length && G.pos) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${near?"近い順（現在地から）":"回数順"} ▼</button></div>`;
+  if(hits.length) h+=`<div class="row" style="justify-content:flex-end;margin:4px 0"><button class="btn ghost" id="bizSortBtn" style="padding:6px 10px">並び順：${sortName} ▼</button></div>`;
   if(hits.length){
-    h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
-     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizFareCol(s.avg,s.h.length)};margin-right:5px"></span>${esc(s.a)}${s.avg?`<small class="muted"> 平均${yen(s.avg)}円</small>`:""}${toshinWard(s.a)?"":(r=>r&&r.n?`<small class="tsn"> 🏙都心${r.p}%</small>`:"")(toshinRate(townOf(s.a)))}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
+    h+=`<table class="cmp" style="margin-top:4px"><tr><th style="text-align:left">乗せた場所</th><th>期待値</th><th>回数</th><th>あと</th>${G.pos?"<th>距離</th>":""}<th style="text-align:left">乗せた時刻</th></tr>
+     ${hits.slice(0,12).map(s=>`<tr data-bspot="${esc(s.a)}" style="cursor:pointer${s.a===mp.bizSel?";font-weight:700":""}"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${bizFareCol(s.avg,s.h.length)};margin-right:5px"></span>${esc(s.a)}${s.avg?`<small class="muted"> 平均${yen(s.avg)}円</small>`:""}${toshinWard(s.a)?"":(r=>r&&r.n?`<small class="tsn"> 🏙都心${r.p}%</small>`:"")(toshinRate(townOf(s.a)))}${s.h.some(r=>r.x.pickup)?MUKAE:""}</td><td class="n">${s.ev?yen(s.ev)+"円":"–"}</td><td class="n">${s.h.length}</td><td class="n">${s.h[0].dl}分</td>${G.pos?`<td class="n">${s.km!=null?s.km.toFixed(1)+"km":"–"}</td>`:""}<td style="font-size:calc(12px*var(--fs,1))">${[...new Set(s.h.map(r=>r.x.on))].slice(0,4).map(esc).join("・")}</td></tr>`).join("")}</table>`;
   }
   h=h0+foldHtml("spots",`${hm(T).padStart(5,"0")}〜${hm((T+60)%1440).padStart(5,"0")} に乗せた場所<span class="muted">${ds.length}乗務・${total}回</span>`,h);
   box.innerHTML=h; destBind(box); foldBind(box);
-  const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順","",[
-    {label:"回数の多い順",cls:mp.bizSort!=="near"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort","count");}catch(e){} bizInfo(); }},
-    {label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort","near");}catch(e){} bizInfo(); }},
+  const sb=box.querySelector("#bizSortBtn"); if(sb) sb.onclick=()=>openSheet("一覧の並び順",`<div class="muted" style="line-height:1.6">期待値＝乗せられる見込み×平均単価。見込みは、この時刻に乗務していた日のうち、ここで乗せた割合です（今の時刻に近い乗車・今日と同じ曜日の種類・同じ天気ほど重く数えます）。</div>`,[
+    {label:"期待値の大きい順",cls:(mp.bizSort!=="near"&&mp.bizSort!=="count")?"":"sub",fn:()=>{ mp.bizSort="ev"; try{localStorage.setItem("out-nippo-bizsort2","ev");}catch(e){} bizInfo(); }},
+    {label:"回数の多い順",cls:mp.bizSort==="count"?"":"sub",fn:()=>{ mp.bizSort="count"; try{localStorage.setItem("out-nippo-bizsort2","count");}catch(e){} bizInfo(); }},
+    ...(G.pos?[{label:"現在地から近い順",cls:mp.bizSort==="near"?"":"sub",fn:()=>{ mp.bizSort="near"; try{localStorage.setItem("out-nippo-bizsort2","near");}catch(e){} bizInfo(); }}]:[]),
     {label:"やめる",cls:"ghost"}]);
   box.querySelectorAll("[data-bspot]").forEach(tr=>tr.onclick=()=>{ mp.bizSel=mp.bizSel===tr.dataset.bspot?null:tr.dataset.bspot; const s=(mp.bizHit||[]).find(o=>o.a===mp.bizSel); if(s&&mp.vb){ mp.vb={...mp.vb,x:s.p[0]-mp.vb.w/2,y:s.p[1]-mp.vb.h/2}; } drawMap(); bizInfo(); });
 }
@@ -4904,6 +4910,7 @@ map:["地図",`
 <li>現在地はGPS（ホーム画面のGitHub版）で決めます。GPSがないときは「📍 いる場所を選ぶ」で町を選べます。天気は観測があれば自動、なければ「☔ 天気」で選べます。</li>
 <li>空車で流した道や他の車の多さは日報にないので入っていません。日報が増えるほど当たりやすくなります。運転中は操作しないでください。</li></ul>
 <h3>営業モードの表示</h3><ul>
+<li>📋 下の「乗せた場所」の一覧は、<b>期待値の大きい順</b>（乗せられる見込み×平均単価。今の時刻に近い乗車・同じ曜日の種類・同じ天気ほど重く数えます）。「並び順」で回数順・近い順にも変えられます。</li>
 <li>🎫 緑の吹き出し：3時間以内に終わる今日のイベント。タップで詳細。</li>
 <li>✈ 左下の羽田ボタン：今から1時間の羽田の到着便数（国内・国際）と乗客の目安。タップで1時間ごとの時間帯の表が出ます。1時間に10便以上の時間帯があると、ポップアップでお知らせします（1時間に1回まで）。</li>
 <li>📍 で現在地を出せます。</li></ul>
@@ -5063,7 +5070,7 @@ var GPS_OK = (/\.github\.io$/.test(location.hostname) || location.protocol==="fi
 // 現在地の使う・使わないは、詳しい地図（nippo-map）と同じ設定を共有する（同じサイト内のlocalStorage）
 function gpsSave(v){ try{ localStorage.setItem("out-nippo-gps",v); localStorage.setItem("out-nippo-map-gps",v); }catch(e){} }
 function gpsPref(){ try{ const a=localStorage.getItem("out-nippo-gps"), b=localStorage.getItem("out-nippo-map-gps"); return a==="on"||(a==null&&b==="on"); }catch(e){ return false; } }
-try{ gps.on = gpsPref(); mp.bizSort = localStorage.getItem("out-nippo-bizsort")||"count"; }catch(e){}
+try{ gps.on = gpsPref(); mp.bizSort = localStorage.getItem("out-nippo-bizsort2")||"ev"; }catch(e){}
 function gpsKm(p){ if(!gps||!gps.pos||!p) return null; const q=prj(gps.pos[0],gps.pos[1]); return Math.hypot(p[0]-q[0],p[1]-q[1])/10; }
 // 現在地：車（タクシー）のマーク。進む向きに回し、動いたらなめらかに動かす
 const CAR_PATH=`<defs><linearGradient id="carGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".35" stop-color="#e6b422"/><stop offset=".65" stop-color="#c9a227"/><stop offset="1" stop-color="#8a6d0b"/></linearGradient></defs><rect x="-5" y="-9" width="10" height="18" rx="3.2" fill="url(#carGold)" stroke="#5c4300" stroke-width=".9"/>
