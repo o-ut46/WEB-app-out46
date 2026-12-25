@@ -2394,10 +2394,10 @@ function openDetail(dt){
   const r=reports[dt]; if(!r) return; const s=summarize(r);
   const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
   const nearMap=new Map(ridesNear(r).map(n=>[n.x,n]));
-  let rows = r.rides.map(x=>`<tr><td>${x.no??""}</td>
+  let rows = r.rides.map((x,i)=>`<tr><td>${x.no??""}</td>
     <td>${esc(x.on)}<br>${esc(x.off)}${(()=>{ const c=calHour(r,x.on); const w=c&&wxAt(c.date,c.h); return w?`<br><span class="muted">${isRain(w)?`☔${w[0]}mm`:(w[3]?esc(w[3]):"")}</span>`:""; })()}</td>
     <td>${esc(x.from)}<br>→ ${esc(x.to)}${x.via?`<br><span class="muted">経由 ${esc(x.via)}</span>`:""}${(()=>{ const n=nearMap.get(x); return n?n.hits.map(h=>`<div class="evhit sm">🎫 ${esc(h.e.t)}<br><span class="muted">${esc(h.why)}</span></div>`).join(""):""; })()}</td>
-    <td class="n">${x.km??"—"}km<br><b>${x.fare!=null?yen(x.fare):"—"}</b><br>${x.pickup?'<span class="tag">迎車</span>':'<span class="tag g">一般</span>'}</td></tr>`).join("");
+    <td class="n">${x.km??"—"}km<br><b>${x.fare!=null?yen(x.fare):"—"}</b><br>${x.pickup?'<span class="tag">迎車</span>':'<span class="tag g">一般</span>'}<div style="display:flex;gap:4px;justify-content:flex-end;margin-top:6px"><button type="button" class="dBtn" data-re="${i}" title="この乗車を直す">✏️</button><button type="button" class="dBtn" data-rd="${i}" title="この乗車を消す">🗑</button></div></td></tr>`).join("");
   let brk = (r.breaks||[]).map(b=>`<tr><td>${esc(b.start)}〜${esc(b.end)}</td><td class="n">${hm(span(b.start,b.end))}</td><td>${esc(b.place)}</td></tr>`).join("");
   const html=`
     ${r.driver?`<div style="margin-bottom:4px"><b>👤 ${esc(r.driver)}</b></div>`:""}<div class="muted" style="margin-bottom:6px">${esc(r.departTime)} 出庫 → ${esc(ret)} 入庫${holiday(dt)?`・<span class="hol">${esc(holiday(dt))}</span>`:""}</div>
@@ -2425,7 +2425,36 @@ function openDetail(dt){
       {label:"削除する",cls:"danger",fn:async()=>{ try{ await deleteReport(dt); toast("削除しました"); renderList(); }catch(e){ toast("削除できませんでした"); } }},
       {label:"やめる",cls:"ghost"}])},
     {label:"閉じる",cls:"ghost"}]);
+  // 一覧の中で乗車を1行ずつ直す・消す
+  $("#sheet").querySelectorAll("[data-re]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); rideEditSheet(dt,+b.dataset.re); });
+  $("#sheet").querySelectorAll("[data-rd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); rideDelSheet(dt,+b.dataset.rd); });
 }
+async function rideSave(dt,r,msg){ r.date=dt; try{ await saveReport(r); toast(msg); }catch(e){ toast("保存できませんでした"); } try{ renderList(); }catch(e){} openDetail(dt); }
+function rideDelSheet(dt,i){ const r0=reports[dt], x=r0&&r0.rides&&r0.rides[i]; if(!x) return;
+  openSheet(`乗車 No.${x.no??"?"} を消しますか？`,`<div class="muted" style="line-height:1.6">${esc(x.on||"")}〜${esc(x.off||"")}　${esc(x.from||"")} → ${esc(x.to||"")}<br>${x.km??"—"}km・${x.fare!=null?yen(x.fare)+"円":"—"}${x.pickup?"・迎車":""}</div>`,[
+    {label:"消す",cls:"danger",fn:()=>{ const r=JSON.parse(JSON.stringify(reports[dt])); r.rides.splice(i,1); rideSave(dt,r,"乗車を消しました"); }},
+    {label:"やめる",cls:"ghost",fn:()=>openDetail(dt)}]); }
+function rideEditSheet(dt,i){ const r0=reports[dt], x=r0&&r0.rides&&r0.rides[i]; if(!x) return;
+  const f=(k,lb,t,extra="")=>`<label class="f">${lb}<input ${t==="num"?'type="number" inputmode="decimal"':'type="text"'} data-rk="${k}" value="${esc(x[k]??"")}" ${extra}></label>`;
+  openSheet(`乗車 No.${x.no??"?"} を直す`,`
+    ${f("no","No","num",'inputmode="numeric"')}
+    ${f("on","乗車（HH:MM）","text",'inputmode="numeric" placeholder="18:59"')}
+    ${f("off","降車（HH:MM）","text",'inputmode="numeric" placeholder="19:20"')}
+    ${f("from","乗車地","text")}
+    ${f("to","降車地","text")}
+    ${f("via","経由地","text")}
+    ${f("km","営業km","num",'step="0.1"')}
+    ${f("fare","金額（円）","num",'inputmode="numeric"')}
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-rk="pickup" ${x.pickup?"checked":""} style="width:20px;height:20px">迎車</label>`,[
+    {label:"保存する",keep:true,fn:()=>{ const S=$("#sheet"), v=k=>{ const el=S.querySelector(`[data-rk="${k}"]`); return el?el.value.trim():""; };
+      const on=normTime(v("on")), off=normTime(v("off"));
+      if(v("on")&&!on || v("off")&&!off){ toast("時刻は 18:59 のように入れてください"); return; }
+      const r=JSON.parse(JSON.stringify(reports[dt])), y=r.rides[i];
+      y.no=v("no")===""?null:parseInt(v("no")); y.on=on; y.off=off; y.from=v("from"); y.to=v("to"); y.via=v("via");
+      y.km=v("km")===""?null:parseFloat(v("km")); y.fare=v("fare")===""?null:parseInt(v("fare"));
+      y.pickup=!!(S.querySelector('[data-rk="pickup"]')||{}).checked;
+      closeSheet(); rideSave(dt,r,"乗車を直しました"); }},
+    {label:"やめる",cls:"ghost",fn:()=>openDetail(dt)}]); }
 
 /* ---------- 🗑 日報の削除：日報ごと・名前ごと ---------- */
 function delOneSheet(dt){ const r=reports[dt]; if(!r) return;
