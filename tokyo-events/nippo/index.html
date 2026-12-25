@@ -3725,7 +3725,27 @@ async function updateMapLink(){
 }
 
 /* ---------- イベント（東京イベント＆クルーズの取り込み） ---------- */
-const EVD = () => window.NIPPO_EVENTS || {events:[]};
+// イベントの重複の整理：同じ日・同じ場所・同じ開始時刻で、タイトルが同じ（片方がもう片方を含む・よく似ている）ものは1件だけ残す
+// （scripts/tokyo_events.py の dedup_events と同じ決まり。手入力・情報元さがしで足した分にも効くよう、読み込んだときに通す）
+const DK_RE=/[^0-9a-z\u3040-\u30fa\u30fc-\u30ff\u4e00-\u9fff]/g, DK_MULTI=/ビッグサイト|幕張|フォーラム|屋形船|ホテル|マーケット/;
+const dkTitle=t=>String(t||"").normalize("NFKC").replace(/<br\s*\/?>/gi," ").toLowerCase().replace(/20\d\d/g,"").replace(DK_RE,"");
+const dkVenue=v=>String(v||"").normalize("NFKC").toLowerCase().replace(DK_RE,"");
+function dkDice(a,b){ const A={},B={}; for(let i=0;i<a.length-1;i++){ const k=a.slice(i,i+2); A[k]=(A[k]||0)+1; } for(let i=0;i<b.length-1;i++){ const k=b.slice(i,i+2); B[k]=(B[k]||0)+1; }
+  let n=0,c=0; for(const k in A){ n+=A[k]; c+=Math.min(A[k],B[k]||0); } for(const k in B) n+=B[k]; return n?2*c/n:0; }
+function dkSame(a,b,multi){ if(a===b) return !!a; const [s,l]=a.length<=b.length?[a,b]:[b,a]; if(s.length>=3&&l.includes(s)) return true; return !multi&&dkDice(a,b)>=0.7; }
+const dkScore=e=>[e.st==="中止"||e.st==="延期"?2:e.st==="掲載なし"?0:1, Object.values(e).filter(v=>v!==""&&v!=null).length, (e.t||"").length];
+const dkBetter=(a,b)=>{ const x=dkScore(a), y=dkScore(b); for(let i=0;i<3;i++) if(x[i]!==y[i]) return x[i]>y[i]; return false; };
+function dedupEvents(list){ const groups=new Map(), out=[];
+  for(const e0 of list||[]){ const e={...e0}; const key=e.d+"|"+(e.s||"")+"|"+dkVenue(e.v), tk=dkTitle(e.t), multi=DK_MULTI.test(e.v||"")||["bigsight","forum","yakata","walker"].includes(e.k);
+    let L=groups.get(key); if(!L) groups.set(key,L=[]);
+    const hit=L.find(g=>dkSame(g.tk,tk,multi));
+    if(!hit){ L.push({tk,i:out.length}); out.push(e); continue; }
+    const keep=out[hit.i];
+    if(dkBetter(e,keep)){ for(const k in keep) if(keep[k]!==""&&keep[k]!=null&&!e[k]&&k!=="st"&&k!=="od") e[k]=keep[k]; out[hit.i]=e; if(tk.length>hit.tk.length) hit.tk=tk; }
+    else for(const k in e) if(e[k]!==""&&e[k]!=null&&!keep[k]&&k!=="st"&&k!=="od") keep[k]=e[k]; }
+  return out; }
+let _evdSrc=null, _evdOut=null;
+const EVD = () => { const v=window.NIPPO_EVENTS || {events:[]}; if(v!==_evdSrc){ _evdSrc=v; _evdOut={...v, events:dedupEvents(v.events)}; } return _evdOut; };
 const CRUISE_K=["cruise","port","keisen","yakata","boat"];
 const isCr=e=>CRUISE_K.includes(e.k);
 const isPort=e=>e.k==="cruise"||e.k==="port"||(e.k==="keisen"&&!/レストラン/.test(e.t));
