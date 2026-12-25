@@ -1046,10 +1046,11 @@ No列が数字の行は「ride」、○回なら「deadhead」、○出なら「
  "depart":"出庫日時 MM/DD HH:MM",
  "return":"入庫日時 MM/DD HH:MM",
  "printed_count":"上部の指数表の『営業回数』の差引の数値。無ければnull",
- "printed_total":"『営業収入総額』『総営収』『営収総額』の数値（その日の営業収入の合計）。無ければnull",
+ "printed_total":"『営業収入総額』『総営収』『営収総額』の数値（その日の税込の営業収入の合計）。『税抜総営収』の欄はここに入れない。無ければnull",
  "driver":"乗務員の名前（『乗務員』『氏名』などの欄。名字だけでも可）。無ければnull",
- "sales_inc":"売上合計の税込の金額（『税込』『営収合計』『売上合計』などの欄）。無ければnull",
- "sales_ex":"売上合計の税抜の金額（『税抜』『本体』などの欄）。無ければnull",
+ "sales_inc":"売上合計の税込の金額（『税込』『総営収』『営収合計』『売上合計』などの欄）。無ければnull",
+ "sales_ex":"売上合計の税抜の金額（『税抜総営収』『税抜』『本体』などの欄）。無ければnull",
+ "tax":"右上の料金欄の『税金』の数値（税抜総営収のすぐ上の段。上部の指数表の『税金指数』ではありません）。無ければnull",
  "distance":"その日の走行距離 km（上部の指数表の『走行km』『総走行』などの差引。営業kmや実車kmではありません）。無ければnull",
  "rows":[{"type":"ride|break|deadhead|out|in","no":数値またはnull,"on":"HH:MM","off":"HH:MM","pickup":迎の列に1があればtrue,"from":"乗車地","to":"降車地","via":"経由地。空欄なら空文字","km":数値,"fare":合計金額の数値,"note":"いちばん右の備考の欄の文字。空欄なら空文字","cancel":備考の欄に『キャンセル』とあればtrue}]}
 
@@ -1077,7 +1078,8 @@ function parseLoose(text){
 /* 読み取った明細の金額の合計と、日報の営業収入総額 */
 const num0=v=>{ const n=parseInt(String(v??"").replace(/[^\d]/g,"")); return isFinite(n)&&n>0?n:null; };
 function rowsSum(res){ return (Array.isArray(res&&res.rows)?res.rows:[]).filter(r=>String(r.type||"").toLowerCase()==="ride").reduce((a,r)=>a+(num0(r.fare)||0),0); }
-const resTotal=res=>num0(res&&res.printed_total)||num0(res&&res.sales_inc);
+// 営業収入（税込）＝ 税抜総営収 ＋ 税金。読み取りが税抜総営収を総営収として返したときもこれで直す
+const resTotal=res=>{ const pt=num0(res&&res.printed_total), ex=num0(res&&res.sales_ex), tx=num0(res&&res.tax), inc=ex&&tx?ex+tx:null; return (pt&&!(inc&&pt===ex)?pt:null)||num0(res&&res.sales_inc)||inc||pt; };
 const onePage=res=>{ const p=String(res&&res.page||""); const m=p.match(/(\d+)\s*\/\s*(\d+)/); return !m||m[2]==="1"; };
 async function readOne(file, signal){
   const maxN = imgLimits?.maxCount || 4;
@@ -1097,7 +1099,7 @@ async function readOne(file, signal){
 `;
         const r2=parseLoose((await sample(fix+PROMPT(strips.length), {images:strips, modelTier:settings.tier||"default", signal})).text);
         const s2=rowsSum(r2);
-        if(Array.isArray(r2.rows)&&r2.rows.length&&Math.abs(s2-tot)<Math.abs(sum-tot)){ for(const k of ["date","depart","return","printed_count","printed_total","driver","sales_inc","sales_ex","distance","page"]) if(r2[k]==null&&res[k]!=null) r2[k]=res[k]; res=r2; }
+        if(Array.isArray(r2.rows)&&r2.rows.length&&Math.abs(s2-tot)<Math.abs(sum-tot)){ for(const k of ["date","depart","return","printed_count","printed_total","driver","sales_inc","sales_ex","tax","distance","page"]) if(r2[k]==null&&res[k]!=null) r2[k]=res[k]; res=r2; }
       }catch(e){ if(e&&e.code==="cancelled") throw e; }
     }
     return res;
@@ -1235,8 +1237,8 @@ function ocrParse(text){
   const dt=s=>{ if(!s) return null; const a=s.match(/(\d{1,2})\s*[\/月]\s*(\d{1,2})\D{0,4}?([01]?\d|2\d)\s*[:：]\s*([0-5]\d)/); if(a) return `${pad(+a[1])}/${pad(+a[2])} ${pad(+a[3])}:${a[4]}`; const b=s.match(/([01]?\d|2\d)\s*[:：]\s*([0-5]\d)/); return b?`${pad(+b[1])}:${b[2]}`:null; };
   out.depart=dt(near(/出\s*庫/)); out.return=dt(near(/入\s*庫/));
   const num=re=>{ const L=near(re); if(!L) return null; const a=L.replace(re,"").match(/\d[\d,]*(?:\.\d+)?/); return a?a[0].replace(/,/g,""):null; };
-  out.printed_total=num(/総\s*営\s*収/); out.distance=num(/走\s*行\s*(?:km|ＫＭ|キロ)?/i);
-  out.sales_inc=num(/税\s*込/); out.sales_ex=num(/税\s*抜/);
+  out.printed_total=num(/(?<!抜\s*)総\s*営\s*収/); out.tax=num(/税\s*金(?!\s*指)/); out.distance=num(/走\s*行\s*(?:km|ＫＭ|キロ)?/i);
+  out.sales_inc=num(/税\s*込/); out.sales_ex=num(/税\s*抜(?:\s*総\s*営\s*収)?/);
   for(const L of lines){ const a=L.match(/(?:乗\s*務\s*員|氏\s*名)\s*(?:名|コード)?\s*[:：]?\s+([^\d\s:：]{1,8})/); if(a && !/日報|記録/.test(a[1])){ out.driver=a[1]; break; } }
   if(!out.date){ const md=all.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/); if(md){ const y=new Date().getFullYear(); out.date=`${y}-${pad(+md[1])}-${pad(+md[2])}`; } }
   // 明細の行：時刻が2つある行
@@ -1296,6 +1298,7 @@ function mergePages(results){
     if(!d.driver && r.driver && r.driver!=="null") d.driver=String(r.driver).trim();
     const si=parseInt(String(r.sales_inc??"").replace(/[^\d]/g,"")); if(d.salesInc==null && si) d.salesInc=si;
     const se=parseInt(String(r.sales_ex??"").replace(/[^\d]/g,"")); if(d.salesEx==null && se) d.salesEx=se;
+    const tx=parseInt(String(r.tax??"").replace(/[^\d]/g,"")); if(d.tax==null && tx) d.tax=tx;
     const dk=parseFloat(String(r.distance??"").replace(/[^\d.]/g,"")); if(d.distKm==null && dk) d.distKm=dk;
     for(const row of (Array.isArray(r.rows)?r.rows:[])){
       const t=String(row.type||"").toLowerCase();
@@ -1317,6 +1320,11 @@ function mergePages(results){
     let y=+d.date.slice(0,4); if(retMD[0] < +d.date.slice(5,7)) y++;
     d.returnDate=`${y}-${pad(retMD[0])}-${pad(retMD[1])}`;
   }
+  // 営業収入（税込）＝ 税抜総営収 ＋ 税金（例：129,000＋12,900＝141,900円）
+  if(d.salesEx && d.tax){ const inc=d.salesEx+d.tax;
+    if(d.salesInc==null || d.salesInc===d.salesEx) d.salesInc=inc;
+    if(d.printedTotal==null || d.printedTotal===d.salesEx) d.printedTotal=inc; }
+  delete d.tax;
   sortDraft(d);
   return d;
 }
