@@ -2318,8 +2318,33 @@ function renderSummary(){
     if(cw.classList.contains("wide")){ chartZoomBtn(cw); const w=cw.clientWidth; if(w>40 && Math.abs(w-chartFit.w)>4){ chartFit.w=w; chartRedraw(0); } } }
 }
 
+/* ---------- 重複した日報は片方だけ残す ----------
+   同じ乗務（出庫・入庫の時刻、乗車の回数・金額・最初の乗車）が別の日付で2つ以上あるとき、
+   新しく保存したほうを1つ残し、ほかは削除する（GitHub版・マッキー版の両方から消える） */
+const dupSig=r=>{ const R=(r&&r.rides)||[]; if(!R.length) return null; const f=R[0]||{};
+  return [r.departTime||"",r.returnTime||"",R.length,R.reduce((s,x)=>s+(Number(x.fare)||0),0),f.on||"",f.off||"",f.from||"",f.to||""].join("|"); };
+function dupFind(){ const g={}; for(const [d,r] of Object.entries(reports)){ const k=dupSig(r); if(k) (g[k] ||= []).push(d); }
+  const drop=[]; for(const ds of Object.values(g)){ if(ds.length<2) continue;
+    ds.sort((a,b)=>String(reports[b].updatedAt||"").localeCompare(String(reports[a].updatedAt||""))||b.localeCompare(a));
+    drop.push(...ds.slice(1)); }
+  return drop; }
+let dupBusy=false;
+async function dupClean(){ if(dupBusy) return; const drop=dupFind(); if(!drop.length) return; dupBusy=true; let n=0;
+  try{ for(const d of drop){ try{ await deleteReport(d); n++; }catch(e){} } }finally{ dupBusy=false; }
+  if(n){ toast(`重複していた日報を${n}件削除しました（片方だけ残しています）`); renderList(); } }
+
+/* ---------- ☑ 選んで削除 ---------- */
+let selDel=null;   // 選んで削除の最中は Set（選んだ日付）
+function selDelStart(){ selDel=new Set(); renderList(); toast("消したい日報を押して選んでください"); }
+function selDelEnd(){ selDel=null; renderList(); }
+function selDelGo(){ const ds=[...(selDel||[])].sort(); if(!ds.length){ toast("日報を選んでください"); return; }
+  openSheet(`${ds.length}件の日報を削除しますか？`,`<div class="muted" style="line-height:1.6">${ds.map(d=>`${md(d)}(${WD[wday(d)]})${reports[d]&&reports[d].driver?` 👤${esc(reports[d].driver)}`:""}`).join("<br>")}<br>元に戻せません。GitHub版・マッキー版の両方から消えます。</div>`,[
+    {label:"削除する",cls:"danger",fn:async()=>{ let n=0; for(const d of ds){ try{ await deleteReport(d); n++; }catch(e){} } selDel=null; toast(n===ds.length?`${n}件削除しました`:`${n}件削除しました（${ds.length-n}件はできませんでした）`); renderList(); }},
+    {label:"やめる",cls:"ghost"}]); }
+
 function renderList(){
   renderSummary();
+  if(!selDel) setTimeout(dupClean,0);
   const box=$("#list");
   loadWxYears();
   const dates=Object.keys(reports).filter(dayOk).sort().reverse();
@@ -2328,7 +2353,7 @@ function renderList(){
   if(!dates.length){ box.innerHTML=`<div class="empty">まだ日報がありません。<br>「読み取り」から写真を選んでください。</div>`; return; }
   const byMonth={};
   dates.forEach(dt=>{ (byMonth[sm(dt)] ||= []).push(dt); });
-  let html="";
+  let html=selDel?`<div class="card" style="position:sticky;top:0;z-index:5;display:flex;gap:6px;align-items:center;flex-wrap:wrap;border:2px solid #dc2626"><b style="flex:1;min-width:120px">☑ 選んで削除：${selDel.size}件</b><button class="btn sub" data-sd="all">全部選ぶ</button><button class="btn danger" data-sd="go">削除する</button><button class="btn ghost" data-sd="end">やめる</button></div>`:"";
   for(const ym of Object.keys(byMonth).sort().reverse()){
     const ds=byMonth[ym]; let cnt=0,fare=0;
     let rainD=0, inc=0, ex=0, nInc=0, dist=0, nDist=0; ds.forEach(dt=>{ const r=reports[dt], s=summarize(r); cnt+=s.count; fare+=s.fare; if(dayWeather(r).rainH) rainD++;
@@ -2338,14 +2363,17 @@ function renderList(){
     for(const dt of ds){
       const r=reports[dt], s=summarize(r);
       const ret = r.returnDate ? `${md(r.returnDate)} ${r.returnTime}` : r.returnTime;
-      html+=`<div class="card day" data-d="${dt}">
-        <div class="d1"><b>${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円<button class="dBtn" data-dat="${dt}" title="取り込んだデータを見る・直す">📋</button><button class="dBtn" data-del="${dt}" title="この日報を削除">🗑</button></span></div>${r.driver?`<div class="muted" style="font-size:calc(12px*var(--fs,1))">👤 ${esc(r.driver)}</div>`:""}${(x=>x?`<div style="font-size:calc(12px*var(--fs,1));color:#b45309">⚠ 営業収入総額 ${yen(r.printedTotal||r.salesInc)}円と明細の合計が${yen(Math.abs(x))}円違います（📋 で直せます）</div>`:"")(totalDiff(r))}
+      html+=`<div class="card day" data-d="${dt}"${selDel&&selDel.has(dt)?' style="outline:3px solid #dc2626;background:#fef2f2"':""}>
+        <div class="d1"><b>${selDel?`<input type="checkbox" ${selDel.has(dt)?"checked":""} style="width:20px;height:20px;margin:0 6px 0 0;vertical-align:middle;pointer-events:none">`:""}${md(dt)}${wdHtml(dt)}${dayTags(dt)}</b><span class="amt">${yen(s.fare)}円<button class="dBtn" data-dat="${dt}" title="取り込んだデータを見る・直す">📋</button><button class="dBtn" data-del="${dt}" title="この日報を削除">🗑</button></span></div>${r.driver?`<div class="muted" style="font-size:calc(12px*var(--fs,1))">👤 ${esc(r.driver)}</div>`:""}${(x=>x?`<div style="font-size:calc(12px*var(--fs,1));color:#b45309">⚠ 営業収入総額 ${yen(r.printedTotal||r.salesInc)}円と明細の合計が${yen(Math.abs(x))}円違います（📋 で直せます）</div>`:"")(totalDiff(r))}
         <div class="d2">${esc(r.departTime||"—")} 出庫 → ${esc(ret||"—")} 入庫<br>
         拘束 ${hm(s.bind)}・休憩 ${hm(s.breakMin)}・${s.count}回（迎車${s.pickups}）・営業${s.km}km${r.distKm!=null?`・走行${r.distKm}km`:""}${salesLine(r)?`<br>${salesLine(r)}`:""}</div>${wxLine(r)}</div>`;
     }
   }
   box.innerHTML=html;
-  box.querySelectorAll(".day").forEach(el=>el.onclick=()=>openDetail(el.dataset.d));
+  box.querySelectorAll(".day").forEach(el=>el.onclick=()=>{ const d=el.dataset.d; if(selDel){ selDel.has(d)?selDel.delete(d):selDel.add(d); renderList(); return; } openDetail(d); });
+  box.querySelectorAll("[data-sd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const k=b.dataset.sd;
+    if(k==="go") selDelGo(); else if(k==="end") selDelEnd();
+    else { const vis=[...box.querySelectorAll(".day")].filter(el=>el.style.display!=="none").map(el=>el.dataset.d); const all=vis.every(d=>selDel.has(d)); vis.forEach(d=>all?selDel.delete(d):selDel.add(d)); renderList(); } });
   box.querySelectorAll("[data-dat]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); dataSheet(b.dataset.dat); });
   box.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); delOneSheet(b.dataset.del); });
   { const b=$("#btnDelMenu"); if(b) b.onclick=delMenu; }
@@ -2405,7 +2433,8 @@ function delOneSheet(dt){ const r=reports[dt]; if(!r) return;
     {label:"削除する",cls:"danger",fn:async()=>{ try{ await deleteReport(dt); toast("削除しました"); renderList(); }catch(e){ toast("削除できませんでした"); } }},
     {label:"やめる",cls:"ghost"}]); }
 function delMenu(){ const {c,none}=nameList();
-  openSheet("日報の削除",`<div class="muted" style="line-height:1.6">1日分だけ消すときは、一覧の日報の 🗑 を押してください。<br>名前を選ぶと、その名前の日報をまとめて消せます。</div>`,[
+  openSheet("日報の削除",`<div class="muted" style="line-height:1.6">1日分だけ消すときは、一覧の日報の 🗑 を押してください。<br>「☑ 選んで削除」で、好きな日報をいくつでも選んで消せます。<br>名前を選ぶと、その名前の日報をまとめて消せます。</div>`,[
+    {label:"☑ 選んで削除",cls:"wide",fn:()=>selDelStart()},
     ...Object.keys(c).sort().map(k=>({label:`👤 ${k}（${c[k]}日）`,cls:"sub wide",fn:()=>delNameSheet(k)})),
     ...(none?[{label:`名前なし（${none}日）`,cls:"sub wide",fn:()=>delNameSheet("__none")}]:[]),
     {label:"やめる",cls:"ghost"}]); }
