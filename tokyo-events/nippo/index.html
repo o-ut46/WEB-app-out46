@@ -1998,8 +1998,14 @@ function pickName(){
   const list=[["all",`全員（${Object.keys(reports).length}日）`],...Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,`${k}（${n}日）`])];
   if(none) list.push(["__none",`名前なし（${none}日）`]);
   if(Object.keys(c).length>=2 || Object.keys(settings.nameAlias||{}).length) list.push(["__merge","🔗 名前をまとめる・戻す"]);
-  pickSheet("名前で切り替え",list,nameSel,k=>{ if(k==="__merge") return nameMergeSheet(); nameSel=k; try{ localStorage.setItem("out-nippo-name",k); }catch(e){} renderList(); });
+  if(Object.keys(c).length || none) list.push(["__del","🗑 名前ごとに日報を削除"]);
+  pickSheet("名前で切り替え",list,nameSel,k=>{ if(k==="__merge") return nameMergeSheet(); if(k==="__del") return nameDelPick(); nameSel=k; try{ localStorage.setItem("out-nippo-name",k); }catch(e){} renderList(); });
 }
+function nameDelPick(){ const {c,none}=nameList();
+  openSheet("どの名前の日報を削除しますか？",`<div class="muted" style="line-height:1.6">選んだ名前の日報をまとめて削除します。次の画面でもう一度確かめます。</div>`,[
+    ...Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,n])=>({label:`👤 ${k}（${n}日）`,cls:"sub wide",keep:true,fn:()=>delNameSheet(k)})),
+    ...(none?[{label:`名前なし（${none}日）`,cls:"sub wide",keep:true,fn:()=>delNameSheet("__none")}]:[]),
+    {label:"やめる",cls:"ghost"}]); }
 function nameMergeSheet(){
   const raw={}; Object.values(reports).forEach(r=>{ const k=nameKey0(r.driver); if(k) raw[k]=(raw[k]||0)+1; });
   const A=settings.nameAlias||{}, names=Object.entries(raw).sort((a,b)=>b[1]-a[1]);
