@@ -6093,7 +6093,15 @@ function tkStart(auto, at, p){
   tk.block=null; tkPanel(); return rec;
 }
 function tkRide(auto, at){ const r=tkCur(); if(!r||r.st!=="wait") return; r.st="ride"; r.r={t:new Date(at||Date.now()).toISOString(), auto:!!auto}; tkPut(r); toast(auto?"🚕 つけ待ちの場所から500m離れたので、乗車にしました":"🚕 乗車"); tkPanel(); }
-function tkDrop(){ const r=tkCur(); if(!r||r.st!=="ride") return; const p=tkNowPos(); r.st="done"; r.e={t:new Date().toISOString(), p, a:tkAddr(p)}; tkPut(r); tk.block=p?{p}:null; toast("🏁 降車を記録しました"); tkPanel(); tkMatchAll(); }
+function tkDrop(){ const r=tkCur(); if(!r||r.st!=="ride") return; const p=tkNowPos(); r.st="done"; r.e={t:new Date().toISOString(), p, a:tkAddr(p)}; tkPut(r); tk.block=p?{p}:null; toast("🏁 降車を記録しました（現在地を確かめています）"); tkPanel(); tkMatchAll(); tkDropPos(r.id); }
+/* 降車の場所：押したときに、その場の現在地を取り直して入れる（GitHub版はこの端末のGPS、マッキー版はGitHub版が送った現在地） */
+async function tkFix(){ 
+  if(navigator.geolocation){ const p=await new Promise(ok=>{ try{ navigator.geolocation.getCurrentPosition(x=>ok([x.coords.latitude,x.coords.longitude]),()=>ok(null),{enableHighAccuracy:true,timeout:12000,maximumAge:15000}); }catch(e){ ok(null); } }); if(p) return p; }
+  if(!IS_PAGES){ try{ await locPull(true); }catch(e){} return tkNowPos(); }
+  return null; }
+async function tkDropPos(id){ const p=await tkFix(); if(!p) { toast("🏁 降車の現在地が取れませんでした。⏱ つけ待ちの一覧で場所を直せます"); return; }
+  const A=tkAll(), r=A.find(x=>x.id===id); if(!r||!r.e) return; if(r.e.edit) return;   // 手で直した場所は変えない
+  r.e.p=p; r.e.a=tkAddr(p); r.u=new Date().toISOString(); tkSaveAll(A); toast(`🏁 降車：${r.e.a}`); try{ if($("#tsukeBox")&&!$("#tsukeBox").hidden) renderTsuke(); }catch(e){} }
 function tkStop(){ const r=tkCur(); if(!r) return; r.st="stop"; r.x={t:new Date().toISOString()}; delete r.r; tkPut(r); tk.block=r.s.p?{p:r.s.p}:null; toast("■ つけ待ちを止めました（乗車ではない）"); tkPanel(); }
 // GPSで見張る：半径50mから3分動かない → 自動で開始。つけ待ち中に始めた所から500m以上 → 乗車
 const tk={anc:null, near:0, block:null};
@@ -6155,13 +6163,15 @@ function renderTsuke(){
     <div class="row" style="margin-top:8px"><button class="btn ${settings.tkAuto===false?"sub":""}" id="tkAutoB">${settings.tkAuto===false?"自動で始めない":"✓ 止まったら自動で始める"}</button></div></div>`; tkBindTop(box); return; }
   const G={}; for(const r of L){ const k=(r.title||"").trim(); (G[k] ||= []).push(r); }
   const keys=Object.keys(G).sort((a,b)=>(a===""?1:0)-(b===""?1:0)||G[b].length-G[a].length);
-  const stat=A=>{ const ride=A.filter(r=>r.st==="ride"||r.st==="done"), stop=A.filter(r=>r.st==="stop"), w=ride.map(r=>Date.parse(r.r.t)-Date.parse(r.s.t)).filter(x=>x>=0), f=A.map(r=>r.m&&+r.m.fare).filter(Boolean);
+  const stat=A=>{ const ride=A.filter(r=>r.st==="ride"||r.st==="done"), stop=A.filter(r=>r.st==="stop"), w=ride.map(r=>Date.parse(r.r.t)-Date.parse(r.s.t)).filter(x=>x>=0), f=A.map(r=>+tkFare(r)).filter(Boolean);
     return {n:A.length, ride:ride.length, stop:stop.length, wait:w.length?Math.round(w.reduce((a,b)=>a+b,0)/w.length/60000):null, fare:f.length?Math.round(f.reduce((a,b)=>a+b,0)/f.length):null}; };
   const row=r=>{ const st=Date.parse(r.s.t), D=r.s.t.slice(0,10), lbl=r.st==="wait"?"⏱ 待ち中":r.st==="ride"?"🚕 乗車中":r.st==="done"?"🚕 乗車":"■ 止めた";
     const wait=r.r?tkMin(Date.parse(r.r.t)-st):r.x?tkMin(Date.parse(r.x.t)-st):tkMin(Date.now()-st);
     const C=r.r&&!r.m?tkCands(r):[];
-    return `<details class="mfold tkrow" data-fold="tk-${r.id}"${foldGet("tk-"+r.id)?" open":""}><summary><span>${md(tkDay(r.s.t))}(${WD[wday(tkDay(r.s.t))]}) ${esc(tkHM(r.s.t))}　${lbl}${r.r?" "+esc(tkHM(r.r.t)):""}</span><span class="muted">待ち${wait}分${r.m?`・${r.m.fare!=null?yen(r.m.fare)+"円":"日報あり"}`:C.length?"・照合待ち":""}</span></summary>
-      <div class="tkd">📍 始め：${esc(r.s.a||"")}${r.auto?"（自動で開始）":""}${r.e?`<br>🏁 降車：${esc(tkHM(r.e.t))} ${esc(r.e.a||"")}`:""}${r.x?`<br>■ 止めた：${esc(tkHM(r.x.t))}`:""}
+    const fa=tkFare(r), to=tkTo(r);
+    return `<details class="mfold tkrow" data-fold="tk-${r.id}"${foldGet("tk-"+r.id)?" open":""}><summary><span>${md(tkDay(r.s.t))}(${WD[wday(tkDay(r.s.t))]}) ${esc(tkHM(r.s.t))}　${lbl}${r.r?" "+esc(tkHM(r.r.t)):""}</span><span class="muted">待ち${wait}分${fa!=null?`・${yen(fa)}円`:r.m?"・日報あり":C.length?"・照合待ち":""}</span></summary>
+      <div class="tkd">📍 始め：${esc(r.s.a||"")}${r.auto?"（自動で開始）":""}${r.e?`<br>🏁 降車：${esc(tkHM(r.e.t))} ${esc(r.e.a||"")}${r.e.edit?"（手で直した）":r.e.p?"":"（現在地なし）"}`:""}${r.x?`<br>■ 止めた：${esc(tkHM(r.x.t))}`:""}
+      ${r.r?`<div class="row" style="margin-top:6px;gap:6px"><button class="btn sub sm" data-tkto="${r.id}">🏁 送った場所：${esc(to||"—")}${r.to!=null&&r.to!==""?"（直した）":""} ✎</button><button class="btn sub sm" data-tkfa="${r.id}">💴 料金：${fa!=null?yen(fa)+"円":"—"}${r.fare!=null?"（直した）":""} ✎</button></div>`:""}
       ${r.m?`<div class="tkm">📄 日報：${md(r.m.d)} No.${esc(String(r.m.no??""))} ${esc(r.m.on||"")} ${esc(townShort(normAddr(r.m.from))||r.m.from)} → ${esc(r.m.to||"")}　${r.m.fare!=null?yen(r.m.fare)+"円":""}${r.m.auto?"（自動で照合）":""} <button class="btn ghost sm" data-tkun="${r.id}">外す</button></div>`
         : r.r ? (C.length?`<div class="tkm">📄 日報の候補（乗車の時刻が近い順）${C.map((c,i)=>`<button class="btn sub tkc" data-tkm="${r.id}" data-i="${i}">${md(c.d)} No.${esc(String(c.no??""))} ${esc(c.on)}（${c.df}分差${c.same?"・同じ町":""}） ${esc(townShort(normAddr(c.from))||c.from)} → ${esc(c.to)} ${c.fare!=null?yen(c.fare)+"円":""}</button>`).join("")}${r.noM?"":`<button class="btn ghost sm" data-tkno="${r.id}">どれでもない</button>`}</div>`
           : `<div class="muted tkm">その日の日報がまだないか、時刻の近い乗車がありません。日報を読み取ると、ここで照らし合わせます。</div>`) : ""}
@@ -6179,8 +6189,21 @@ function renderTsuke(){
   box.querySelectorAll("[data-tkm]").forEach(b=>b.onclick=()=>{ const id=b.dataset.tkm, A=tkAll(), r=A.find(x=>x.id===id); const c=r&&tkCands(r)[+b.dataset.i]; if(!c) return; upd(id,r=>{ r.m={d:c.d,no:c.no,on:c.on,to:c.to,fare:c.fare,from:c.from}; delete r.noM; }); toast("日報の乗車と結び付けました"); });
   box.querySelectorAll("[data-tkun]").forEach(b=>b.onclick=()=>upd(b.dataset.tkun,r=>{ delete r.m; r.noM=true; }));
   box.querySelectorAll("[data-tkno]").forEach(b=>b.onclick=()=>upd(b.dataset.tkno,r=>{ r.noM=true; }));
+  box.querySelectorAll("[data-tkto]").forEach(b=>b.onclick=()=>{ const r=tkAll().find(x=>x.id===b.dataset.tkto); if(!r) return;
+    tkEdit("送った場所（降車した所）",tkTo(r)||"","text",v=>upd(r.id,x=>{ if(v===""){ delete x.to; } else x.to=v; }),r.e&&r.e.p?`今の現在地からの場所：${r.e.a||""}`:""); });
+  box.querySelectorAll("[data-tkfa]").forEach(b=>b.onclick=()=>{ const r=tkAll().find(x=>x.id===b.dataset.tkfa); if(!r) return;
+    tkEdit("料金（円）",tkFare(r)??"","num",v=>upd(r.id,x=>{ if(v===""||v==null){ delete x.fare; } else x.fare=v; }),r.m&&r.m.fare!=null?`日報の金額：${yen(r.m.fare)}円`:""); });
   box.querySelectorAll("[data-tkdel]").forEach(b=>b.onclick=()=>openSheet("この記録を消しますか？",`<div class="muted">消すと元に戻せません。</div>`,[{label:"消す",cls:"danger",fn:()=>{ const A=tkAll().filter(x=>x.id!==b.dataset.tkdel); tkSaveAll(A); tkDelMark(b.dataset.tkdel); renderTsuke(); }},{label:"やめる",cls:"ghost"}]));
 }
+/* 送った場所と料金：自分で直した値 → 結び付けた日報の値 → 降車の現在地 */
+const tkTo=r=>(r.to!=null&&r.to!=="")?r.to:(r.m&&r.m.to)?r.m.to:(r.e&&r.e.p)?r.e.a:"";
+const tkFare=r=>r.fare!=null&&r.fare!==""?+r.fare:(r.m&&r.m.fare!=null?+r.m.fare:null);
+function tkEdit(lb,cur,type,set,note){ let val=String(cur??"");
+  openSheet(`${lb}を直す`,`${note?`<div class="muted" style="margin-bottom:6px">${esc(note)}</div>`:""}<input id="tkIn" class="t" ${type==="num"?'inputmode="numeric"':""} value="${esc(val)}" style="width:100%;font-size:18px">
+    <div class="muted" style="margin-top:6px;font-size:calc(12px*var(--fs,1))">空にして決めると、日報（または降車の現在地）の値にもどります。</div>`,[
+    {label:"決める",fn:()=>{ let v=val.trim(); if(type==="num"&&v!==""){ const n=Number(v.replace(/[,，円\s]/g,"")); if(!isFinite(n)||n<0){ toast("数字で入れてください"); return; } v=Math.round(n); } set(v); toast("直しました"); }},
+    {label:"やめる",cls:"ghost"}]);
+  const i=$("#tkIn"); if(i){ i.oninput=i.onchange=()=>{ val=i.value; }; setTimeout(()=>{ try{ i.focus(); }catch(e){} },80); } }
 function tkBindTop(box){ const b=box.querySelector("#tkAutoB"); if(b) b.onclick=()=>pickSheet("つけ待ちを自動で始めるか",[["on","止まったら自動で始める（半径50m・3分）"],["off","自動で始めない（ボタンだけ）"]],settings.tkAuto===false?"off":"on",v=>{ settings.tkAuto=v!=="off"; saveSettings(); renderTsuke(); }); }
 // 消した記録は、同期で戻ってこないよう印を残す
 function tkDelMark(id){ try{ const m=JSON.parse(localStorage.getItem("out-nippo-tsuke-del")||"{}"); m[id]=new Date().toISOString(); localStorage.setItem("out-nippo-tsuke-del",JSON.stringify(m)); }catch(e){} }
