@@ -1,0 +1,19 @@
+name: tmp only kaikan
+on:
+  push:
+    branches: [src-kaikan]
+permissions:
+  contents: write
+jobs:
+  only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: ONLY=kaikan,keiokaku python scripts/tokyo_events.py
+      - run: |
+          cd probe && git init -q && git checkout -q -b probe-only && git add -A
+          git -c user.name=bot -c user.email=bot@example.com commit -qm only
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-only
