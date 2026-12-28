@@ -1684,8 +1684,65 @@ def hotels():
         try:
             r = hotel_site(index, pat, base, hotel, area); log("  hotel", hotel, len(r)); out += r
         except Exception as e: log("  hotel failed", hotel, e)
+    try:
+        r = kaikan(); log("  hotel 東京會舘", len(r)); out += r
+    except Exception as e: log("  hotel failed 東京會舘", e)
     # 2週間より長い催し（飾り付け・フェアなど）は外す
     return [e for e in out if e["d"] >= KEEP_FROM.isoformat()]
+
+def kaikan():
+    """東京會舘（丸の内）の公式ニュース（イベント）：ディナーショー・ディナーライブ。
+    詳細ページは「月 日」「時 間」「会 場」の表。時間は「12：00～ 13：30 （お食事）」「13：30～ （ショー）」の形で、【Ａ】【Ｂ】の公演ごとに1件"""
+    base = "https://www.kaikan.co.jp/"
+    page = get(base + "news/event/")
+    if not page: return []
+    L, H = lines_l(page, base)
+    links = list(dict.fromkeys(h for h in H if h and re.search(r"kaikan\.co\.jp/news/\d{8}_\d+\.html$", h)))
+    out = []
+    for u in links[:20]:
+        try:
+            pg = get(u)
+            if not pg: continue
+            m = re.search(r"<title>(.*?)</title>", pg, re.S)
+            T = re.sub(r"\s+", " ", re.split(r"[|｜]", nk(html.unescape(m[1])))[0] if m else "").strip()
+            T = re.sub(r"^\d{4}\.[\d.\-]+\s*", "", T).strip()
+            if not re.search(r"Dinner|ディナー|ランチショー|Live|ライブ|コンサート|Concert|ショー|Show", T, re.I) or re.search(r"観劇|バイキング|フェア|クリスマス20", T): continue
+            P = [nk(x) for x in lines(pg)]
+            lab = lambda w: next((i for i, x in enumerate(P) if re.fullmatch(w, x)), None)
+            i_d, i_t, i_v = lab(r"月\s*日"), lab(r"時\s*間"), lab(r"会\s*場")
+            if i_d is None or i_t is None: continue
+            ds = h_dates(re.sub(r"全\s*\d+\s*(公演|回)|\d+\s*(公演|回)", " ", P[i_d + 1]))
+            if not ds: continue
+            room = ""
+            if i_v is not None:
+                w = [x for x in P[i_v + 1:i_v + 4] if not re.fullmatch(r"料\s*金", x)]
+                w = w[:w.index(next((x for x in w if re.fullmatch(r"料\s*金", x)), w[-1])) + 1] if w else []
+                hall = next((x.strip("()（）") for x in w if "東京會舘" in x), "東京會舘 丸の内本舘")
+                rm = next((x for x in w if "東京會舘" not in x and len(x) <= 20), "")
+                room = f"{hall} {rm}".strip()
+            j = lab(r"出\s*演")
+            if len(re.sub(r"(?i)dinner|show|live|ディナー|ショー|ライブ|\s", "", T)) < 2 and j is not None: T = f"{T}（{P[j + 1]}）"
+            ses, cur, food = [], "", ""
+            for x in P[i_t + 1:(i_v if i_v and i_v > i_t else i_t + 12)]:
+                g = re.match(r"^【(.)】", x)
+                if g: cur = g[1]; food = ""
+                f = re.search(r"(\d{1,2}):(\d{2})\s*~[^()]*\((お食事|食事|ランチ|ディナー)\)", x)
+                if f: food = hhmm(f[1], f[2])
+                s = re.search(r"(\d{1,2}):(\d{2})\s*~[^()]*\((ショー|ライブ|コンサート|Live|Show)\)", x, re.I)
+                if s: ses.append((cur, hhmm(s[1], s[2]), s[3], food))
+            if not ses: ses = [("", "", "", food)]
+            cat = "ディナーショー" if re.search(r"Dinner|ディナー|お食事|ランチ", T + " ".join(P[i_t:i_t + 6]), re.I) else "ホテルのイベント"
+            for d in ds:
+                for cur, st, sl, fo in ses:
+                    t = T + (f"（{cur}公演）" if len(ses) > 1 and cur else "")
+                    e = ev(d, t, room or "東京會舘", "千代田区丸の内", st, "", cat, "東京會舘（公式）", u)
+                    if st: e["sl"] = sl
+                    if fo: e["o"] = fo; e["ol"] = "食事"
+                    e["w"] = u
+                    out.append(e)
+        except Exception as ex: log("  kaikan detail failed", u, ex)
+        if not LOCAL: time.sleep(1.5)
+    return out
 
 
 # ======================================================================
@@ -2352,7 +2409,7 @@ if __name__ == "__main__":
         for n in os.environ["ONLY"].split(","):
             fn = {"bigsight": bigsight, "dome": lambda: dome_like("dome/event/schedule.html", "東京ドーム", "文京区後楽", "東京ドーム"),
                   "hall": lambda: dome_like("hall/event", "後楽園ホール", "文京区後楽", "後楽園ホール"), "ariake": ariake, "garden": garden, "forum": forum,
-                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "toho_tt": lambda: [{"d": "x", "t": json.dumps(r, ensure_ascii=False)} for r in toho_endtimes()], "hotel": hotels, "bus": lambda: bushikaku({}), "enjoy": enjoytokyo, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
+                  "zepp": zepp, "bluenote": bluenote, "bnplace": bluenote_place, "budokan": budokan, "keio": keio_arena, "cotton": cottonclub, "triphony": triphony, "oikeiba": oi_keiba, "takarazuka": takarazuka, "boat_race": boatrace, "tachikawa_keirin": tachikawa_keirin, "keiokaku": keiokaku, "yoyogi": yoyogi, "ajista": ajista, "operacity": operacity, "jingu": jingu, "shiki": shiki, "toho_tt": lambda: [{"d": "x", "t": json.dumps(r, ensure_ascii=False)} for r in toho_endtimes()], "hotel": hotels, "kaikan": kaikan, "bus": lambda: bushikaku({}), "enjoy": enjoytokyo, "venue": venues, "tat": toyota_arena, "dinner": dinner, "pia": lambda: pia_all({}), "walker": lambda: walker({}), "jleague": jleague, "npb": npb, "rugby": league_one, "bleague": bleague, "svleague": svleague, "sumo": sumo, "port": port_calls, "keisen": keisen, "yakata": yakata, "boat": boats, "cruise": lambda: cruise({})}[n]
             try: res[n] = fn()
             except Exception as e:
                 import traceback; traceback.print_exc(); res[n] = str(e)
